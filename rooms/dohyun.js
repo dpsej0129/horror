@@ -6,13 +6,13 @@ export const TITLE = '도현의 방';
 
 export function createRoom(ctx) {
   const { THREE, events } = ctx;
-  const kit = createKit(ctx, 8), { rnd, detail, rbox, box, zone } = kit;
+  const kit = createKit(ctx, 8), { rnd, detail, rbox, rgb, box, zone } = kit;
   const group = new THREE.Group(); group.name = 'room_dohyun';
   const colliders = [], interactables = [], lights = [], hideSpots = [], only = [];
   const put = (b, name, loops) => { const o = b.build({ name }); group.add(o); if (loops) only.push([o, loops]); return o; };
 
-  kit.material('wood', 'woodDark', { ...kit.timber(0x6b4a30), roughness: 0.70, grime: { stain: 0.45, dust: 0.12, wear: 0.08 } });
-  kit.material('deskTop', 'woodDark', { ...kit.timber(0x4a382a), roughness: 0.62, grime: { stain: 0.45, dust: 0.20, wear: 0.15 } });
+  kit.material('wood', 'woodDark', { ...kit.timber(0x7b5638), roughness: 0.70, grime: { stain: 0.45, dust: 0.12, wear: 0.08 } });
+  kit.material('deskTop', 'woodDark', { ...kit.timber(0x5a4534), roughness: 0.62, grime: { stain: 0.45, dust: 0.20, wear: 0.15 } });
   kit.material('brass', 'brass', { color: kit.dye('brass', 0xb4a68c), envMapIntensity: 2.6, metalness: 0.72, roughness: 0.80, grime: { stain: 0.55, dust: 0.25 } });
 
   kit.ownMaterial('steel', { roughness: 0.46, metalness: 0.35, envMapIntensity: 1.6 }, { stain: 0.35 }); kit.ownMaterial('painted', { roughness: 0.72 }, { stain: 0.55 });
@@ -28,7 +28,7 @@ export function createRoom(ctx) {
       }
       for (let k = 0; k < 900; k++) { g.fillStyle = `rgba(${k % 2 ? '80,62,36' : '240,232,208'},${rnd.in(0.01, 0.06)})`; g.fillRect(rnd()*W, rnd()*H, rnd.in(1, 5), rnd.in(4, 40)); }
     }, { repeat: true });
-    kit.ownMaterial('stripe', { map: paper, roughness: 0.93 }, { stain: 0.42, scale: 0.8 });
+    kit.ownMaterial('stripe', { map: paper, color: rgb(1.80, 1.84, 1.96), roughness: 0.93 }, { stain: 0.42, scale: 0.8 });
     const b = kit.batch(), z0 = -13.7, z1 = -9.8, W = z1 - z0, n = 26;
     b.add(kit.facing(kit.surface(n, 14, (u, v) => { const z = z0 + W*u, y = 2.4*(1 - v); return [WALL + 0.0035*noise3(z*1.1, y*1.0, 4), y, z]; }, { uv: (u, v) => [u*W/0.86, (1 - v)*2.4/1.72], color: (u, v) => { const e = Math.min(u, 1 - u)*W, y = 2.4*(1 - v); return (1 - 0.40*Math.exp(-e/0.16))*(1 - 0.38*Math.exp(-y/0.14))*(1 - 0.52*Math.exp(-(2.4 - y)/0.34)); } }), 1, 0, 0), 'stripe');
     // 걸레받이와 천장 몰딩을 새 벽 앞으로 옮긴다
@@ -100,8 +100,8 @@ export function createRoom(ctx) {
     b.add(rbox(0.030, 0.16, W - P*2 + 0.01, 0.004), 'wood', { at: [x1 - P/2, BED.rail - 0.09, cz] }); b.add(rbox(0.024, 0.46, W - P*2 + 0.01, 0.003), 'wood', { at: [x0 + 0.034, 0.65, cz] }); b.add(rbox(0.040, 0.055, W - P*2 + 0.01, 0.005), 'wood', { at: [x0 + 0.034, 0.89, cz] });
     for (let k = 0; k < 8; k++) b.add(rbox(0.07, 0.016, W - 0.08, 0.002), 'woodDeep', { at: [x0 + 0.16 + k*(L - 0.32)/7, 0.27, cz] });
     const wr = (p, o) => 0.007*noise3(p[0]*2.4, p[2]*2.7, 3) + (o[1] > 0.5 ? 0.026*Math.max(0, util.ridge3(p[0]*4 + p[2]*2.2, p[2]*2.0 - p[0], 8) - 0.45) - 0.006 : 0.030*(util.ridge3((p[0] + p[2])*11 + p[1]*5, p[1]*2.4, 5) - 0.5));
-    b.add(kit.softBox(L - 0.11, 0.21, W - 0.05, 0.05, detail ? 0.034 : 0.07, wr), 'sheet', { at: [cx + 0.005, BED.top - 0.105, cz], color: 0x8b867b });
-    b.add(kit.pillow(0.68, 0.45, 0.18, 33), 'sheet', { at: [x0 + 0.33, BED.top + 0.006, cz + 0.02], rot: [0, 0.22, -0.16], color: 0x96907f });
+    b.add(kit.softBox(L - 0.11, 0.21, W - 0.05, 0.05, detail ? 0.034 : 0.07, wr), 'sheet', { at: [cx + 0.005, BED.top - 0.105, cz], color: 0xa7a194 });
+    b.add(kit.pillow(0.68, 0.45, 0.18, 33), 'sheet', { at: [x0 + 0.33, BED.top + 0.006, cz + 0.02], rot: [0, 0.22, -0.16], color: 0xb1aa97 });
     const lay = (o) => { const { w, h, c, yaw, sd, mound = 0.08, sq = 0.86, n = 34, lift = 0, under = null, out = 0.006, f = 2.0 } = o, C = Math.cos(yaw), S = Math.sin(yaw), hill = kit.folds({ at: [c[0], BED.top, c[1]], rx: w*0.5, rz: h*0.45, h: mound, yaw: yaw + 0.5, seedNo: sd, f });
       const on = (x, z) => z > z0 + 0.07 && x < x1 - 0.06, ground = [SOLID.box([x0 + 0.06, BED.top - 0.2, z0 + 0.03 - out*0.5], [x1 - 0.03, BED.top + 0.006, z1 - 0.03], 0.05), SOLID.box([x0, 0.20, z0 - out], [x1 + 0.004 + out*0.5, BED.rail, z1], 0.01), SOLID.floor(0.004), SOLID.wall('z', -9.81, -1), SOLID.terrain((x, z) => (on(x, z) ? Math.max(hill(x, z), under ? under(x, z) : -1) : -1))];
       const q = new Cloth({ nu: kit.cells(n*Math.sqrt(w/h)), nv: kit.cells(n*Math.sqrt(h/w)), w, h, solids: ground, friction: 0.72, bend: o.bend || 0.10, gap: o.gap || 0.010, place: (u, v) => { const x = (u - 0.5)*w*sq, z = (v - 0.5)*h*sq; return [c[0] + x*C + z*S + 0.05*noise3(u*4, v*4, sd), BED.top + 0.20 + lift + 0.05*noise3(u*8, v*6, sd + 4), c[1] - x*S + z*C + 0.05*noise3(u*4, v*4, sd + 8)]; } });
@@ -110,7 +110,7 @@ export function createRoom(ctx) {
     const s1 = lay({ w: 0.98, h: 1.20, c: [0.06, -10.80], yaw: 0.16, sd: 3, mound: 0.085, sq: 0.80, f: 2.6 }), h1 = heightOf(s1);
     const s2 = lay({ w: 0.92, h: 0.80, c: [-0.20, -10.62], yaw: 0.55, sd: 21, mound: 0.15, sq: 0.62, f: 2.4, under: h1, lift: 0.06, gap: 0.016 }), h2 = heightOf(s2, h1);
     const s3 = lay({ w: 1.12, h: 1.40, c: [0.34, -10.76], yaw: -0.10, sd: 11, mound: 0.080, sq: 0.84, f: 2.2, under: h2, lift: 0.10, out: 0.020, gap: 0.022 });
-    const K = detail ? 5 : 3, cr = kit.crumple(11, { amp: 0.040, yaw: 0.95, f: 1.15, shade: 0.45 }); b.add(kit.clothGeometry(s1, { k: K, ...cr }), 'sheet', { color: 0xa09a8c }); b.add(kit.clothGeometry(s2, { k: K, ...cr }), 'sheet', { color: 0x948e82 }); b.add(kit.clothGeometry(s3, { k: K, ...cr }), 'cloth', { color: 0x7f736a });
+    const K = detail ? 5 : 3, cr = kit.crumple(11, { amp: 0.040, yaw: 0.95, f: 1.15, shade: 0.45 }); b.add(kit.clothGeometry(s1, { k: K, ...cr }), 'sheet', { color: 0xc0b9a8 }); b.add(kit.clothGeometry(s2, { k: K, ...cr }), 'sheet', { color: 0xb2ab9d }); b.add(kit.clothGeometry(s3, { k: K, ...cr }), 'cloth', { color: 0x9b8d82 });
     put(b, 'bed'); colliders.push(box([x0, 0, z0], [x1, 0.70, z1]));
   }
 
@@ -145,7 +145,8 @@ page(-0.38, -13.16, 1.2, 1); page(-0.20, -13.24, 1.9, 5); page(-0.06, -13.12, 1.
     const bend = (w, h, t, k) => kit.surface(12, 8, (u, v) => { const x = (u - 0.5)*w, r = Math.abs(v - 0.5)*2, e = 1 - 0.10*r**4; return [x*e, (v - 0.5)*h, k*(1 - (2*u - 1)**2)*0.022 + t]; });
     const board = (w, h, m) => { const s = new THREE.Shape(), r = 0.045; s.moveTo(-w/2 + r, -h/2); s.lineTo(w/2 - r, -h/2); s.quadraticCurveTo(w/2, -h/2, w/2, -h/2 + r); s.lineTo(w/2, h/2 - r); s.quadraticCurveTo(w/2, h/2, w/2 - r, h/2); s.lineTo(-w/2 + r, h/2); s.quadraticCurveTo(-w/2, h/2, -w/2, h/2 - r); s.lineTo(-w/2, -h/2 + r); s.quadraticCurveTo(-w/2, -h/2, -w/2 + r, -h/2); return kit.extrude(s, 0.013, 0.002, 6); }; void bend;
     // 앉는 판과 등판
-    c.add(board(0.39, 0.38), 'ply', { at: [0, H, 0.0], rot: [Math.PI/2, 0, 0], color: 0xffffff }); c.add(board(0.40, 0.19), 'ply', { at: [0, H + 0.33, -0.215], rot: [-0.13, 0, 0], color: 0xffffff });
+    const PLY = rgb(1.55, 1.62, 1.70);
+    c.add(board(0.39, 0.38), 'ply', { at: [0, H, 0.0], rot: [Math.PI/2, 0, 0], color: PLY }); c.add(board(0.40, 0.19), 'ply', { at: [0, H + 0.33, -0.215], rot: [-0.13, 0, 0], color: PLY });
     for (const s of [-1, 1]) { // 굽은 쇠파이프 다리 두 벌
       const x = s*0.175; c.add(kit.tube([[x, 0.012, 0.215], [x, 0.22, 0.190], [x, H - 0.045, 0.165], [x, H - 0.018, 0.120], [x, H - 0.018, -0.10], [x, H + 0.03, -0.185], [x, H + 0.22, -0.205], [x, H + 0.40, -0.232]], R, { seg: 60, sides: 10 }), 'steel', { color: 0x8b8a86 });
       c.add(kit.tube([[x, H - 0.02, -0.06], [x, 0.25, -0.155], [x, 0.012, -0.235]], R, { seg: 24, sides: 10 }), 'steel', { color: 0x8b8a86 }); for (const z of [0.216, -0.236]) c.add(kit.cyl(0.0145, 0.0145, 0.028, 12), 'rubber', { at: [x, 0.012, z], color: 0xffffff });
@@ -208,9 +209,9 @@ page(-0.38, -13.16, 1.2, 1); page(-0.20, -13.24, 1.9, 5); page(-0.06, -13.12, 1.
   /* ------------------------------------------------ 낡은 자국 */
   const wear = kit.wallWear({ level: 0.7, streak: 1.1, film: 0.80, filmTint: [0.38, 0.335, 0.25], walls: [['z', -9.8, -1, WALL, 2.5], ['z', -13.7, 1, WALL, 2.5, [[-0.56, 0.60, 0.99, 1.67]]], ['x', 2.5, -1, -13.7, -9.8, [[-13.14, -12.06, 0, 2.14]]]] });
   const west = kit.wallWear({ level: 0.5, streak: 1.0, film: 0.0, walls: [['x', WALL + 0.0035, 1, -13.7, -9.8]] });
-  const top = kit.wallWear({ ceiling: [-1.3, 2.5, -13.7, -9.8], level: 0.8, streak: 0.15, film: 0.45, filmTint: [0.20, 0.17, 0.13], tint: [0.22, 0.19, 0.15] });
+  const top = kit.wallWear({ ceiling: [-1.3, 2.5, -13.7, -9.8], level: 0.8, streak: 0.15, film: 0.45, filmTint: [0.31, 0.27, 0.20], tint: [0.34, 0.30, 0.23] });
   const floor = kit.floorWear({ x: [WALL, 2.5], z: [-13.7, -9.8], dust: 0.10, scuff: 0.55 });
-  group.add(kit.floorBoards({ x: [WALL, 2.5], z: [-13.7, -9.8], along: 'z', hex: 0x6b4226, rough: 0.50, width: 0.095, vary: 0.24 }), kit.wornWood({ x: [WALL, 2.5], z: [-13.7, -9.8], along: 'z', width: 0.095, scratches: 90, patches: [[1.84, -12.72, 0.40, 0.13, 1.6], [0.86, -12.22, 0.30, 0.09, 0.9], [-0.05, -12.86, 0.16, 0.10, 0.5], [1.45, -12.66, 0.14, 0.07, 0.35], [0.55, -11.70, 0.22, 0.08, 0.4], [2.15, -12.20, 0.35, 0.14, 0.8], [1.50, -10.60, 0.30, 0.10, 0.5]] }), wear.mesh, west.mesh, top.mesh, floor.mesh);
+  group.add(kit.floorBoards({ x: [WALL, 2.5], z: [-13.7, -9.8], along: 'z', hex: 0x835230, rough: 0.50, width: 0.095, vary: 0.24 }), kit.wornWood({ x: [WALL, 2.5], z: [-13.7, -9.8], along: 'z', width: 0.095, scratches: 90, patches: [[1.84, -12.72, 0.40, 0.13, 1.6], [0.86, -12.22, 0.30, 0.09, 0.9], [-0.05, -12.86, 0.16, 0.10, 0.5], [1.45, -12.66, 0.14, 0.07, 0.35], [0.55, -11.70, 0.22, 0.08, 0.4], [2.15, -12.20, 0.35, 0.14, 0.8], [1.50, -10.60, 0.30, 0.10, 0.5]] }), wear.mesh, west.mesh, top.mesh, floor.mesh);
 
   /* ------------------------------------------------ 빛. 켜진 불은 없다. 문틈으로 번진 아주 약한 잿빛뿐이라 손전등이 필요하다 */
   const dim = new THREE.PointLight(0x9aa39c, 0.10, 5, 1.0); dim.position.set(1.3, 1.9, -12.2); dim.name = 'dohyun_dim'; lights.push(dim); group.add(dim);
@@ -224,6 +225,7 @@ page(-0.38, -13.16, 1.2, 1); page(-0.20, -13.24, 1.9, 5); page(-0.06, -13.12, 1.
     for (const w of [wear, west]) w.uniforms.uMold.value = MOLD[l]; wear.uniforms.uLevel.value = 0.7 + 0.16*(l - 1); west.uniforms.uLevel.value = 0.5 + 0.18*(l - 1); floor.uniforms.uDustF.value = 0.10 + 0.20*(l - 1);
     dim.intensity = l === 5 ? 0.05 : 0.10;
   }
+  kit.ambient(group, 0.28); // 손전등이 닿지 않는 곳은 어둡게
   return { id: 'dohyun', title: TITLE, group, colliders, interactables, lights, hideSpots, setLoop, update() {}, dispose() { kit.dispose(group); } };
 }
 const { lerp } = util;

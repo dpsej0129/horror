@@ -998,6 +998,18 @@ export function createKit(ctx, seed = 1) {
   // 숨는 가구의 충돌 상자. 어느 숨는 곳의 몸통인지 적어 둔다
   const owned = (id, min, max) => Object.assign(box(min, max), { hideSpot: id });
 
+  // 엔진의 환경광은 닫힌 방의 그림자까지 고르게 밝힌다. 이 묶음의 재질만 환경광을 k 배로 줄인다. 금속의 비침은 남긴다. 처음 그리기 전에 한 번 부른다
+  function ambient(root, k) {
+    const seen = new Set(), dimmed = { value: k };
+    root.traverse((o) => { for (const m of o.isMesh ? [o.material].flat() : []) {
+      if (!m.isMeshStandardMaterial || seen.has(m)) continue; seen.add(m);
+      const before = m.onBeforeCompile, key = m.customProgramCacheKey();
+      m.onBeforeCompile = (sh, r) => { before.call(m, sh, r); sh.uniforms.uAmbientK = dimmed; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uAmbientK;').replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n#if defined( RE_IndirectDiffuse )\nirradiance *= uAmbientK;\n#endif\n#if defined( RE_IndirectSpecular )\nradiance *= mix(uAmbientK, 1.0, metalnessFactor);\n#endif'); };
+      m.customProgramCacheKey = () => `${key}|ambient`;
+    } });
+    return dimmed;
+  }
+
   // 엔진은 그림자 조명의 개수를 정해 두고 가까운 것부터 자리를 준다. 자리를 못 얻은 조명은 그림자 없이 켜져 벽을 뚫고 옆방까지 비춘다.
   // 그림자 자리를 얻었으면 true, 그림자 없는 자리에 놓였으면 false, 아직 어느 자리도 아니면 앞의 판단을 그대로 돌려준다
   const lightAt = new THREE.Vector3();
@@ -1031,7 +1043,7 @@ export function createKit(ctx, seed = 1) {
     THREE, rnd, detail, V3, rgb, tone, dye, timber, linen, mat, material, ownMaterial, keep, own, mats,
     facing, rbox, softBox, surface, weld, lathe, cyl, tube, extrude, loft, merge, geometry, batch, matrix, clothGeometry, crumple, cells, folds, heap, curtain, pillow, strap,
     canvasTexture, pageTexture, sheet, paperBall, book, bookPile, bookShelf, BOOKS, mug, pen, penCup, deskLamp, BULB, desk, wardrobe, hanging, backpack, trophy, outlet, powerStrip,
-    cobweb, wallWear, blinds, floorBoards, wornWood, floorWear, zone, box, owned, shadowed, doorMotion,
+    cobweb, wallWear, blinds, floorBoards, wornWood, floorWear, zone, box, owned, shadowed, ambient, doorMotion,
     dispose(group) { group.traverse((o) => o.geometry?.dispose()); own.forEach((o) => o.dispose()); },
   };
 }
