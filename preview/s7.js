@@ -24,7 +24,7 @@ export const VIEWS = {
 };
 
 async function main() {
-  const engine = await createEngine({ container: $('#game'), storageKey: 'preview.s7', quality: query.get('quality') || undefined, autosave: false, onProgress: (v) => { $('#load').textContent = `불러오는 중 ${Math.round(v*90)}%`; } });
+  const engine = await createEngine({ ...(query.get('bake') === '0' ? { bake: null } : {}), container: $('#game'), storageKey: 'preview.s7', quality: query.get('quality') || undefined, autosave: false, onProgress: (v) => { $('#load').textContent = `불러오는 중 ${Math.round(v*90)}%`; } });
   window.engine = engine; const { state, player, camera, shell, THREE } = engine;
   window.loaded = await loadModules(engine, { systems: ['player/hide.js', 'ghost/ai.js', 'ghost/scares.js'] });
   await engine.ghost?.body.ready;

@@ -208,7 +208,7 @@ for (const [x, z, r, k, w, h, c] of [[5.70, -13.72, 0.5, 4, 0.21, 0.29, 0.02], [
   const MOON = new THREE.Vector3(9.90, 3.02, -11.12), WIN = { x: 7.9, y: [0.86, 2.00], z: [-13.00, -11.50] };
   const moon = new THREE.PointLight(0xb0cbe8, 1, 14, 0.6); moon.position.copy(MOON); moon.castShadow = true; moon.name = 'seoyeon_moon';
   const sky = new THREE.PointLight(0xa6bfd8, 1, 4.8, 1.0); sky.position.set(6.6, 1.88, -12.3); sky.name = 'seoyeon_sky';
-  const win = new THREE.PointLight(0x9cc0e6, 1, 4.8, 1.1); win.position.set(7.55, 1.42, -12.25); win.name = 'seoyeon_window'; // 유리창 전체에서 들어오는 하늘빛. 마루에 비친다
+  const win = new THREE.PointLight(0x9cc0e6, 1, 4.8, 1.1); win.position.set(7.55, 1.42, -12.25); win.name = 'seoyeon_window'; win.userData.sheen = 5; // 유리창 전체에서 들어오는 하늘빛. 마루에 비친다
   const chink = new THREE.PointLight(0xa9c4e2, 0, 0.75, 1.6); chink.position.set(WR.x, 1.50, WR.z - WR.d + 0.19); chink.name = 'seoyeon_chink'; // 숨어 있을 때 살 틈으로 들어온 빛이 옷에 닿는다
   // 달빛이 그림자 자리를 못 얻을 때(복도에 다른 그림자 조명이 있을 때) 대신 켜는 집중광. 침대와 바닥에만 떨어져 벽을 넘지 않는다
   const patch = new THREE.SpotLight(0xb0cbe8, 0, 6, 0.40, 0.75, 0.6); patch.position.set(7.86, 1.95, -12.25); patch.target.position.set(5.95, 0.35, -12.95); patch.name = 'seoyeon_patch';
