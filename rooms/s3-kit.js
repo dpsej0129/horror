@@ -4,7 +4,7 @@
 // - aged(): 공용 재질의 복제본에 때, 흘러내린 자국, 벗겨진 칠을 얹는다. kit.age(0~1)를 올리면 함께 낡는다
 // 단위는 m, UV 1 = 1m.
 
-export function createKit(ctx, { seed = 1 } = {}) {
+export function createKit(ctx, { seed = 1, beyond = '' } = {}) {
   const { THREE, materials } = ctx;
   const V3 = THREE.Vector3;
   const low = ctx.quality === 'low', high = ctx.quality === 'high';
@@ -229,8 +229,11 @@ export function createKit(ctx, { seed = 1 } = {}) {
         .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\n${metal}`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${normal}\n${bump ? BUMP : ''}`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${emissive}`);
+      // 벽 바깥에 놓인 그림자 없는 빛(골격의 창빛)은 벽이 막은 것으로 친다. beyond 는 빛의 월드 좌표 lw 에 대한 조건식
+      const info = 'getPointLightInfo( pointLight, geometryPosition, directLight );';
+      if (beyond) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace(info, `${info} { vec3 lw = cameraPosition + pointLight.position*mat3(viewMatrix); if (${beyond}) directLight.color *= 0.0; }`));
     };
-    const key = [head, color, rough, metal, normal, emissive, bump, vhead, vbody].join('~'); material.customProgramCacheKey = () => key;
+    const key = [beyond, head, color, rough, metal, normal, emissive, bump, vhead, vbody].join('~'); material.customProgramCacheKey = () => key;
     return material;
   }
 
@@ -286,6 +289,40 @@ export function createKit(ctx, { seed = 1 } = {}) {
         float kSpecks = smoothstep(0.73, 0.80, k4.a*0.45 + k3.b*0.30 + k2.r*0.25); diffuseColor.rgb *= 1.0 - 0.38*kSpecks;
         ${extra}`,
       rough: 'roughnessFactor = clamp(roughnessFactor + 0.06*(k3.g - 0.5), 0.0, 1.0);',
+    });
+  }
+
+  /* 깨지고 때 낀 타일. uv 는 m 단위.
+     size 한 변, a·b 타일 색 두 가지(선형 RGB), gap 줄눈 반폭, crack 금 간 타일 비율, gone 빠진 타일 비율, wet 물기, patches 떨어져 나간 자리 [u, y, 반폭, 반높이] */
+  function tile({ size = 0.15, a = [0.17, 0.33, 0.22], b = a, grout = [0.05, 0.048, 0.036], gap = 0.0016, crack = 0.3, gone = 0.004, wet = 0, roughness = 0.2, streak = 0.3, low: dirt = 0.5, patches = [], extra = '', extraRough = '', emissive = '', uniforms = {}, head = '' } = {}) {
+    const m = keep(new THREE.MeshStandardMaterial({ roughness })), P = patches.slice(0, 8), g = (k) => k.toFixed(5), v3 = (q) => `vec3(${q.map(g).join(', ')})`;
+    return patch(m, {
+      head: /* glsl */`varying vec2 vTU; ${head} ${P.length ? `uniform vec4 uPatch[${P.length}];` : ''}
+        vec2 kHash2(vec2 p){ return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3))))*43758.5453); }
+        float kCrack(vec2 p){ vec2 n = floor(p), f = fract(p), mr = vec2(0.0); float md = 8.0;
+          for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 g = vec2(float(i), float(j)), r = g + kHash2(n + g) - f; float d = dot(r, r); if (d < md) { md = d; mr = r; } }
+          md = 8.0; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 g = vec2(float(i), float(j)), r = g + kHash2(n + g) - f, q = r - mr; if (dot(q, q) > 1e-5) md = min(md, dot(0.5*(mr + r), normalize(q))); } return md; }`,
+      vhead: 'varying vec2 vTU;', vbody: 'vTU = uv;', uniforms: { ...uniforms, ...(P.length ? { uPatch: { value: P.map((q) => new THREE.Vector4(...q)) } } : {}) },
+      color: /* glsl */`
+        vec2 tg = vTU/${g(size)} + 0.0005, tid = floor(tg), tf = fract(tg), td = min(tf, 1.0 - tf)*${g(size)}; float ed = min(td.x, td.y), fw = max(fwidth(vTU.x), fwidth(vTU.y));
+        vec4 th = fract(sin(vec4(dot(tid, vec2(12.99, 78.23)), dot(tid, vec2(39.35, 11.14)), dot(tid, vec2(73.16, 52.24)), dot(tid, vec2(93.99, 67.35))))*43758.55);
+        float gr = (1.0 - smoothstep(${g(gap*0.6)}, ${g(gap*1.4)} + fw*1.1, ed))*min(1.0, ${g(gap*2)}/max(fw, ${g(gap*2)}));
+        vec3 body = mix(${v3(a)}, ${v3(b)}, th.x)*(0.72 + 0.34*k3.g + 0.20*k4.b)*(0.90 + 0.20*th.y);
+        float gloom = smoothstep(0.42, 0.68, k1.g*0.35 + k2.b*0.40 + k3.r*0.25), damp = 1.0 - smoothstep(0.0, 0.70, kp.y + (k2.r - 0.5)*0.7);
+        body *= mix(vec3(1.0), vec3(0.52, 0.50, 0.38), gloom*0.55 + damp*${g(dirt)} + uAge*0.22);
+        float tr = texture2D(uKNoise, vec2(ku.x*3.7, ku.y*0.22)).r*0.5 + texture2D(uKNoise, vec2(ku.x*13.0, ku.y*0.55)).g*0.5; body *= mix(vec3(1.0), vec3(0.36, 0.33, 0.22), smoothstep(0.52, 0.76, tr)*(${g(streak)} + uAge*0.4));
+        body *= 1.0 - 0.42*exp(-ed/0.005)*(0.4 + k3.a); body *= 1.0 - 0.16*smoothstep(0.70, 0.82, k3.b*0.45 + k4.a*0.55);
+        float crk = 0.0, chips = 0.0;
+        if (th.z > 1.0 - ${g(crack)} - uAge*0.25) { vec2 cp = tf*mix(1.0, 1.9, th.w) + th.xy*37.0 + (k4.rg - 0.5)*0.22 + (k3.rg - 0.5)*0.25; float cd = kCrack(cp)*${g(size)}/mix(1.0, 1.9, th.w), keepC = smoothstep(0.42, 0.58, texture2D(uKNoise, vTU*2.6 + th.yx).g + 0.10*th.w); crk = (1.0 - smoothstep(0.0001, 0.0008 + fw*0.7, cd))*keepC; chips = exp(-cd/0.006)*keepC; }
+        float brk = step(1.0 - ${g(gone)} - uAge*${g(gone*4)}, th.y*0.5 + th.w*0.5 + 0.0), rag = (k3.r - 0.5)*0.9 + (k4.g - 0.5)*0.7;
+        ${P.length ? `for (int i = 0; i < ${P.length}; i++) { vec2 pq = abs(ku - uPatch[i].xy)/(uPatch[i].zw*(1.0 + 0.35*uAge)); brk = max(brk, 1.0 - smoothstep(0.92, 1.0, max(max(pq.x, pq.y)*0.92, length(pq)*0.86) + rag)); }` : ''}
+        vec3 cement = vec3(0.105, 0.098, 0.080)*(0.35 + 1.0*k4.r*k3.g*2.0);
+        body = mix(body, body*1.30 + 0.012, chips*0.25); body *= 1.0 - 0.72*crk;
+        diffuseColor.rgb = mix(mix(body, ${v3(grout)}*(0.5 + 1.0*k3.r), gr), cement, brk);
+        kH += -0.0012*gr - 0.0004*exp(-ed/0.004) + dot(tf - 0.5, th.zw - 0.5)*${g(size*0.012)} + (k3.g - 0.5)*0.0005 - 0.0001*crk - brk*(0.0022 - k4.r*0.0020);
+        float wetK = ${g(wet)}*smoothstep(0.30, 0.56, k2.g*0.6 + k3.a*0.4);
+        ${extra}`,
+      rough: `roughnessFactor = clamp(roughnessFactor + gloom*0.14 + damp*0.10 + gr*0.5 + 0.16*k3.a - wetK*0.30, 0.055, 1.0); roughnessFactor = mix(roughnessFactor, 0.95, brk); ${extraRough}`, emissive,
     });
   }
 
@@ -364,7 +401,7 @@ export function createKit(ctx, { seed = 1 } = {}) {
   return {
     THREE, low, high, age, clock, rnd, ran, own, Batch, batch: () => new Batch(),
     rbox, lathe, cyl, ball, bend, curve, pipe, sheet, loft, oval, geometry, wallPanel,
-    aged, patch, wallMaterial, wood, mould, peel, castQuad, contact, shadowMaterial, canvas, box3, linear, keep,
+    aged, patch, wallMaterial, tile, wood, mould, peel, castQuad, contact, shadowMaterial, canvas, box3, linear, keep,
     mat(params) { const m = new THREE.MeshStandardMaterial({ vertexColors: true, ...params }); own.push(m); return m; },
     dispose(group) { group.traverse((o) => o.geometry?.dispose()); own.forEach((o) => o.dispose()); },
   };
