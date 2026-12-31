@@ -21,7 +21,7 @@ const RADIUS = { lampBeam: 0.06, moon: 0.10, seoyeon_moon: 0.018, entryLamp: 0.0
 // 예전 엔진이 방마다 다르게 주던 주변광의 비율 [벽과 천장, 바닥, 가구]
 const AMBIENT = { hall: [0.32, 0.32, 0.32], hallEnd: [0.32, 0.32, 0.32], entry: [0.32, 0.32, 0.32], dohyun: [0.42, 0.28, 0.28], seoyeon: [0.72, 0.60, 0.60] };
 // 목표 이미지에 맞춘 값
-const GAIN = { hall: [1.35, 1.10], hallEnd: [1.05, 0.95], entry: [0.85, 0.85], jihun: [0.82, 1.05], kitchen: [0.90, 0.90], bath: [0.78, 0.78] }; // 구운 빛(B)의 방별 배율 [1~4회차, 5회차]
+const GAIN = { hall: [1.35, 1.10], hallEnd: [1.05, 0.95], entry: [0.85, 0.85], jihun: [0.82, 0.80], kitchen: [0.90, 0.90], bath: [0.78, 0.78] }; // 구운 빛(B)의 방별 배율 [1~4회차, 5회차]
 const BOUNCE = { hall: 0.7, hallEnd: 0.25, entry: 0.2 };              // 되튄 빛의 몫. 없으면 예전 화면의 평균에 맞춘 값
 const SOFT = { seoyeon: 0.30, living: 1.30 };                         // 가구가 받는 되튄 빛은 이만큼만. 창을 등진 옷장이 붉게 뜨지 않게
 const CLOSET = 1.2;                                                   // 옷장 속에 남기는 주변광
