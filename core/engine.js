@@ -1,0 +1,477 @@
+// 엔진: 렌더러, 게임 루프, 방 모듈 등록, 조명 배분, 보이는 방 계산, 조사, 저장을 묶는다.
+//   const engine = await createEngine({ container });
+//   engine.registerRoom(createRoom);   // 등록하면 바로 화면에 나온다
+//   engine.start(); engine.newGame();
+import * as THREE from 'three';
+import { createEvents } from './events.js';
+import { createState } from './state.js';
+import { QUALITY, resolveQuality, createResolutionScaler } from './quality.js';
+import { createMaterials } from './materials.js';
+import { createShell, HOUSE, roomAt } from './shell.js';
+import { createPlayer, raycastBoxes, raycastSegments } from './player.js';
+import { createPostFX } from './postfx.js';
+
+const SOURCE_LAYER = 31; // 방 모듈의 조명은 직접 그리지 않고 아래 LightPool 이 대신 켠다
+const FLOOR_SOUND = { woodFloor: 'wood', tileEntry: 'tile', tileGreenFloor: 'tile', tileGreen: 'tile', tile: 'tile' };
+
+/* ------------------------------------------------------------------ 조명 배분
+ * 화면에 켜진 조명 개수가 바뀌면 모든 셰이더를 다시 컴파일하느라 멈칫한다.
+ * 그래서 개수가 고정된 조명을 미리 켜 두고, 지금 필요한 방 조명의 값을 매 프레임 복사한다. */
+class LightPool {
+  constructor(scene) { this.scene = scene; this.slots = []; this.sources = []; this.dirty = true; }
+
+  configure(pool, shadowSize) {
+    for (const s of this.slots) { this.scene.remove(s.light, ...(s.light.target ? [s.light.target] : [])); s.light.dispose(); }
+    this.slots = [];
+    const make = (kind, shadow, n) => {
+      for (let i = 0; i < n; i++) {
+        const light = kind === 'spot' ? new THREE.SpotLight(0xffffff, 0, 0.01) : new THREE.PointLight(0xffffff, 0, 0.01);
+        light.position.y = -50; light.castShadow = shadow;
+        if (shadow) {
+          light.shadow.autoUpdate = false; light.shadow.needsUpdate = false; light.shadow.mapSize.set(shadowSize, shadowSize);
+          light.shadow.camera.near = 0.06; light.shadow.bias = kind === 'spot' ? -0.0008 : -0.0018; light.shadow.normalBias = 0.015; light.shadow.radius = 2.5;
+        }
+        this.scene.add(light); if (light.target) this.scene.add(light.target);
+        this.slots.push({ kind, shadow, light, source: null, last: new THREE.Vector4() });
+      }
+    };
+    make('point', true, pool.pointShadow); make('point', false, pool.point); make('spot', true, pool.spotShadow); make('spot', false, pool.spot);
+    this.dirty = true;
+  }
+
+  add(light, room) {
+    if (!light.isPointLight && !light.isSpotLight) { console.warn(`[engine] ${room}: PointLight/SpotLight 만 지원합니다 (${light.type} 은 꺼짐)`); light.visible = false; return; }
+    if (this.sources.some((s) => s.light === light)) return;
+    light.layers.set(SOURCE_LAYER);
+    this.sources.push({ light, room, slot: null, pos: new THREE.Vector3(), score: 0, shadow: light.castShadow });
+  }
+  remove(light) {
+    const k = this.sources.findIndex((s) => s.light === light);
+    if (k >= 0) { const [s] = this.sources.splice(k, 1); if (s.slot) s.slot.source = null; }
+  }
+
+  update(eye, room, visible) {
+    const active = [];
+    for (const s of this.sources) {
+      let on = s.light.visible && s.light.intensity > 0.001 && (!HOUSE.rooms[s.room] || visible.has(s.room));
+      for (let p = s.light.parent; on && p; p = p.parent) on = p.visible;
+      if (!on) { if (s.slot) { s.slot.source = null; s.slot = null; } continue; }
+      s.light.updateWorldMatrix(true, false); s.pos.setFromMatrixPosition(s.light.matrixWorld);
+      const reach = s.light.distance || 12;
+      s.score = s.pos.distanceTo(eye) - reach*0.6 - (s.room === room ? 3 : 0) - (s.slot ? 0.8 : 0) - Math.min(3, s.light.intensity*0.3);
+      active.push(s);
+    }
+    active.sort((a, b) => a.score - b.score);
+    const take = (kind, shadow, list) => {
+      const slots = this.slots.filter((s) => s.kind === kind && s.shadow === shadow), chosen = list.slice(0, slots.length);
+      for (const s of slots) if (s.source && !chosen.includes(s.source)) { s.source.slot = null; s.source = null; }
+      for (const c of chosen) {
+        if (c.slot && slots.includes(c.slot)) continue;
+        if (c.slot) c.slot.source = null;
+        const free = slots.find((s) => !s.source); free.source = c; c.slot = free; free.last.set(NaN, 0, 0, 0);
+      }
+      return list.slice(slots.length);
+    };
+    for (const kind of ['point', 'spot']) {
+      const mine = active.filter((s) => (kind === 'spot' ? s.light.isSpotLight : s.light.isPointLight));
+      const spill = take(kind, true, mine.filter((s) => s.light.castShadow));
+      const rest = [...mine.filter((s) => !s.light.castShadow), ...spill].sort((a, b) => a.score - b.score);
+      for (const s of take(kind, false, rest)) if (s.slot) { s.slot.source = null; s.slot = null; }
+    }
+    for (const slot of this.slots) {
+      const L = slot.light, s = slot.source;
+      if (!s) { L.intensity = 0; continue; }
+      const o = s.light;
+      L.color.copy(o.color); L.intensity = o.intensity; L.distance = o.distance; L.decay = o.decay; L.position.copy(s.pos);
+      if (slot.kind === 'spot') { L.angle = o.angle; L.penumbra = o.penumbra; o.target.updateWorldMatrix(true, false); L.target.position.setFromMatrixPosition(o.target.matrixWorld); L.target.updateMatrixWorld(); }
+      if (slot.shadow) {
+        const l = slot.last, t = slot.kind === 'spot' ? L.target.position.x + L.target.position.y*7 + L.target.position.z*13 + L.angle : L.distance;
+        if (this.dirty || o.shadow.needsUpdate || !(Math.abs(l.x - s.pos.x) + Math.abs(l.y - s.pos.y) + Math.abs(l.z - s.pos.z) < 0.002) || Math.abs(l.w - t) > 1e-4) { L.shadow.needsUpdate = true; o.shadow.needsUpdate = false; l.set(s.pos.x, s.pos.y, s.pos.z, t); }
+      }
+    }
+    this.dirty = false;
+  }
+}
+
+/* ------------------------------------------------------------------ 떠다니는 먼지 */
+
+function createDust(player) {
+  const geo = new THREE.BufferGeometry();
+  const mat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+    uniforms: {
+      uTime: { value: 0 }, uEye: { value: new THREE.Vector3() }, uScale: { value: 1 }, uFlash: { value: 0 },
+      uPos: { value: new THREE.Vector3() }, uDir: { value: new THREE.Vector3() }, uCos: { value: new THREE.Vector2() },
+    },
+    vertexShader: /* glsl */`
+      attribute vec4 seed; uniform float uTime, uScale, uFlash; uniform vec3 uEye, uPos, uDir; uniform vec2 uCos; varying float vA;
+      void main(){
+        vec3 box = vec3(5.0, 2.3, 5.0);
+        vec3 p = seed.xyz*box + vec3(sin(uTime*0.11 + seed.w*40.0)*0.35 + uTime*0.012, -uTime*0.011*(0.4 + seed.w), cos(uTime*0.09 + seed.w*70.0)*0.35);
+        p.xz = mod(p.xz - uEye.xz + 2.5, 5.0) - 2.5 + uEye.xz; p.y = mod(p.y, box.y) + 0.04;
+        vec4 mv = viewMatrix*vec4(p, 1.0); gl_Position = projectionMatrix*mv;
+        vec3 L = p - uPos; float d = length(L), c = dot(L/d, uDir);
+        float lit = uFlash*smoothstep(uCos.x, uCos.y, c)/(0.6 + d*d*0.55);
+        vA = (0.010 + lit*0.75)*smoothstep(0.35, 0.8, -mv.z)*(0.35 + 0.65*fract(seed.w*13.0))*smoothstep(5.0, 2.5, -mv.z);
+        gl_PointSize = min(uScale*(0.0022 + 0.0030*fract(seed.w*31.0))/max(-mv.z, 0.2), uScale*0.010);
+      }`,
+    fragmentShader: 'varying float vA; void main(){ float r = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0.08, r)*vA; gl_FragColor = vec4(vec3(1.0, 0.92, 0.78)*a, a); }',
+  });
+  const points = new THREE.Points(geo, mat); points.frustumCulled = false; points.renderOrder = 9; points.name = 'dust';
+  return {
+    points,
+    setCount(n) {
+      const a = new Float32Array(n*4); for (let i = 0; i < a.length; i++) a[i] = Math.random();
+      geo.setAttribute('seed', new THREE.BufferAttribute(a, 4)); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n*3), 3));
+    },
+    update(time, camera, pixels) {
+      const u = mat.uniforms, b = player.beam;
+      u.uTime.value = time; u.uEye.value.copy(camera.position); u.uScale.value = pixels/Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
+      u.uPos.value.copy(b.position); u.uDir.value.copy(b.target.position).sub(b.position).normalize(); u.uCos.value.set(Math.cos(b.angle*0.9), Math.cos(b.angle*0.3)); u.uFlash.value = b.userData.haze || 0;
+    },
+    dispose() { geo.dispose(); mat.dispose(); points.removeFromParent(); },
+  };
+}
+
+/* ------------------------------------------------------------------ 은은한 반사용 환경광 */
+
+function bakeEnvironment(renderer) {
+  const s = new THREE.Scene();
+  const m = new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false,
+    vertexShader: 'varying vec3 v; void main(){ v = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.0); }',
+    fragmentShader: /* glsl */`varying vec3 v; void main(){ vec3 d = normalize(v);
+      vec3 c = mix(vec3(0.42, 0.36, 0.29), vec3(0.57, 0.545, 0.49), smoothstep(-0.5, 0.7, d.y));
+      c += vec3(0.9, 1.25, 1.35)*smoothstep(0.80, 0.97, dot(d, normalize(vec3(1.0, 0.15, 0.1))));
+      c += vec3(2.2, 1.45, 0.75)*smoothstep(0.95, 0.99, dot(d, normalize(vec3(-0.8, 0.25, -0.7))));
+      gl_FragColor = vec4(c, 1.0); }`,
+  });
+  const g = new THREE.SphereGeometry(5, 24, 16); s.add(new THREE.Mesh(g, m));
+  const pmrem = new THREE.PMREMGenerator(renderer), target = pmrem.fromScene(s, 0.02, 0.1, 20);
+  pmrem.dispose(); g.dispose(); m.dispose();
+  return target;
+}
+
+/* ------------------------------------------------------------------ 엔진 */
+
+export async function createEngine({
+  container = document.body, quality: wanted, surfaces = {}, hallFixtures = true, autosave = true, storageKey, onProgress = () => {},
+} = {}) {
+  if (getComputedStyle(container).position === 'static') container.style.position = 'relative';
+  const canvas = document.createElement('canvas');
+  Object.assign(canvas.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', display: 'block', touchAction: 'none', outline: 'none' });
+  container.append(canvas);
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, depth: false, stencil: false, alpha: false, powerPreference: 'high-performance' });
+  renderer.toneMapping = THREE.NoToneMapping; renderer.autoClear = false; renderer.setClearColor(0x000000, 1);
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.info.autoReset = false;
+
+  const events = createEvents(), state = createState(events, { storageKey });
+  let level = resolveQuality(wanted || state.settings.quality, renderer), Q = QUALITY[level];
+  const materials = createMaterials(renderer, { textureSize: Q.textureSize, anisotropy: Q.anisotropy });
+  materials.boxUV = materials.boxUV.bind(null);
+
+  // 방 모듈이 받는 ctx. 공통 규칙의 다섯 항목 그대로다.
+  const ctx = Object.freeze({ THREE, materials, events, state, get quality() { return level; } });
+
+  // 재질을 하나씩 굽는 동안 화면이 멈추지 않게 틈을 준다
+  const used = new Set(['doorPaint', 'trimPaint', 'woodDark', 'ironRust', 'brass', 'metal', 'metalDark', 'rubber', 'plaster', 'glass', 'fabricDark', 'frameGrey']);
+  for (const [id, r] of Object.entries(HOUSE.rooms)) { const o = { ...r, ...surfaces[id] }; [o.wall, o.floor, o.ceiling].forEach((n) => used.add(n)); }
+  let done = 0;
+  const pause = () => new Promise((r) => setTimeout(r));
+  for (const name of used) { materials.preload([name]); onProgress(++done/(used.size + 2)); await pause(); }
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x020202);
+  scene.fog = new THREE.FogExp2(0x070a0c, 0.088);
+  let env = bakeEnvironment(renderer);
+  scene.environment = env.texture; scene.environmentIntensity = 0.19;
+  const camera = new THREE.PerspectiveCamera(66, 1, 0.02, 60);
+
+  const shell = createShell(ctx, { surfaces, hallFixtures, detail: Q.detail });
+  scene.add(shell.group);
+  const pool = new LightPool(scene);
+  shell.lights.forEach((l) => pool.add(l, l.name.replace(/^win_|_glow$/g, '')));
+
+  const rooms = new Map(), systems = new Set(), extraBoxes = [];
+  const boxLists = [shell.colliders, extraBoxes], segments = shell.doors.map((d) => d.segment);
+  const world = { boxes: () => boxLists, segments: () => segments };
+  const player = createPlayer(ctx, { scene, camera, container, world, floorOf: (r) => FLOOR_SOUND[shell.rooms[r]?.floor] || 'wood' });
+  const dust = createDust(player); scene.add(dust.points);
+  const postfx = createPostFX(renderer);
+  const scaler = createResolutionScaler();
+  onProgress(++done/(used.size + 2)); await pause();
+
+  let running = false, raf = 0, last = 0, time = 0, target = null, visible = new Set(), uiDepth = 0, started = false, width = 0, height = 0, contextLost = false;
+  const stops = [];
+
+  /* 크기와 품질 */
+  function applySize(force = false) {
+    const w = Math.max(1, container.clientWidth), h = Math.max(1, container.clientHeight);
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    dpr = Math.min(dpr, Math.sqrt(Q.maxPixels/(w*h)));
+    const pw = Math.round(w*dpr), ph = Math.round(h*dpr);
+    if (force || pw !== width || ph !== height) { width = pw; height = ph; renderer.setPixelRatio(1); renderer.setSize(pw, ph, false); }
+    camera.aspect = w/h;
+    // 세로 화면에서는 세로 화각을 넓혀 가로 시야를 확보한다
+    const minH = THREE.MathUtils.degToRad(58), f = THREE.MathUtils.degToRad(state.settings.fov);
+    camera.fov = THREE.MathUtils.radToDeg(Math.min(THREE.MathUtils.degToRad(92), Math.max(f, 2*Math.atan(Math.tan(minH/2)/camera.aspect))));
+    camera.updateProjectionMatrix();
+    postfx.setSize(pw, ph, scaler.scale);
+  }
+
+  function applyQuality(first) {
+    Q = QUALITY[level];
+    if (!first) materials.rebake({ textureSize: Q.textureSize, anisotropy: Q.anisotropy });
+    pool.configure(Q.pool, Q.pointShadowSize);
+    if (player.beam.shadow.mapSize.x !== Q.flashShadow) { player.beam.shadow.mapSize.set(Q.flashShadow, Q.flashShadow); player.beam.shadow.map?.dispose(); player.beam.shadow.map = null; }
+    dust.setCount(Q.dust);
+    scaler.reset(Q.minScale); postfx.setQuality(Q); applySize(true);
+  }
+
+  // 'auto' | 'low' | 'medium' | 'high'. 설정으로 저장된다.
+  function setQuality(q) {
+    state.setSetting('quality', q);
+    const next = resolveQuality(q, renderer);
+    if (next === level) return level;
+    level = next; applyQuality(false);
+    return level;
+  }
+
+  /* 방 모듈 등록 */
+  function registerRoom(factory) {
+    const room = typeof factory === 'function' ? factory(ctx) : factory;
+    if (!room || !room.id || !room.group) throw new Error('registerRoom: createRoom(ctx) 는 { id, group, ... } 를 돌려줘야 합니다');
+    if (rooms.has(room.id)) unregisterRoom(room.id);
+    room.colliders ??= []; room.interactables ??= []; room.lights ??= []; room.hideSpots ??= [];
+    if (!HOUSE.rooms[room.id]) console.warn(`[engine] '${room.id}' 는 공통 좌표에 없는 방 이름이라 항상 표시됩니다`);
+    room.colliders.forEach((c, i) => { if (!c?.isBox3) console.warn(`[engine] ${room.id}: colliders[${i}] 가 THREE.Box3 가 아닙니다`); });
+    room.interactables.forEach((t) => { if (!t.id || !t.object) console.warn(`[engine] ${room.id}: interactable 에 id 와 object 가 필요합니다`, t); });
+    scene.add(room.group);
+    const found = new Set(room.lights); room.group.traverse((o) => { if (o.isLight) found.add(o); });
+    for (const l of found) { if (!l.parent) room.group.add(l); pool.add(l, room.id); }
+    rooms.set(room.id, room); boxLists.push(room.colliders);
+    guard(room, 'setLoop', state.loop);
+    refreshVisibility(true);
+    return room;
+  }
+
+  function unregisterRoom(id) {
+    const room = rooms.get(id); if (!room) return;
+    const lights = new Set(room.lights); room.group.traverse((o) => { if (o.isLight) lights.add(o); });
+    lights.forEach((l) => pool.remove(l));
+    boxLists.splice(boxLists.indexOf(room.colliders), 1);
+    scene.remove(room.group); guard(room, 'dispose'); rooms.delete(id); refreshVisibility(true);
+  }
+
+  // 방이 아닌 기능(귀신, 소리, UI, 이야기). factory(ctx, engine) => { update(dt)?, setLoop(n)?, dispose()? }
+  function registerSystem(factory) {
+    const system = typeof factory === 'function' ? factory(ctx, engine) : factory;
+    if (system) { systems.add(system); guard(system, 'setLoop', state.loop); }
+    return system;
+  }
+
+  // 모듈 하나가 오류를 내도 게임이 멈추지 않게 한다. 같은 오류는 한 번만 알린다.
+  const reported = new Set();
+  function guard(mod, fn, ...args) {
+    if (typeof mod[fn] !== 'function') return;
+    try { mod[fn](...args); } catch (err) {
+      const key = `${mod.id || 'system'}.${fn}:${err?.message}`;
+      if (!reported.has(key)) { reported.add(key); console.error(`[engine] ${mod.id || 'system'}.${fn}()`, err); }
+    }
+  }
+
+  /* 보이는 방: 지금 있는 방에서 열린 문으로 이어진 곳만 그린다 */
+  let lastRoom = null;
+  function refreshVisibility(force = false) {
+    const next = shell.connectedRooms(state.player.room);
+    if (!force && lastRoom === state.player.room && next.size === visible.size && [...next].every((r) => visible.has(r))) return;
+    lastRoom = state.player.room; visible = next; shell.setVisibleRooms(visible);
+    for (const [id, room] of rooms) room.group.visible = !HOUSE.rooms[id] || visible.has(id);
+    pool.dirty = true;
+  }
+
+  /* 조사 */
+  const box = new THREE.Box3(), center = new THREE.Vector3(), near = new THREE.Vector3(), ray = new THREE.Ray(), dir = new THREE.Vector3();
+  function inLoop(t) { return !t.loops || (Array.isArray(t.loops) ? t.loops.length === 0 || t.loops.includes(state.loop) : t.loops === state.loop); }
+
+  function lineOfSight(from, to, ignoreDoor = null) {
+    dir.copy(to).sub(from); const d = dir.length(); if (d < 1e-4) return true; dir.divideScalar(d);
+    if (raycastBoxes(from, dir, d - 0.14, [shell.solids]) < d - 0.14) return false;
+    const segs = shell.doors.filter((x) => x.id !== ignoreDoor).map((x) => x.segment);
+    return raycastSegments(from, dir, d - 0.08, segs) === Infinity;
+  }
+
+  function findTarget() {
+    if (player.pose || player.busy || state.uiOpen || player.frozen) return null;
+    const eye = camera.position; ray.set(eye, state.player.forward);
+    let best = null, bestScore = Infinity; const tolerance = player.touch ? 11 : 6;
+    const scan = (list) => {
+      for (const t of list) {
+        if (!t.object || !inLoop(t) || t.enabled === false) continue;
+        let shown = true; for (let p = t.object; shown && p; p = p.parent) shown = p.visible;
+        if (!shown) continue;
+        t.object.updateWorldMatrix(true, false); box.setFromObject(t.object); if (box.isEmpty()) continue;
+        const r = t.radius ?? 1.5; if (box.distanceToPoint(eye) > r) continue;
+        box.getCenter(center);
+        const hit = ray.intersectBox(box, near); let angle = 0;
+        if (!hit) { // 조금 빗나가도 잡아준다
+          ray.at(Math.max(0.05, near.copy(center).sub(eye).dot(ray.direction)), near); box.clampPoint(near, near);
+          angle = THREE.MathUtils.radToDeg(dir.copy(near).sub(eye).angleTo(ray.direction)); if (angle > tolerance) continue;
+        }
+        const d = near.distanceTo(eye), size = box.getSize(dir).length();
+        const score = angle*0.5 + d*0.6 + size*0.45;
+        if (score < bestScore && (lineOfSight(eye, near, t.id) || lineOfSight(eye, center, t.id))) { best = t; bestScore = score; }
+      }
+    };
+    scan(shell.interactables.filter((t) => shell.doorById[t.id].rooms.some((r) => visible.has(r))));
+    for (const [id, room] of rooms) if (!HOUSE.rooms[id] || visible.has(id)) scan(room.interactables);
+    return best;
+  }
+
+  // 가까운 물건(문 제외)에 작은 점을 띄운다. 가려진 것은 표시하지 않는다.
+  let markList = [], markWait = 0;
+  function updateMarks(dt) {
+    if (player.pose || state.uiOpen || player.frozen) { markList = []; player.ui.setMarks([]); return; }
+    if ((markWait -= dt) <= 0) {
+      markWait = 0.15; markList = [];
+      for (const [id, room] of rooms) if (!HOUSE.rooms[id] || visible.has(id)) for (const t of room.interactables) {
+        if (!t.object || !inLoop(t) || t.enabled === false || markList.length >= 8) continue;
+        let shown = true; for (let p = t.object; shown && p; p = p.parent) shown = p.visible;
+        if (!shown) continue;
+        t.object.updateWorldMatrix(true, false); box.setFromObject(t.object);
+        if (box.isEmpty() || box.distanceToPoint(camera.position) > (t.radius ?? 1.5) + 0.6) continue;
+        const c = box.getCenter(new THREE.Vector3()); if (lineOfSight(camera.position, c)) markList.push(c);
+      }
+    }
+    player.ui.setMarks(markList.map((c) => { near.copy(c).project(camera); return { x: near.x*0.5 + 0.5, y: 0.5 - near.y*0.5, z: near.z }; }).filter((p) => p.z < 1 && Math.abs(p.x - 0.5) < 0.5 && Math.abs(p.y - 0.5) < 0.5));
+  }
+
+  const behaviors = { hide: true, sit: true }; // false 로 두면 interact 만 보내고 자세는 담당 모듈이 처리한다
+  function interact(t = target) {
+    if (player.pose) { player.leavePose(); return; }
+    if (!t || player.busy) return;
+    events.emit('interact', { id: t.id });
+    if (t.type === 'clue' && !state.hasClue(t.id)) events.emit('clue:found', { id: t.id });
+    else if (t.type === 'hide' && behaviors.hide) {
+      t.object.getWorldPosition(center);
+      const spots = [...rooms.values()].flatMap((r) => r.hideSpots);
+      const spot = spots.find((s) => s.id === t.id) || spots.sort((a, b) => a.position.distanceTo(center) - b.position.distanceTo(center))[0];
+      if (spot) player.hide(spot);
+    } else if (t.type === 'sit' && behaviors.sit && (t.sit || t.object.userData.sit)) player.sit({ id: t.id, ...(t.sit || t.object.userData.sit) });
+  }
+  player.onInteract(() => interact());
+
+  /* 저장 */
+  let saveTimer = 0;
+  const queueSave = () => { if (autosave && started) saveTimer = 0.6; };
+  const saveNow = () => { if (autosave && started) state.save(); saveTimer = 0; };
+  function newGame({ loop = 1 } = {}) {
+    state.clearSave(); state.reset(); shell.doors.forEach((d) => shell.setDoor(d.id, false));
+    const s = HOUSE.spawn; player.teleport(s.x, s.z, s.yaw); player.toggleFlashlight(true);
+    started = true; afterMove(); events.emit('loop:start', { n: loop });
+  }
+  function loadGame() {
+    const data = state.load(); if (!data) return false;
+    const open = { ...state.doors }; shell.doors.forEach((d) => shell.setDoor(d.id, !!open[d.id]));
+    const p = data.player || HOUSE.spawn, ok = Number.isFinite(p.x) && Number.isFinite(p.z) && roomAt(p.x, p.z);
+    if (ok) player.teleport(p.x, p.z, p.yaw || 0); else player.teleport(HOUSE.spawn.x, HOUSE.spawn.z, HOUSE.spawn.yaw);
+    started = true; afterMove(); events.emit('loop:start', { n: state.loop });
+    return true;
+  }
+  function afterMove() { state.player.room = roomAt(state.player.position.x, state.player.position.z, 0.12) || state.player.room; refreshVisibility(true); }
+
+  stops.push(
+    events.on('loop:start', ({ n }) => { for (const m of [...rooms.values(), ...systems]) guard(m, 'setLoop', n ?? state.loop); pool.dirty = true; queueSave(); }),
+    events.on('clue:found', queueSave), events.on('door:toggle', queueSave),
+    events.on('ui:open', () => { uiDepth++; state.uiOpen = true; player.releaseInput(); player.ui.root.hidden = true; }),
+    events.on('ui:close', () => { uiDepth = Math.max(0, uiDepth - 1); state.uiOpen = uiDepth > 0; player.ui.root.hidden = state.uiOpen; }),
+  );
+  const listen = (t, type, fn) => { t.addEventListener(type, fn); stops.push(() => t.removeEventListener(type, fn)); };
+  listen(window, 'pagehide', saveNow);
+  listen(document, 'visibilitychange', () => { if (document.hidden) saveNow(); else last = 0; });
+  listen(canvas, 'webglcontextlost', (e) => { e.preventDefault(); contextLost = true; });
+  listen(canvas, 'webglcontextrestored', () => {
+    // GPU 에서 구운 것들은 모두 사라졌으므로 다시 굽는다
+    contextLost = false; materials.rebake(); env.dispose(); env = bakeEnvironment(renderer); scene.environment = env.texture; applyQuality(true);
+  });
+  const ro = new ResizeObserver(() => applySize()); ro.observe(container);
+
+  /* 루프 */
+  const blockers = [{ position: player.position, radius: 0.23 }];
+  function step(dt) {
+    time += dt;
+    player.update(dt);
+    const here = roomAt(player.position.x, player.position.z); if (here) state.player.room = here;
+    blockers[0].radius = player.pose ? 0 : 0.23;
+    if (shell.update(dt, blockers)) pool.dirty = true;
+    for (const r of rooms.values()) guard(r, 'update', dt);
+    for (const s of systems) guard(s, 'update', dt);
+    refreshVisibility();
+    target = findTarget(); updateMarks(dt);
+    player.ui.setPrompt(player.pose && !player.busy && !state.uiOpen ? (player.pose === 'hide' ? '나오기' : '일어나기') : target ? target.label : null);
+    if (saveTimer > 0 && (saveTimer -= dt) <= 0) saveNow();
+  }
+
+  function render(dt = 0) {
+    if (contextLost) return;
+    pool.update(camera.position, state.player.room, visible);
+    dust.update(time, camera, height*0.5*scaler.scale);
+    postfx.params.brightness = state.settings.brightness;
+    renderer.info.reset();
+    postfx.render(scene, camera, { flash: player.beam, dt });
+  }
+
+  function frame(now) {
+    if (!running) return;
+    raf = requestAnimationFrame(frame);
+    if (document.hidden) return;
+    const real = last ? (now - last)/1000 : 1/60; last = now;
+    const dt = Math.min(real, 0.05);
+    step(dt); render(dt);
+    if (scaler.update(real)) postfx.setSize(width, height, scaler.scale);
+  }
+
+  /* 확인용: 충돌 상자, 조사 대상, 숨는 자리 표시 */
+  let debugGroup = null;
+  function setDebug(on) {
+    if (debugGroup) { debugGroup.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); scene.remove(debugGroup); debugGroup = null; }
+    if (!on) return;
+    debugGroup = new THREE.Group(); scene.add(debugGroup);
+    const add = (b, c) => { const h = new THREE.Box3Helper(b, c); h.material.depthTest = false; h.material.fog = false; debugGroup.add(h); };
+    shell.colliders.forEach((b) => add(b, 0x3a5a4a));
+    for (const r of rooms.values()) {
+      r.colliders.forEach((b) => add(b, 0x40c070)); r.interactables.forEach((t) => t.object && add(new THREE.Box3().setFromObject(t.object), 0xe0b040));
+      r.hideSpots.forEach((s) => { add(new THREE.Box3().setFromCenterAndSize(s.position, new THREE.Vector3(0.12, 0.12, 0.12)), 0x60a0ff); debugGroup.add(new THREE.ArrowHelper(new THREE.Vector3().copy(s.viewDirection).normalize(), s.position, 0.5, 0x60a0ff)); });
+    }
+  }
+
+  const engine = {
+    ctx, THREE, scene, camera, renderer, events, state, materials, shell, player, postfx, rooms, scaler, world, house: HOUSE,
+    get quality() { return level; }, get target() { return target; }, get visibleRooms() { return visible; }, get running() { return running; },
+    registerRoom, unregisterRoom, registerSystem, setQuality, interact, lineOfSight, roomAt,
+    startLoop: (n) => events.emit('loop:start', { n }),
+    newGame, loadGame, saveGame: () => state.save(), hasSave: () => state.hasSave(),
+    // 방에 속하지 않는 충돌 상자(귀신이 막는 길 등)
+    colliders: extraBoxes,
+    // 움직이는 물체가 방 조명에 그림자를 드리워야 할 때 그 프레임마다 부른다
+    invalidateShadows() { pool.dirty = true; },
+    behaviors, setDebug, step, render, resize: () => applySize(true),
+    start() { if (running) return; running = true; last = 0; raf = requestAnimationFrame(frame); },
+    stop() { running = false; cancelAnimationFrame(raf); player.releaseInput(); },
+    dispose() {
+      engine.stop(); saveNow(); ro.disconnect(); stops.forEach((s) => s()); setDebug(false);
+      for (const id of [...rooms.keys()]) unregisterRoom(id);
+      systems.forEach((s) => guard(s, 'dispose')); systems.clear();
+      pool.configure({ pointShadow: 0, point: 0, spotShadow: 0, spot: 0 }, 1);
+      player.dispose(); dust.dispose(); shell.dispose(); postfx.dispose(); env.dispose(); materials.dispose(); state.dispose(); events.clear(); renderer.dispose(); canvas.remove();
+    },
+  };
+
+  applyQuality(true);
+  player.teleport(HOUSE.spawn.x, HOUSE.spawn.z, HOUSE.spawn.yaw); afterMove();
+  // 첫 화면과 문을 열 때 끊기지 않도록 셰이더를 미리 컴파일한다
+  try { renderer.setRenderTarget(postfx.target); pool.update(camera.position, 'living', visible); await renderer.compileAsync(scene, camera); } finally { renderer.setRenderTarget(null); }
+  onProgress(1);
+  return engine;
+}
