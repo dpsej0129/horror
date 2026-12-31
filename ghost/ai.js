@@ -312,6 +312,7 @@ export function createSystem(ctx, engine) {
       if (d < 4.2 && look && lineClear(eye, v.copy(P.position).setY(1.3).clone())) { if (now.state !== 'chase') { witnessed = null; setState('chase', { windup: 0.8 }); } witnessed = { ...spot, wait: 0 }; } else { lastSeen.copy(spot.exitPosition); setState('search'); }
     }),
     events.on('ui:close', () => { now.uiAgo = 0; }),
+    events.on('ending:start', () => { if (!staged) { api.setState('hidden'); now.opacity = 0; } now.rest = 1e9; }), // 결말에서는 이야기 쪽이 부를 때만 나온다
     events.on('clue:found', () => { if (now.state === 'hidden' && rule.hunt && now.rest > 18) now.rest -= 8; }), // 단서를 찾을수록 가까이 온다
   ];
 
@@ -353,6 +354,9 @@ export function createSystem(ctx, engine) {
       now.wantOpacity = staged.opacity; now.fade = staged.fade; if (first) { now.speed = 0; now.state = 'hidden'; now.omen = 0; chaseInfo = null; witnessed = null; body.pose.snap(staged.pose || {}); } if (o.fade === 0) now.opacity = staged.opacity; return api;
     },
     dismiss({ fade = 1, rest } = {}) { if (!staged) return; staged = { ...staged, fade, leaving: true, rest }; now.wantOpacity = 0; now.fade = Math.max(0.01, fade); if (fade <= 0.01) now.opacity = 0; },
+    // 결말에서 서연을 세운다. 위치는 [x, y, z] 나 Vector3. 문서나 대화 화면이 열려 있어도 나타난다
+    showSeoyeon({ position, lookAt, fade = 2.4 }) { const at = (p) => (Array.isArray(p) ? { x: p[0], y: p[1], z: p[2] } : p); return api.stage({ form: 'gown', actor: true, always: true, position: at(position), lookAt: lookAt ? at(lookAt) : playerAt(), fade, opacity: 0.94, soft: 0.35, shade: 0, halo: 0.35, gloom: 0, glitch: 0, double: 0, pose: { headTilt: 0.05, headPitch: 0.02, stir: 0.4 } }); },
+    hideSeoyeon({ fade = 2 } = {}) { if (staged?.actor) api.dismiss({ fade, rest: 1e9 }); },
     canEscape, pickSpawn, sees, lineClear,
     dispose() { stops.forEach((f) => f()); veil.dispose(); body.dispose(); if (engine.ghost === api) engine.ghost = null; },
   };
@@ -361,7 +365,7 @@ export function createSystem(ctx, engine) {
   let walked = 0;
   function update(dt) {
     if ((sync -= dt) <= 0) { sync = 0.25; if (nav.refresh()) { route = null; if (!waypoints.length) findWaypoints(); } }
-    const paused = state.uiOpen || (player.frozen && !staged && now.state !== 'caught');
+    const paused = (state.uiOpen && !staged?.always) || (player.frozen && !staged && now.state !== 'caught');
     if (!paused) {
       now.clock += dt; now.t += dt; now.seenAgo += dt; now.uiAgo += dt;
       if (staged) { if (staged.walkTo && !staged.leaving) { if (travel(staged.walkTo, staged.speed ?? 0.7, dt)) staged.walkTo = null; } else if (staged.follow) faceTo(playerAt()); if (staged.leaving && now.opacity <= 0.002) { const rest = staged.rest; staged = null; now.state = 'hidden'; now.rest = rest ?? (rule.hunt ? Math.max(now.rest < 1e8 ? now.rest : 0, rand(...rule.rest)*0.6) : 1e9); } } else act[now.state]?.(dt);

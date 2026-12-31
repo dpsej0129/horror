@@ -613,7 +613,7 @@ export function createGhostVeil(engine, body) {
         c *= a; vec4 wide = texture(tSoft, vUv);
         c.rgb = mix(c.rgb, uShadeColor*c.a, uShade) + uHalo*wide.a*(1.0 - c.a)*a;
         // 귀신 뒤쪽으로 어둠이 고인다. 푸른 기운만 희미하게 남는다
-        vec2 q = (vUv - vec2(0.5, 0.52))*vec2(2.0, 1.92); float dark = uGloom*a*pow(clamp(1.0 - dot(q, q), 0.0, 1.0), 1.4); c.rgb += vec3(0.0011, 0.0021, 0.0034)*dark*(1.0 - c.a); c.a += (1.0 - c.a)*dark;
+        vec2 q = (vUv - vec2(0.5, 0.52))*vec2(2.0, 1.92); float dark = uGloom*a*pow(clamp(1.0 - dot(q, q), 0.0, 1.0), 1.4); c.rgb += vec3(0.0014, 0.0030, 0.0052)*dark*(1.0 - c.a); c.a += (1.0 - c.a)*dark;
         if (c.a < 0.003 && dot(c.rgb, vec3(1.0)) < 1e-4) discard;
         float d = texture(tDepth, vUv*uMax).r; gl_FragDepth = d >= 0.99999 ? uDepth : d; o = c;
       }`,

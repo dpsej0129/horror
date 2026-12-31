@@ -116,11 +116,30 @@ export function createSynth(ac, { spatial = 'HRTF', reverbs = true } = {}) {
     ghost_sob: (p) => { const n = 2 + (Math.random()*3 | 0), f = rand(255, 300); for (let k = 0; k < n; k++) p.throat({ t: k*rand(0.26, 0.34), d: rand(0.16, 0.26), f: f*(1 - k*0.05), to: f*0.80, g: 0.045, a: 0.04, path: [[0, 'w'], [0.08, 'e']], breath: 1.1, vib: [6, 0.03] }); p.noise({ t: n*0.31 + 0.2, d: 0.8, g: 0.09, f: 1100, to: 2300, q: 1.6, a: 0.45, kind: 'pink' }); },
     sting: (p, o) => { const k = o.soft ? 0.18 : 1; p.tone({ d: 0.9, f: 92, to: 28, g: 0.95*k, a: 0.003 }); p.noise({ d: 0.35, g: 0.42*k, type: 'lowpass', f: 1700, a: 0.002 }); for (const f of [622, 659, 698, 740, 1319, 1397]) p.tone({ d: 1.5, f, to: f*1.035, g: 0.050*k, a: 0.012, type: 'sawtooth', vib: [6 + Math.random()*4, 0.012] }); p.noise({ d: 0.9, g: 0.12*k, f: 4200, to: 1400, q: 0.7, a: 0.004 }); },
     caught_dark: (p) => { p.tone({ d: 3.2, f: 46, to: 27, g: 0.70, a: 0.02 }); p.noise({ d: 2.6, g: 0.12, type: 'lowpass', f: 300, to: 70, kind: 'brown', a: 0.01 }); p.tone({ t: 0.1, d: 2.8, f: 3480, g: 0.010, a: 0.3 }); },
+    // 추리 보드와 문서
+    pin: (p) => { p.tone({ d: 0.06, f: 310, to: 170, g: 0.24, a: 0.001 }); p.noise({ d: 0.03, g: 0.20, f: 1900, q: 0.9, a: 0.001 }); }, thread: (p) => { p.noise({ d: 0.34, g: 0.10, f: 2400, to: 4300, q: 1.6, a: 0.16 }); for (const [f, g] of [[196, 0.15], [392.6, 0.07], [589, 0.035]]) p.tone({ t: 0.30, d: 1.1, f, g, a: 0.002, type: 'triangle' }); },
+    thread_fall: (p) => { p.tone({ d: 0.18, f: 230, to: 120, g: 0.12, type: 'triangle' }); p.noise({ t: 0.12, d: 0.10, g: 0.08, f: 1500, to: 700, q: 0.7, a: 0.01 }); p.noise({ t: 0.27, d: 0.07, g: 0.05, f: 1200, q: 0.7, a: 0.01 }); }, thread_snap: (p) => { p.noise({ d: 0.03, g: 0.42, f: 3400, q: 0.7, a: 0.0006 }); p.tone({ d: 0.55, f: 340, to: 88, g: 0.22, a: 0.001, type: 'triangle', vib: [27, 0.05] }); p.tone({ t: 0.05, d: 2.2, f: 62, to: 44, g: 0.40, a: 0.05 }); },
+    conclusion: (p) => { for (const [f, t, g] of [[73.4, 0, 0.26], [146.8, 0.02, 0.15], [220, 0.10, 0.10], [293.7, 0.22, 0.07], [349.2, 0.40, 0.055]]) p.tone({ t, d: 3.4, f, g, a: 0.05, type: 'triangle' }); p.noise({ d: 0.05, g: 0.12, f: 900, q: 1 }); },
+    board_open: (p) => { p.noise({ d: 0.35, g: 0.12, f: 700, to: 1300, q: 0.7, a: 0.12, kind: 'pink' }); p.tone({ t: 0.26, d: 0.12, f: 128, to: 84, g: 0.26 }); }, board_close: (p) => { p.noise({ d: 0.26, g: 0.10, f: 1200, to: 600, q: 0.7, a: 0.05, kind: 'pink' }); p.tone({ t: 0.18, d: 0.10, f: 112, to: 76, g: 0.22 }); }, object_up: (p) => { cloth(p, 0, 0.26, 0.14); p.tone({ t: 0.02, d: 0.06, f: 240, to: 170, g: 0.10 }); },
+    pen: (p) => { for (let k = 0; k < 7; k++) p.noise({ t: k*0.11*rand(0.85, 1.15), d: rand(0.05, 0.10), g: rand(0.08, 0.16), f: rand(2900, 4600), to: rand(2100, 3600), q: 1.8, a: 0.018 }); }, ui_start: (p) => { p.tone({ d: 2.6, f: 55, to: 49, g: 0.36, a: 0.9 }); p.tone({ d: 2.4, f: 82.4, to: 77, g: 0.18, a: 0.8, type: 'triangle' }); p.noise({ d: 1.8, g: 0.08, type: 'lowpass', f: 300, to: 900, kind: 'pink', a: 1.1 }); },
+    cloth_fall: (p) => { cloth(p, 0, 0.75, 0.30); p.noise({ t: 0.62, d: 0.22, g: 0.22, type: 'lowpass', f: 480, a: 0.02, kind: 'pink' }); p.tone({ t: 0.64, d: 0.12, f: 84, to: 52, g: 0.22, a: 0.01 }); },
+    // 불이 꺼지는 순간과 결말
+    light_flicker: (p, o) => { for (const [t, d] of o.soft ? [[0, 0.5]] : [[0, 0.09], [0.16, 0.16], [0.40, 0.07], [0.52, 0.30]]) { p.tone({ t, d, f: 120, g: 0.09, a: 0.004, type: 'sawtooth', curve: 'hold' }); p.noise({ t, d, g: 0.07, f: 5200, q: 1.2, a: 0.003, curve: 'hold' }); click(p, t, 0.12, 3300); } },
+    power_out: (p) => { p.tone({ d: 0.22, f: 74, to: 38, g: 0.75, a: 0.002 }); click(p, 0, 0.42, 900); p.tone({ t: 0.02, d: 1.7, f: 118, to: 31, g: 0.16, a: 0.01, type: 'sawtooth' }); p.noise({ t: 0.02, d: 1.4, g: 0.12, type: 'lowpass', f: 700, to: 90, kind: 'pink', a: 0.02 }); },
+    seoyeon_appear: (p) => { p.noise({ d: 2.6, g: 0.10, f: 500, to: 1500, q: 0.9, a: 1.4, kind: 'pink' }); for (const [f, t] of [[220, 0.2], [261.6, 0.7], [329.6, 1.2]]) p.tone({ t, d: 4, f, g: 0.045, a: 1.3, vib: [4, 0.003], curve: 'hold' }); }, silence: (p) => { p.tone({ d: 2.6, f: 98, to: 92.5, g: 0.16, a: 0.9, curve: 'hold' }); p.tone({ d: 2.6, f: 103.8, to: 98, g: 0.08, a: 1.1, curve: 'hold' }); },
+    dawn: (p) => { p.creak('door', { g: 0.18, rate: 0.7, low: 3000 }); p.noise({ t: 0.4, d: 8, g: 0.13, f: 420, to: 900, q: 0.4, a: 3, kind: 'pink', curve: 'hold' }); for (const [f, g] of [[146.8, 0.09], [220, 0.07], [293.7, 0.05], [370, 0.040]]) p.tone({ t: 0.8, d: 8, f, g, a: 3.2, type: 'triangle', curve: 'hold' }); for (let k = 0; k < 9; k++) { const t = 2.6 + k*0.55 + rand(0, 0.4), f = rand(2500, 3600); p.tone({ t, d: 0.09, f, to: f*1.22, g: 0.016, a: 0.02 }); p.tone({ t: t + 0.12, d: 0.11, f: f*1.15, to: f*0.9, g: 0.013, a: 0.02 }); } },
+    ending_music: (p) => { // 느린 건반. 단조로 시작해 장조로 끝난다. 약 80초
+      const note = (t, m, g, d = 4.2) => { const f = 440*Math.pow(2, (m - 69)/12); p.tone({ t, d, f, g, a: 0.012, type: 'triangle' }); p.tone({ t, d: d*0.6, f: f*2.001, g: g*0.28, a: 0.006 }); p.tone({ t, d: 0.3, f: f*4.01, g: g*0.10, a: 0.002 }); };
+      const bars = [[50, 57, 65, 69], [46, 53, 62, 65], [41, 57, 60, 65], [48, 55, 60, 64], [50, 57, 62, 65], [46, 53, 62, 70], [43, 55, 58, 62], [45, 57, 61, 64], [50, 57, 66, 69], [47, 54, 62, 66], [43, 55, 59, 62], [45, 57, 61, 64], [50, 57, 62, 66]], tune = [77, 74, 72, 76, 74, 77, 70, 73, 78, 74, 71, 73, 74], L = 6;
+      bars.forEach((b, k) => { const t = k*L + 0.2; note(t, b[0], 0.13, 6); note(t + 1.5, b[1], 0.075); note(t + 2.25, b[2], 0.070); note(t + 3, b[3], 0.075); note(t + 4.5, b[2], 0.055); note(t + (k % 2 ? 3.75 : 0), tune[k], 0.080, 5); if (k % 3 === 1) note(t + 5.25, tune[k] - 2, 0.045); for (const m of [b[0] + 12, b[2]]) p.tone({ t, d: L + 1.2, f: 440*Math.pow(2, (m - 69)/12), g: 0.022, a: 2.2, curve: 'hold' }); });
+    },
   };
-  const WET = { step_tile: 0.5, step_wood: 0.25, heart: 0, breath: 0.02, breath_held: 0.02, omen: 0.15, ui_move: 0, ui_ok: 0, ui_bad: 0, ui_connect: 0, clue: 0.3, paper: 0.1, ghost_scream: 0.75, sting: 0.6, caught_dark: 0.4, ghost_vanish: 0.7, ghost_sob: 0.8, ghost_step: 0.6, drip: 0.7, house_creak: 0.8, house_thump: 0.8, pipe: 0.7 };
+  for (const [name, id] of Object.entries({ water_drop: 'drip', paper_up: 'paper', paper_down: 'paper_put', tape_play: 'tape_on', tape_stop: 'tape_off', ui_click: 'ui_ok' })) SOUNDS[name] = SOUNDS[id]; // 다른 담당이 쓰는 이름
+  const WET = { pin: 0.05, board_open: 0.1, board_close: 0.1, object_up: 0.05, pen: 0.05, thread: 0.15, conclusion: 0.5, ending_music: 0.7, dawn: 0.6, seoyeon_appear: 0.8, silence: 0.5, paper_up: 0.1, paper_down: 0.1, tape_play: 0.1, tape_stop: 0.1, ui_click: 0, ui_start: 0.4, water_drop: 0.7, step_tile: 0.5, step_wood: 0.25, heart: 0, breath: 0.02, breath_held: 0.02, omen: 0.15, ui_move: 0, ui_ok: 0, ui_bad: 0, ui_connect: 0, clue: 0.3, paper: 0.1, ghost_scream: 0.75, sting: 0.6, caught_dark: 0.4, ghost_vanish: 0.7, ghost_sob: 0.8, ghost_step: 0.6, drip: 0.7, house_creak: 0.8, house_thump: 0.8, pipe: 0.7 };
   // 소리끼리의 크기 맞춤. 오프라인으로 렌더링해 잰 값으로 정했다
-  const LOUD = { flashlight_on: 2.6, flashlight_off: 2.8, door_latch: 3, clock_tick: 4.2, ui_move: 3.5, ui_ok: 1.6, breath: 1.7, breath_held: 1.7, ghost_whisper: 3.4, ghost_breath: 2.6, ghost_sob: 2.2, ghost_knob: 2, paper: 2.6, paper_put: 1.8, cloth: 2.6, bed_in: 2, bed_out: 2.6, wardrobe_out: 1.3, tape_rewind: 1.6, glass: 1.6, step_tile_soft: 1.3, omen: 0.55, house_thump: 0.7, door_close: 0.85 };
-  const FLAT = new Set(['heart', 'breath', 'breath_held', 'omen', 'caught_dark', 'clue', 'ui_move', 'ui_ok', 'ui_bad', 'ui_connect']); // 자리가 없는 소리
+  const LOUD = { flashlight_on: 2.6, flashlight_off: 2.8, door_latch: 3, clock_tick: 4.2, ui_move: 3.5, ui_ok: 1.6, breath: 1.7, breath_held: 1.7, ghost_whisper: 3.4, ghost_breath: 2.6, ghost_sob: 2.2, ghost_knob: 2, paper: 2.6, paper_put: 1.8, cloth: 2.6, bed_in: 2, bed_out: 2.6, wardrobe_out: 1.3, paper_up: 1.3, paper_down: 0.9, ui_click: 1.6, tape_play: 0.7, tape_stop: 0.7, thread: 0.6, thread_snap: 0.75, conclusion: 0.6, board_open: 0.5, board_close: 0.5, ui_start: 0.5, silence: 0.6, power_out: 0.8, ending_music: 0.8, tape_rewind: 1.6, glass: 1.6, step_tile_soft: 1.3, omen: 0.55, house_thump: 0.7, door_close: 0.85 };
+  const PAGE = new Set(['clue', 'pin', 'thread', 'thread_fall', 'thread_snap', 'conclusion', 'board_open', 'board_close', 'object_up', 'pen', 'paper', 'paper_put', 'paper_up', 'paper_down', 'tape_on', 'tape_off', 'tape_play', 'tape_stop', 'tape_rewind', 'light_flicker', 'power_out', 'silence', 'dawn', 'seoyeon_appear', 'ending_music']); // 화면을 열어 둔 동안에도 또렷하게 들리는 소리
+  const FLAT = new Set([...PAGE].filter((id) => !/^(paper|paper_put|tape_on|tape_off|tape_rewind|dawn|seoyeon_appear)$/.test(id)).concat(['heart', 'breath', 'breath_held', 'omen', 'caught_dark', 'clue', 'ui_move', 'ui_ok', 'ui_bad', 'ui_connect', 'ui_start', 'ui_click'])); // 자리가 없는 소리
   const wetOf = (id) => WET[id] ?? WET[id.replace(/_(run|soft)$/, '')] ?? 0.35;
 
   function panner(pos, { ref = 1.1, roll = 1.25 } = {}) {
@@ -132,7 +151,7 @@ export function createSynth(ac, { spatial = 'HRTF', reverbs = true } = {}) {
   function play(id, { position = null, volume = 1, muffle = 0, when = 0, ...o } = {}) {
     const make = SOUNDS[id]; if (!make || alive > 44) return null;
     const t0 = at() + 0.005 + when, out = gain(volume*(LOUD[id] || 1)*(1 - 0.45*muffle)), low = muffle > 0.01 ? filter('lowpass', lerp(9000, 520, Math.sqrt(muffle)), 0.5) : null, tail = low || out; if (low) out.connect(low);
-    const flat = !position || FLAT.has(id), pan = flat ? null : panner(position), bus = id.startsWith('ui_') || id === 'clue' ? ui : world; if (pan) { tail.connect(pan); pan.connect(bus); } else tail.connect(bus);
+    const flat = !position || FLAT.has(id), pan = flat ? null : panner(position), bus = id.startsWith('ui_') || PAGE.has(id) ? ui : world; if (pan) { tail.connect(pan); pan.connect(bus); } else tail.connect(bus);
     const wet = wetOf(id); let w = null; if (wet) { w = gain(wet*(pan ? clamp(1.5/(1 + (o.distance ?? 1)*0.35), 0.25, 1.2) : 1), send); tail.connect(w); }
     const p = brush(out, t0); make(p, o); alive++;
     // 끝나면 이어 둔 것을 푼다
@@ -203,8 +222,10 @@ export function syllables(text) {
 }
 // 이름마다 다른 목소리. 목격자의 목소리는 기계로 바꾼 것처럼 들리게 해서 누구인지 짐작할 수 없게 한다
 export const VOICES = {
-  '익명의 목격자': { pitch: 82, size: 0.86, bright: 1500, air: 0.5, wander: 0.02, pace: 0.150, gain: 0.62, wet: 0.05, mod: 0.55, ring: 43 }, 나: { pitch: 124, size: 1, bright: 1700, air: 0.8, wander: 0.045, pace: 0.128, gain: 0.44, wet: 0.10 }, 서연: { pitch: 212, size: 1.14, bright: 2100, air: 1.6, wander: 0.05, pace: 0.150, gain: 0.40, wet: 0.55 }, 도현: { pitch: 116, size: 1.02, bright: 1800, air: 0.6, wander: 0.06, pace: 0.120, gain: 0.42, wet: 0.30 },
+  '익명의 목격자': { pitch: 82, size: 0.86, bright: 1500, air: 0.5, wander: 0.02, pace: 0.150, gain: 0.62, wet: 0.05, mod: 0.55, ring: 43 }, 나: { pitch: 124, size: 1, bright: 1700, air: 0.8, wander: 0.045, pace: 0.128, gain: 0.44, wet: 0.10 }, 서연: { pitch: 212, size: 1.14, bright: 2100, air: 1.6, wander: 0.05, pace: 0.150, gain: 0.40, wet: 0.55 }, 조사관: { pitch: 104, size: 0.95, bright: 1650, air: 0.5, wander: 0.03, pace: 0.118, gain: 0.44, wet: 0.08 }, 도현: { pitch: 116, size: 1.02, bright: 1800, air: 0.6, wander: 0.06, pace: 0.120, gain: 0.42, wet: 0.30 },
 };
+// 문서 담당이 테이프의 대사마다 보내는 이름. 변조가 걷히면 '나'의 목소리가 된다
+const TAPE = { voice_officer: VOICES.조사관, voice_distorted: VOICES['익명의 목격자'], voice_clearing: { ...VOICES['익명의 목격자'], pitch: 101, size: 0.93, mod: 0.25, wander: 0.04 }, voice_clear: { ...VOICES.나, bright: 1500, wet: 0.05 }, voice_seoyeon: VOICES.서연 };
 const OTHER = { pitch: 138, size: 1.02, bright: 1600, air: 0.7, wander: 0.04, pace: 0.130, gain: 0.42, wet: 0.12 };
 export const voiceOf = (speaker = '') => { const s = String(speaker).trim(); if (!s) return null; if (VOICES[s]) return VOICES[s]; const k = Object.keys(VOICES).find((n) => n.length > 1 && s.includes(n)); if (k) return VOICES[k]; if (/목격자|증언|테이프|녹음/.test(s)) return VOICES['익명의 목격자']; return OTHER; };
 
@@ -217,7 +238,7 @@ const PLACES = { clock: [3.0, 1.75, -5.4], fridge: [-3.05, 0.9, -3.7], drip_kitc
 
 export function createSystem(ctx, engine) {
   const { events, state } = ctx, P = state.player, eye = new THREE.Vector3(), v = new THREE.Vector3(), places = Object.fromEntries(Object.entries(PLACES).map(([k, p]) => [k, new THREE.Vector3(...p)]));
-  let ac = null, S = null, beds = null, failed = false, fear = 0, beat = 1, sync = 0, clock = 0, tick = 1, tock = false, drips = { drip_kitchen: 2, drip_bath: 1 }, house = 12, sob = 4, loop = 1, muffled = {}, quietUntil = 0, uiWas = false, waiting = [];
+  let ac = null, S = null, beds = null, failed = false, fear = 0, beat = 1, sync = 0, clock = 0, tick = 1, tock = false, drips = { drip_kitchen: 2, drip_bath: 1 }, house = 12, sob = 4, loop = 1, muffled = {}, quietUntil = 0, uiWas = false, waiting = [], say = null, hushAt = -9, hiss = null, music = null, real = {};
   const doc = typeof document === 'undefined' ? null : document;
 
   function start() { // 브라우저는 처음 누른 뒤에만 소리를 허락한다
@@ -231,13 +252,20 @@ export function createSystem(ctx, engine) {
 
   // 벽과 닫힌 문 너머의 소리는 작고 먹먹하게
   function blocked(p) { eye.copy(P.eye); const d = eye.distanceTo(p); if (d < 0.6) return 0; if (engine.lineOfSight(eye, v.copy(p))) return 0; const same = engine.roomAt(p.x, p.z) === P.room; return same ? 0.25 : 0.72; }
-  function handle(e) { const { id, position, volume = 1, ...o } = e; if (!S.SOUNDS[id]) return; let muffle = 0, distance = 1; if (position) { distance = P.eye.distanceTo(position); if (distance > 26) return; muffle = id.startsWith('step_') ? 0 : blocked(position); } S.play(id, { position, volume, muffle, distance, soft: !!state.settings.reduceScares, ...o }); }
+  function handle(e) {
+    const { id, position, volume = 1, ...o } = e, now = ac.currentTime; if (TAPE[id]) { say = { voice: TAPE[id], at: now, alone: id === 'voice_seoyeon' }; return; } if (id === 'silence') hushAt = now;
+    if (id === 'tape_play') { hiss?.(); hiss = api.loop('hiss', { level: 0.10 }); } if (id === 'tape_stop') endTape(); if (id === 'ending_music' || id === 'ui_start') music?.stop(1.5);
+    if (id === 'water_drop' && position) { const k = position.x < 0 ? 'drip_kitchen' : 'drip_bath'; places[k].copy(position); real[k] = true; } // 방에 진짜 물방울이 있으면 위치와 박자를 그쪽에 맡긴다
+    if (!S.SOUNDS[id]) return; let muffle = 0, distance = 1; if (position) { distance = P.eye.distanceTo(position); if (distance > 26) return; muffle = id.startsWith('step_') ? 0 : blocked(position); } const made = S.play(id, { position, volume, muffle, distance, soft: !!state.settings.reduceScares, ...o });
+    if (id === 'ending_music') music = made;
+  }
+  const endTape = () => { hiss?.(); hiss = null; };
   const near = (id, k = 1) => { const p = places[id]; return P.eye.distanceTo(p) < 11 ? S.play(id.startsWith('drip') ? 'drip' : id, { position: p, volume: k, muffle: muffled[id] || 0, distance: P.eye.distanceTo(p) }) : null; };
 
   const stops = [
     events.on('sound:play', (e) => { if (!e?.id) return; if (S) handle(e); else if (waiting.length < 3 && /tape|door|flash/.test(e.id)) waiting = [e]; }),
-    events.on('subtitle', ({ speaker, text, duration } = {}) => { if (!S) return; const w = voiceOf(speaker); if (!text || !w) { S.hush(); return; } S.mumble(text, w, { duration }); }),
-    events.on('clue:found', () => S && handle({ id: 'clue' })), events.on('ending:start', () => { quietUntil = clock + 1e9; }),
+    events.on('subtitle', ({ speaker, text, duration } = {}) => { if (!S) return; const w = (text && say?.voice) || voiceOf(speaker); say = null; if (!text || !w) { S.hush(); return; } S.mumble(text, w, { duration }); }),
+    events.on('clue:found', () => S && handle({ id: 'clue' })), events.on('ending:start', () => { quietUntil = clock + 1e9; }), events.on('ui:close', endTape),
   ];
 
   function frame(dt) {
@@ -245,6 +273,7 @@ export function createSystem(ctx, engine) {
     S.master.gain.setTargetAtTime(Math.pow(clamp(set.volume ?? 1, 0, 1.5), 1.6)*0.95, now, 0.08); S.listen(P.eye, P.forward); S.space(space);
     if (open !== uiWas) { uiWas = open; S.world.gain.setTargetAtTime(open ? 0.38 : 1, now, 0.15); } S.veil.frequency.setTargetAtTime(open ? 900 : P.hidden ? 2300 : 19000, now, 0.18);
     if ((sync -= dt) <= 0) { sync = 0.22; for (const k of Object.keys(places)) muffled[k] = blocked(places[k]); beds.fridge.muffle(muffled.fridge); if (active) beds.presence.muffle(blocked(v.copy(g.position).setY(1.3).clone())); }
+    if (say && now - say.at > 0.08) { const alone = say.alone; say = null; if (alone && now - hushAt > 1.2) S.mumble('그날 밤을 아직 기억해. 나는', VOICES.서연); else if (alone) S.play('breath', { volume: 0.5 }); } // 자막 없이 이름만 온 서연의 말
     // 바탕
     const calm = clock < quietUntil ? 0.5 : 1; beds.tone.level(0.6*tone*calm*(1 + 0.06*loop), 0.6); beds.wind.level(wind*calm*(0.7 + 0.12*loop), 0.8); beds.lamp.level(lamp*0.16, 0.3); beds.fridge.level(P.eye.distanceTo(places.fridge) < 9 ? 0.34*(1 - 0.5*muffled.fridge) : 0, 0.4); if (open) return;
     // 두려움: 귀신의 거리와 상태. 심장박동과 낮은 울림이 따라간다
@@ -254,7 +283,7 @@ export function createSystem(ctx, engine) {
     if (fear > 0.16) { if ((beat -= dt) <= 0) { const bpm = lerp(66, 142, fear); beat = 60/bpm; S.play('heart', { level: clamp((fear - 0.12)*1.05, 0, 0.85)*(P.hidden ? 1.15 : 1), gap: Math.min(0.26, beat*0.36) }); } } else beat = Math.min(beat, 0.3);
     // 멈춘 시계: 초침이 제자리에서 떨기만 한다. 마지막 회차에는 여러 개가 어긋나서 울린다
     if ((tick -= dt) <= 0) { tick += 1; if (tick < 0) tick = 1; tock = !tock; if (P.eye.distanceTo(places.clock) < 11) { const at = { position: places.clock, muffle: muffled.clock || 0, distance: P.eye.distanceTo(places.clock) }; S.play('clock_tick', { ...at, volume: 0.55, tock }); if (loop > 1) S.play('clock_tick', { ...at, volume: 0.22, tock: true, when: 0.11 }); if (loop === 5 && P.room === 'living') for (let k = 0; k < 4; k++) S.play('clock_tick', { position: v.set(rand(0.4, 5.6), rand(1.2, 2.1), rand(-5, -0.4)).clone(), volume: 0.30, tock: k % 2 > 0, when: rand(0.05, 0.9) }); } }
-    for (const k of ['drip_kitchen', 'drip_bath']) if ((drips[k] -= dt) <= 0) { drips[k] = k === 'drip_bath' ? rand(1.3, 2.6) : rand(2.4, 5.5); if (near(k, k === 'drip_bath' ? 0.75 : 0.6) && Math.random() < 0.25) S.play('drip', { position: places[k], volume: 0.3, when: 0.22, pitch: 1.3, muffle: muffled[k] || 0 }); }
+    for (const k of ['drip_kitchen', 'drip_bath']) if (!real[k] && (drips[k] -= dt) <= 0) { drips[k] = k === 'drip_bath' ? rand(1.3, 2.6) : rand(2.4, 5.5); if (near(k, k === 'drip_bath' ? 0.75 : 0.6) && Math.random() < 0.25) S.play('drip', { position: places[k], volume: 0.3, when: 0.22, pitch: 1.3, muffle: muffled[k] || 0 }); }
     if ((house -= dt) <= 0) { house = rand(9, 26)/(1 + 0.12*loop); const a = Math.random()*6.28, r = rand(3.5, 7); S.play(P.room === 'hall' ? pick(['pipe', 'house_creak', 'house_thump']) : pick(['house_creak', 'house_creak', 'house_thump', 'pipe']), { position: v.set(P.eye.x + Math.sin(a)*r, 2.6, P.eye.z + Math.cos(a)*r).clone(), volume: rand(0.25, 0.55), muffle: 0.6, distance: r }); }
     if (loop === 5 && active && (sob -= dt) <= 0) { sob = rand(3.5, 7); S.play('ghost_sob', { position: v.copy(g.position).setY(1.4).clone(), volume: 1.1, distance: g.distance, muffle: blocked(v.clone()) }); }
   }
@@ -269,5 +298,5 @@ export function createSystem(ctx, engine) {
   };
   engine.audio = api;
   if (globalThis.navigator?.userActivation?.hasBeenActive) start();
-  return { id: 'audio', update(dt) { if (S && ac.state === 'running') frame(dt); }, setLoop(n) { loop = n; fear = 0; house = 12; quietUntil = 0; if (S) S.hush(); }, dispose: api.dispose };
+  return { id: 'audio', update(dt) { if (S && ac.state === 'running') frame(dt); }, setLoop(n) { loop = n; fear = 0; house = 12; quietUntil = 0; if (S) { S.hush(); endTape(); music?.stop(1); music = null; } }, dispose: api.dispose };
 }

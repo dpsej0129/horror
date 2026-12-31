@@ -170,7 +170,7 @@ export function createSystem(ctx, engine) {
       else { fx.set('catch', { vignette: 0.6*clamp(c.t/0.6), saturation: -0.5*clamp(c.t/0.8), fade: ease(clamp((c.t - 0.25)/1.1)) }); if (c.t > 1.45) next('dark'); }
     } else if (c.step === 'dark') {
       fx.set('catch', { fade: 1 }); if (!c.gone) { c.gone = true; g.dismiss({ fade: 0.01 }); sound('caught_dark'); }
-      if (c.t > 1.5) { if (g.restartOnCatch) { const s = engine.house.spawn; shell.doors.forEach((d) => shell.setDoor(d.id, false)); player.teleport(s.x, s.z, s.yaw); player.toggleFlashlight(true); const n = state.loop, keep = { jumps, lastJump, sightings }; caught = null; events.emit('loop:start', { n }); ({ jumps, lastJump, sightings } = keep); caught = c; } next('back'); }
+      if (c.reopened) next('back'); else if (c.t > 1.5) { if (g.restartOnCatch) { const s = engine.house.spawn; shell.doors.forEach((d) => shell.setDoor(d.id, false)); player.teleport(s.x, s.z, s.yaw); player.toggleFlashlight(true); const n = state.loop, keep = { jumps, lastJump, sightings }; caught = null; events.emit('loop:start', { n }); ({ jumps, lastJump, sightings } = keep); caught = c; } next('back'); }
     } else { fx.set('catch', { fade: 1 - ease(clamp(c.t/1.4)) }); if (c.t > 0.5 && !freed) { freed = true; player.frozen = false; } if (c.t > 1.4) { fx.set('catch', null); caught = null; } }
     function next(step) { c.step = step; c.t = 0; }
   }
@@ -197,7 +197,8 @@ export function createSystem(ctx, engine) {
       if (g) { if (caught) updateCatch(dt); else if (pop) updatePop(dt); else if (sight) updateSight(dt); else { if (loop === 1 || loop === 5) trySight(dt); if (turn) updateTurn(dt); } }
       mood(dt); hall.update(dt); flicker.update(dt); fx.apply();
     },
-    setLoop(n) { loop = n; clock = 0; if (!caught) { jumps = 0; lastJump = -99; } sightings = 0; sightWait = n === 1 ? 14 : 10; pop = turn = null; if (sight) { sight = null; } hall.show(0, 0.01); },
+    setLoop(n) { if (caught) caught.reopened = true; // 이야기 담당이 먼저 회차를 다시 열면 여기서는 한 번 더 열지 않는다
+      loop = n; clock = 0; if (!caught) { jumps = 0; lastJump = -99; } sightings = 0; sightWait = n === 1 ? 14 : 10; pop = turn = null; if (sight) { sight = null; } hall.show(0, 0.01); },
     dispose() { stops.forEach((f) => f()); if (caught && !freed) player.frozen = false; flicker.dispose(); fx.dispose(); hall.dispose(); engine.unregisterRoom('ghost_fx'); engine.scares = null; },
   };
 }
