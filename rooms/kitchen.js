@@ -9,10 +9,10 @@ const TABLE = { x0: -1.19, x1: -1.77, z0: -0.22, z1: -1.26, h: 0.74 };
 // 회차별 의자 [x, z, 바라보는 방향(도: 0 = 남쪽(+z), 90 = 동쪽), 기울기]. 첫 회차는 셋 중 하나만 빠져나와 있다.
 const CHAIRS = {
   1: [[-1.26, -0.485, -91], [-1.305, -0.930, -88], [-1.61, -1.335, 24]],
-  2: [[-1.24, -0.58, -90], [-1.22, -1.04, -74], [-1.66, -1.56, 118]],
-  3: [[-1.22, -0.60, -104], [-1.24, -1.05, 62], [-1.72, -1.58, 178]],
-  4: [[-1.24, -0.58, 90], [-1.24, -1.02, 90], [-1.72, -1.56, 90]],
-  5: [[-1.24, -0.58, 90], [-1.22, -1.05, 96], [-1.30, -2.10, 60, 180]],
+  2: [[-1.25, -0.50, -92], [-1.24, -0.97, -76], [-1.66, -1.56, 118]],
+  3: [[-1.22, -0.49, -106], [-1.18, -0.97, -58], [-1.72, -1.58, 178]],
+  4: [[-0.98, -0.47, 180], [-1.25, -0.98, -90], [-1.72, -1.56, 90]],
+  5: [[-0.98, -0.46, 174], [-1.20, -0.98, -118], [-1.30, -2.10, 60, 180]],
 };
 
 export function createRoom(ctx) {
@@ -334,7 +334,7 @@ export function createRoom(ctx) {
     b.build(g, { name: `chair_${k}` }); return g;
   });
   // 식탁과 안쪽 의자 둘은 한 덩어리로, 빠져나온 의자는 따로 막는다
-  const tableBox = kit.box3(TABLE.x1, 0, TABLE.z1, -1.10, TH, S), looseBox = kit.box3(0, 0, 0, 0, 0, 0); colliders.push(tableBox, looseBox);
+  const tableBox = kit.box3(TABLE.x1, 0, TABLE.z1, -1.10, TH, S), looseBox = kit.box3(0, 0, 0, 0, 0, 0), sideBox = kit.box3(0, -9, 0, 0, -9, 0); colliders.push(tableBox, looseBox, sideBox);
 
   /* ------------------------------------------------------------ 냉장고 */
   const F = { x0: -3.18, x1: -2.580, z0: -2.395, z1: -1.750, h: 1.62, split: 1.130 }, FW = F.z1 - F.z0;
@@ -421,7 +421,7 @@ export function createRoom(ctx) {
   function placeChairs(n) {
     CHAIRS[n].forEach(([x, z, yaw, roll = 0], k) => { const g = chairs[k]; g.position.set(x, roll ? H - 0.002 : 0, z); g.rotation.set(0, yaw*deg, roll*deg, 'YXZ'); });
     const [x, z, , roll] = CHAIRS[n][2]; if (roll) { looseBox.min.set(0, -9, 0); looseBox.max.set(0, -9, 0); } else { looseBox.min.set(x - 0.23, 0, z - 0.24); looseBox.max.set(x + 0.23, 0.86, z + 0.24); }
-    tableBox.max.x = -1.10;
+    if (n >= 4) { sideBox.min.set(-1.18, 0, -0.68); sideBox.max.set(-0.79, 0.80, -0.27); } else { sideBox.min.set(0, -9, 0); sideBox.max.set(0, -9, 0); }
   }
   return {
     id: 'kitchen', group, colliders, interactables, lights, hideSpots,
@@ -432,7 +432,7 @@ export function createRoom(ctx) {
       const [a, b, c, d] = doorsUp; a.rotation.y = -[0, 0, 0, 16, 34, 30][n]*deg; c.rotation.y = [0, 0, 0, 0, 14, 32][n]*deg; b.rotation.x = [0, 0, 0, 0, 0, 48][n]*deg; d.rotation.x = [0, 0, 0, 0, 0, 20][n]*deg;
       // 가구가 조금씩 어긋난다
       uppers.rotation.z = [0, 0, 0, 0, 0.012, 0.030][n]; uppers.position.set(0, [0, 0, 0, 0, 0.022, 0.052][n], 0); table.rotation.set([0, 0, 0, 0.008, 0.012, 0.026][n], [0, 0, 0, 0.02, 0.03, 0.05][n], 0);
-      cold.color.set([0, 0xbfeaf2, 0xbfeaf2, 0xb4ecd8, 0xa8e8b8, 0x9ce8a0][n]); lamp.color.set([0, 0xfff0d4, 0xffeccc, 0xffe6c0, 0xf4e4bc, 0xffcc98][n]); lamp.shadow.needsUpdate = true;
+      cold.color.set([0, 0xd2efe8, 0xbfeaf2, 0xb4ecd8, 0xa8e8b8, 0x9ce8a0][n]); lamp.color.set([0, 0xfff0d4, 0xffeccc, 0xffe6c0, 0xf4e4bc, 0xffcc98][n]); lamp.shadow.needsUpdate = true;
     },
     update(dt) {
       if (!group.visible) return; time += dt; const calm = !!state.settings?.reduceFlicker;
