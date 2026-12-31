@@ -389,7 +389,7 @@ export function buildHair(detail) {
     for (let k = 1; k <= N; k++) {
       const f = k/N, nx = (p.x - CX)/(RX*RX), ny = (p.y - CY)/(RY*RY), nz = (p.z - CZ)/(RZ*RZ), q = Math.hypot((p.x - CX)/RX, (p.y - CY)/RY, (p.z - CZ)/RZ), on = q < 1.28 && p.y > CY - RY*0.55;
       dir.y -= step*(on ? 9 : 30); if (on) { tmp.set(nx, ny, nz).normalize(); const o = dir.dot(tmp); dir.addScaledVector(tmp, -o + (top ? 0.03 : -0.02)); }
-      else { if (p.y < EYE_Y - 0.05) { if (fwd) { dir.x += (Math.sign(p.x || side)*hang - p.x)*1.6; dir.z += p.y > 1.30 ? 0.10 : 0.02; } else { dir.x += (Math.sign(p.x || side)*hang - p.x)*0.9; dir.z -= p.y > 1.28 ? 0.16 : 0.02; } } }
+      else { if (p.y < EYE_Y - 0.05) { if (fwd) { dir.x += (Math.sign(p.x || side)*hang - p.x)*1.6; dir.z += p.y > 1.30 ? 0.10 : 0.02; } else { dir.x += (Math.sign(p.x || side)*hang - p.x)*0.9; dir.z -= p.y > 1.38 ? 0.12 : -0.14; } } }
       dir.normalize(); p.addScaledVector(dir, step); const w = (calm ? 0.0005 : 0.0015)*f, bend = (calm ? 0.0030 : 0.0062)*smooth(0.20, 0.50, f)*Math.cos(k*step/wave[3] + wave[0]*3); p.x += bend*wave[2]; p.z += bend*(1 - wave[2]*wave[2])*0.7*Math.sign(p.z + 0.01); p.x += Math.sin(f*wave[1] + wave[0])*w; p.z += Math.cos(f*wave[1]*0.8 + wave[0]*1.7)*w; push(p, gap); pts.push(p.clone());
     }
     return pts;

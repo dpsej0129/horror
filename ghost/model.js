@@ -28,7 +28,7 @@ function bodyMaterial(params, shared, { color, bump = '', kind = 'skin', own = {
       uniform vec3 uHair, uCloth; uniform float uClock, uStir, uPeace, uStride; varying vec3 vBind; varying vec3 vBindN;`)
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n ${hair ? 'objectNormal = normalize(mix(normal, calmNor, uPeace));' : ''} vBind = position; vBindN = normal; ${cloth ? 'vEdge = edge;' : ''}
         ${head ? '{ float j = 0.0; for (int i = 0; i < 4; i++) if (abs(skinIndex[i] - 5.0) < 0.5) j += skinWeight[i]; vJaw = j; }' : ''}`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\n ${params.name === 'lash' ? LID : ''} ${hair ? 'transformed = mix(position, calmPos, uPeace); { vec3 o = mix(off, calmOff, uPeace); float half1 = length(o), least = 0.5*max(0.1, uPixel.y)*uPixel.x*(position.z > 0.070 && position.y > 1.40 ? 0.45 : 1.0); if (half1 > 1e-7 && half1 < least) transformed += o*(least/half1 - 1.0); }' : ''}
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n ${params.name === 'lash' ? LID : ''} ${hair ? 'transformed = mix(position, calmPos, uPeace); { vec3 o = mix(off, calmOff, uPeace); float half1 = length(o), least = 0.5*max(0.1, uPixel.y)*uPixel.x*(position.z > 0.070 && position.y > 1.40 ? 0.28 : 1.0); if (half1 > 1e-7 && half1 < least) transformed += o*(least/half1 - 1.0); }' : ''}
         ${head ? `{ vec2 c = vec2(abs(position.x) - ${(0.0215*HEAD).toFixed(5)}, position.y - ${(EYE_Y - 0.0668*HEAD).toFixed(5)}); float w = exp(-dot(c, c)*9000.0)*smoothstep(0.045, 0.07, position.z)*uPeace; transformed += w*vec3(sign(position.x)*0.0010, 0.0022, -0.0006); ${LID} }` : ''}`)
       .replace('#include <skinning_vertex>', /* glsl */`#include <skinning_vertex>
         { float w = sway, t = uClock; vec3 b = position; ${hair ? /* glsl */`
@@ -60,7 +60,7 @@ function bodyMaterial(params, shared, { color, bump = '', kind = 'skin', own = {
         { float k = dot(normal, normalize(uKey)); float wrap = pow(clamp(k*0.62 + 0.38, 0.0, 1.0), 1.35);
           totalEmissiveRadiance += ownColor*uGlow*mix(0.08 + 0.92*wrap*wrap, 0.13 + 0.87*wrap*sqrt(wrap), uPeace)*crease; ${glow} }`);
     // 손전등 바로 앞에서도 번들거리지 않게 누르고, 살아 있지 않은 동안에는 색을 덜어 낸다
-    s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `${hair ? 'outgoingLight /= 1.0 + 9.0*max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)); float grain = mix(gn(vec3(0.0, vBind.y*6.0, vBind.z*250.0) + 5.0), gn(vec3(vBind.x*250.0, vBind.y*6.0, vBind.z*250.0) + 5.0), smoothstep(1.615, 1.54, vBind.y)); outgoingLight *= mix((0.05 + 5.6*pow(hs.r, 3.0)*hs.b)*(0.60 + 0.80*grain), 0.80*(0.12 + 2.3*grain*grain), lod);' : `outgoingLight /= 1.0 + ${{ eye: 'mix(3.0, 1.2, uPeace)', teeth: '4.0' }[params.name] ?? 'mix(0.60, 0.25, uPeace)'}*max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b));`}
+    s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `${hair ? 'outgoingLight /= 1.0 + 9.0*max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)); float grain = mix(gn(vec3(0.0, vBind.y*6.0, vBind.z*250.0) + 5.0), gn(vec3(vBind.x*250.0, vBind.y*6.0, vBind.z*250.0) + 5.0), smoothstep(1.615, 1.54, vBind.y)); outgoingLight *= mix((0.05 + 5.6*pow(hs.r, 3.0)*hs.b)*(0.60 + 0.80*grain), 1.20*(0.12 + 2.3*grain*grain), lod);' : `outgoingLight /= 1.0 + ${{ eye: 'mix(1.6, 1.2, uPeace)', teeth: '2.4' }[params.name] ?? 'mix(0.60, 0.25, uPeace)'}*max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b));`}
       outgoingLight = mix(vec3(dot(outgoingLight, vec3(0.30, 0.55, 0.15))), outgoingLight, mix(${hair || params.name === 'teeth' ? '0.35' : params.name === 'eye' ? '0.50' : '0.62'}, 1.0, uPeace))*mix(vec3(0.985, 1.0, 1.035), vec3(1.0), uPeace);\n#include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => `ghost:${params.name}:${import.meta.url}`; // 다른 판의 모델과 셰이더가 섞이지 않게 한다
@@ -73,7 +73,7 @@ const HAIR_LIGHT = /* glsl */`
   void RE_Direct_Hair(const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
     vec3 h = normalize(directLight.direction + geometryViewDir); float wrap = clamp(dot(geometryNormal, directLight.direction)*0.65 + 0.35, 0.0, 1.0);
     float a = dot(normalize(hairT + geometryNormal*(hairShift - 0.06)), h), b = dot(normalize(hairT + geometryNormal*(hairShift + 0.16)), h);
-    reflectedLight.directSpecular += directLight.color*wrap*(pow(max(0.0, 1.0 - a*a), 34.0)*0.21*mix(vec3(0.86, 0.94, 1.0), vec3(1.0, 0.82, 0.60), uPeace) + pow(max(0.0, 1.0 - b*b), 8.0)*0.060*mix(vec3(0.95, 0.95, 1.0), vec3(1.0, 0.66, 0.42), uPeace));
+    reflectedLight.directSpecular += directLight.color*wrap*(pow(max(0.0, 1.0 - a*a), 34.0)*0.18*mix(vec3(0.86, 0.94, 1.0), vec3(1.0, 0.82, 0.60), uPeace) + pow(max(0.0, 1.0 - b*b), 8.0)*0.060*mix(vec3(0.95, 0.95, 1.0), vec3(1.0, 0.66, 0.42), uPeace));
     reflectedLight.directDiffuse += directLight.color*wrap*BRDF_Lambert(material.diffuseColor);
   }
   #undef RE_Direct
@@ -84,11 +84,11 @@ const BUMP = (h) => `{ float bh = ${h}; vec3 px = dFdx(-vViewPosition), py = dFd
 function createMaterialsFor(shared, detail) {
   const size = [384, 640, 1024][detail], faces = [paintFace(size, false), paintFace(size, true)], hairMap = strandTexture(), H = HEAD.toFixed(3), ey = EYE_Y.toFixed(3);
   // 살갗: 얼굴은 그림 두 장(14, 16)을 정면에서 비추고 옆과 몸은 잡색으로 잇는다
-  const flesh = /* glsl */`vec3 pale = vec3(0.470, 0.405, 0.385), warm = vec3(0.600, 0.405, 0.305); vec3 c = mix(pale, warm, uPeace); float mott = gf(b*44.0); c *= 0.84 + 0.30*mott; c *= 0.965 + 0.06*gn(b*640.0);
+  const flesh = /* glsl */`vec3 pale = vec3(0.470, 0.405, 0.385), warm = vec3(0.530, 0.360, 0.285); vec3 c = mix(pale, warm, uPeace); float mott = gf(b*44.0); c *= 0.84 + 0.30*mott; c *= 0.965 + 0.06*gn(b*640.0);
     c = mix(c, vec3(0.315, 0.285, 0.310), 0.30*smoothstep(0.45, 0.72, gf(b*19.0 + 4.0))*(1.0 - uPeace));`;
   const head = bodyMaterial({ name: 'head', color: 0xffffff, roughness: 0.46, metalness: 0 }, shared, { kind: 'head', own: { tFace: { value: faces[0] }, tCalm: { value: faces[1] } }, defines: 'uniform sampler2D tFace, tCalm;', color: /* glsl */`${flesh}
       vec2 f = vec2(b.x/${H}, (b.y - ${ey})/${H}); vec2 fuv = vec2(f.x/${FACE_BOX.x.toFixed(3)} + 0.5, (f.y - ${FACE_BOX.y0.toFixed(3)})/${FACE_BOX.h.toFixed(3)});
-      float facing = smoothstep(0.10, 0.42, normalize(vBindN).z)*smoothstep(0.0, 0.03, b.z)*smoothstep(-0.118, -0.098, f.y)*smoothstep(0.073, 0.062, abs(f.x)); vec3 paint = mix(texture2D(tFace, fuv).rgb, texture2D(tCalm, fuv).rgb*vec3(0.80, 0.74, 0.70), uPeace); facing = max(facing, max(step(abs(f.x), 0.0150)*smoothstep(-0.052, -0.048, f.y)*step(f.y, -0.034)*step(0.074, b.z), step(abs(f.x), 0.0225)*step(-0.079, f.y)*step(f.y, -0.055)*step(0.070, b.z))); facing = max(facing, step(length((vec2(abs(f.x), f.y) - vec2(0.0318, 0.0))*vec2(1.0, 1.7)), 0.0165)*step(0.045, b.z)); c = mix(c, paint, facing);
+      float facing = smoothstep(0.10, 0.42, normalize(vBindN).z)*smoothstep(0.0, 0.03, b.z)*smoothstep(-0.118, -0.098, f.y)*smoothstep(0.073, 0.062, abs(f.x)); vec3 paint = mix(texture2D(tFace, fuv).rgb*1.10, texture2D(tCalm, fuv).rgb*vec3(0.71, 0.66, 0.65), uPeace); facing = max(facing, max(step(abs(f.x), 0.0150)*smoothstep(-0.052, -0.048, f.y)*step(f.y, -0.034)*step(0.074, b.z), step(abs(f.x), 0.0225)*step(-0.079, f.y)*step(f.y, -0.055)*step(0.070, b.z))); facing = max(facing, step(length((vec2(abs(f.x), f.y) - vec2(0.0318, 0.0))*vec2(1.0, 1.7)), 0.0165)*step(0.045, b.z)); c = mix(c, paint, facing);
       c *= 1.0 - (0.34 - 0.24*uPeace)*smoothstep(-0.085, -0.115, f.y)*smoothstep(-0.200, -0.125, f.y)*smoothstep(-0.02, 0.03, b.z);                                   // 턱 아래 그늘
       { float cr = 1.0 - smoothstep(0.0, 0.020, abs(gf(b*vec3(31.0, 15.0, 31.0) + 11.0) - 0.5)); c *= 1.0 - 0.20*cr*(1.0 - facing)*(1.0 - uPeace)*smoothstep(0.55, 0.45, gf(b*13.0)); }
       float line = -0.0655 - f.x*f.x*3.2, near = step(abs(f.x), 0.0205)*step(abs(f.y - line), 0.0030); if (uJaw > 0.03 && near > 0.5 && b.z > 0.070 && vJaw > 0.12 && vJaw < 0.88) discard;
@@ -102,23 +102,24 @@ function createMaterialsFor(shared, detail) {
   // 오래된 무명 원피스: 누렇게 뜬 천, 번진 얼룩, 흙 묻은 밑단, 해진 끝. 성불할 때는 깨끗해진다
   const cloth = bodyMaterial({ name: 'cloth', color: 0xffffff, roughness: 0.95, metalness: 0, side: THREE.DoubleSide }, shared, { kind: 'cloth', color: /* glsl */`
       // 해진 끝: 들쭉날쭉한 가장자리, 늘어진 실, 작은 구멍
-      { float u = vUv.x*(vUv.x > 1.5 ? 0.6 : 1.0), rough = 1.0 - 0.93*uPeace, e = vEdge, tear = gn(vec3(u*46.0, 3.0, 1.0)), jag = 0.004 + 0.017*gn(vec3(u*150.0, 1.0, 2.0)) + 0.048*smoothstep(0.62, 0.95, tear), thread = step(0.66, gn(vec3(u*1500.0, vEdge*40.0, 5.0)))*step(jag*0.15, e);
+      { float u = vUv.x*(vUv.x > 1.5 ? 0.6 : 1.0), rough = 1.0 - 0.93*uPeace, e = vEdge, tear = gn(vec3(u*46.0, 3.0, 1.0)), jag = (0.004 + 0.017*gn(vec3(u*150.0, 1.0, 2.0)) + 0.048*smoothstep(0.62, 0.95, tear))*(vUv.x > 1.5 ? 0.5 : 1.0), thread = step(0.66, gn(vec3(u*1500.0, vEdge*40.0, 5.0)))*step(jag*0.15, e);
         if (vEdge < 0.5) { if (e < jag*rough && thread*rough < 0.5) discard; float hole = gn(vec3(u*62.0, e*95.0, 9.0)); if (hole > 0.950 - 0.06*smoothstep(0.07, 0.02, e) && e < 0.08 && rough > 0.5) discard; } }
-      vec3 clean = vec3(0.790, 0.665, 0.500), c = mix(vec3(0.452, 0.432, 0.362), clean, uPeace); float dirt = 1.0 - uPeace*0.94;
+      vec3 clean = vec3(0.700, 0.590, 0.450), c = mix(vec3(0.452, 0.432, 0.362), clean, uPeace); float dirt = 1.0 - uPeace*0.94;
       float weave = 0.5 + 0.25*(sin(vUv.x*5200.0) + sin(vUv.y*5200.0)); { vec2 fw = fwidth(vUv); weave = mix(weave, 0.5, smoothstep(0.0002, 0.0007, max(fw.x, fw.y))); c *= 0.93 + 0.14*weave; c *= 1.0 + (0.10*gn(vec3(vUv.x*900.0, vUv.y*60.0, 1.0)) - 0.05)*smoothstep(0.0011, 0.0004, fw.x); }
       float cloud = gf(b*vec3(7.0, 7.0, 7.0) + 2.0), blot = gf(b*vec3(13.0, 14.0, 13.0) + 9.0), speck = gf(b*vec3(60.0, 46.0, 60.0));
       c = mix(c, c*vec3(1.17, 1.19, 1.24), smoothstep(0.42, 0.68, cloud)*dirt); c = mix(c, c*vec3(0.62, 0.55, 0.45), 0.72*smoothstep(0.44, 0.70, blot)*dirt); c *= mix(1.0, 0.80 + 0.40*speck, dirt);
       float tide = 1.0 - smoothstep(0.0, 0.030, abs(blot - 0.53)); c = mix(c, c*vec3(0.72, 0.64, 0.54), tide*0.26*dirt);
-      float sleeve = step(1.5, vUv.x), soil = max(smoothstep(0.80, 0.24, b.y + (blot - 0.5)*0.50)*(1.0 - sleeve), smoothstep(0.17, 0.0, vEdge + (blot - 0.5)*0.12)*sleeve); c = mix(c, c*vec3(0.46, 0.41, 0.36), soil*0.88*dirt);
+      float sleeve = step(1.5, vUv.x), soil = max(smoothstep(0.80, 0.24, b.y + (blot - 0.5)*0.50)*(1.0 - sleeve), smoothstep(0.17, 0.0, vEdge + (blot - 0.5)*0.12)*sleeve); c = mix(c, c*vec3(0.46, 0.41, 0.36), soil*mix(0.88, 0.42, sleeve)*dirt);
       float grime = smoothstep(0.56, 0.76, gf(b*vec3(24.0, 15.0, 24.0) + 21.0)); c = mix(c, vec3(0.118, 0.090, 0.062), grime*(0.10 + 0.50*soil)*dirt);
       float seam = exp(-pow(b.x*620.0, 2.0))*step(b.z, -0.05)*(1.0 - sleeve); seam = max(seam, exp(-pow((vEdge - 0.018)*620.0, 2.0))*0.6*uPeace); c *= 1.0 - 0.42*seam; crease *= 1.0 - 0.25*seam;
       if (sleeve < 0.5 && vEdge > 1.0) { float r = vEdge - 1.0; c *= 1.0 - 0.36*exp(-pow((r - 0.013)*520.0, 2.0)); c = mix(c, c*0.55, (1.0 - smoothstep(0.0, 0.004, r))); }
-      if (!gl_FrontFacing) { c *= 0.42; crease *= 0.50; }
-      diffuseColor.rgb = c;`, bump: BUMP('(1.0 - 0.45*uPeace)*(0.0046*(1.0 - abs(gn(vBind*vec3(15.0, 12.0, 15.0) + gn(vBind*7.0)*2.4)*2.0 - 1.0)) + 0.0019*(1.0 - abs(gn(vBind*vec3(40.0, 34.0, 40.0) + gn(vBind*19.0)*1.6)*2.0 - 1.0))) + 0.0002*gn(vBind*vec3(420.0, 320.0, 420.0))') });
+      if (!gl_FrontFacing) { c *= mix(0.42, 0.60, sleeve); crease *= 0.50; }
+      c *= 1.0 - uPeace*(1.0 - sleeve)*0.30*smoothstep(0.42, 0.72, gn(vec3(b.x*30.0, b.y*1.3, b.z*30.0) + 3.0))*smoothstep(1.24, 0.92, b.y);
+      diffuseColor.rgb = c;`, bump: BUMP('(1.0 - 0.20*uPeace)*(0.0046*(1.0 - abs(gn(vBind*vec3(15.0, 12.0, 15.0) + gn(vBind*7.0)*2.4)*2.0 - 1.0)) + 0.0019*(1.0 - abs(gn(vBind*vec3(40.0, 34.0, 40.0) + gn(vBind*19.0)*1.6)*2.0 - 1.0))) + 0.0002*gn(vBind*vec3(420.0, 320.0, 420.0))') });
   cloth.defines = { ...cloth.defines, USE_UV: '' };
   // 젖어 뭉친 검은 머리. 결을 따라 가는 빛줄기가 생긴다
   const hair = bodyMaterial({ name: 'hair', color: 0xffffff, roughness: 0.34, metalness: 0, side: THREE.DoubleSide, map: hairMap, alphaTest: 0.36, alphaToCoverage: true }, shared, { kind: 'hair', color: /* glsl */`vec4 hs = texture2D(map, vMapUv); float lod = smoothstep(0.004, 0.022, fwidth(vMapUv.x));
-      diffuseColor.rgb = mix(vec3(0.0050, 0.0048, 0.0050), vec3(0.024, 0.022, 0.022), hs.r*hs.r)*mix(vec3(1.0), vec3(3.4, 2.5, 1.6), uPeace); diffuseColor.a = mix(hs.a, 1.0, lod); crease *= 0.50 + 0.50*hs.b;`, glow: 'totalEmissiveRadiance += uPeace*(0.25 + 0.75*hs.r)*(vec3(0.085, 0.066, 0.046) + vec3(0.520, 0.330, 0.150)*smoothstep(-0.01, 0.085, vBind.x));',
+      diffuseColor.rgb = mix(vec3(0.0120, 0.0112, 0.0106), vec3(0.052, 0.047, 0.043), hs.r*hs.r)*mix(vec3(1.0), vec3(1.5, 1.1, 0.72), uPeace); diffuseColor.a = mix(hs.a, 1.0, lod); crease *= 0.50 + 0.50*hs.b;`, glow: 'totalEmissiveRadiance += uPeace*(0.25 + 0.75*hs.r)*(vec3(0.085, 0.066, 0.046) + vec3(1.250, 0.860, 0.480)*smoothstep(0.020, 0.095, vBind.x));',
     bump: /* glsl */`{ float g = texture2D(map, vMapUv).g*2.0 - 1.0; normal = normalize(normal + 0.85*g*normalize(dFdx(vMapUv.x)*dFdx(-vViewPosition) + dFdy(vMapUv.x)*dFdy(-vViewPosition) + 1e-7));
       vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition); vec2 ux = dFdx(vMapUv), uy = dFdy(vMapUv); vec3 along = py*ux.x - px*uy.x; hairT = dot(along, along) > 1e-16 ? normalize(along) : vec3(0.0, 1.0, 0.0); if (hairT.y < 0.0) hairT = -hairT;
       hairShift = g*0.22 + (gn(vBind*vec3(120.0, 9.0, 120.0)) - 0.5)*0.42; }` });

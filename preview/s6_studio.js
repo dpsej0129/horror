@@ -25,7 +25,7 @@ export function createStudio(engine) {
   return {
     use(create) { make = create; bodies?.forEach((b) => b.dispose()); lights?.forEach((l) => l.dispose()); bodies = lights = null; rig.clear(); }, system, rig, get bodies() { return bodies; }, get shot() { return shot; }, show,
     clear() { if (!shot) return; shot = null; rig.visible = false; lights?.forEach((l) => { l.intensity = 0; }); if (keep.fov) { camera.fov = keep.fov; camera.updateProjectionMatrix(); } engine.postfx.params.aberration = keep.aberration; if (keep.light) player.toggleFlashlight(true); keep = null; },
-    full() { studio({ count: 3, wall: [0.062, 0.064, 0.068], mist: 1.0, lights: [2.5, 0.6, 1.5], from: [[-1.2, 4.0, 3.7], [3.0, 1.6, 3.0], [0.4, 2.6, -4]] }); show({ studio: true, eye: [FAR, 0.95, FAR + 6.2], look: [FAR, 0.842, FAR], fov: 16.6 }); },
+    full() { studio({ count: 3, wall: [0.062, 0.064, 0.068], mist: 1.0, lights: [3.0, 0.75, 1.5], from: [[-1.2, 4.0, 3.7], [3.0, 1.6, 3.0], [0.4, 2.6, -4]] }); show({ studio: true, eye: [FAR, 0.95, FAR + 6.2], look: [FAR, 0.842, FAR], fov: 16.6 }); },
     face() { studio({ count: 1, wall: [0.006, 0.010, 0.016], lights: [2.0, 0.35, 0.9], from: [[-1.9, 2.9, 2.6], [3.4, 1.4, 1.6], [2.6, 2.4, -2.6]], pose: { spread: 0.4, headPitch: 0 } }); show({ studio: true, eye: [FAR, 1.500, FAR + 0.74], look: [FAR, 1.468, FAR], fov: 22.0 }); },
   };
 }

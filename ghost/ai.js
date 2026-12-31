@@ -17,7 +17,7 @@ export const LOOPS = Object.freeze({
 });
 
 // 목표 이미지 15 의 달려드는 모습. 추격할 때와 연출할 때 같이 쓴다
-export const CHASE_LOOK = Object.freeze({ soft: 0.08, halo: 0.15, gloom: 0.30, double: 0, mist: 1.35, glow: 0xd8d0c0, glowK: 0.30, pose: { gait: 1, lean: 0.42, reach: 1, run: 1, jaw: 0.24, stir: 1, hunch: 0.35, headTilt: -0.34, headYaw: 0, headPitch: -0.27, spread: 0.6 } });
+export const CHASE_LOOK = Object.freeze({ soft: 0.05, halo: 0.05, gloom: 0.26, double: 0, mist: 1.35, glow: 0xd8d0c0, glowK: 0.30, pose: { gait: 1, lean: 0.42, reach: 1, run: 1, jaw: 0.24, stir: 1, hunch: 0.35, headTilt: -0.34, headYaw: 0, headPitch: -0.27, spread: 0.6 } });
 
 const RADIUS = 0.22, CELL = 0.1, CATCH = 0.74, PACE = 2.9; // PACE: 달리기 3.1 에서 모퉁이를 도는 만큼 뺀 속도
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
