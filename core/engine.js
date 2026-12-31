@@ -141,7 +141,7 @@ function bakeEnvironment(renderer) {
     side: THREE.BackSide, depthWrite: false,
     vertexShader: 'varying vec3 v; void main(){ v = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.0); }',
     fragmentShader: /* glsl */`varying vec3 v; void main(){ vec3 d = normalize(v);
-      vec3 c = mix(vec3(0.36, 0.31, 0.25), vec3(0.56, 0.57, 0.53), smoothstep(-0.5, 0.7, d.y));
+      vec3 c = mix(vec3(0.42, 0.36, 0.29), vec3(0.57, 0.545, 0.49), smoothstep(-0.5, 0.7, d.y));
       c += vec3(0.9, 1.25, 1.35)*smoothstep(0.80, 0.97, dot(d, normalize(vec3(1.0, 0.15, 0.1))));
       c += vec3(2.2, 1.45, 0.75)*smoothstep(0.95, 0.99, dot(d, normalize(vec3(-0.8, 0.25, -0.7))));
       gl_FragColor = vec4(c, 1.0); }`,
@@ -175,7 +175,7 @@ export async function createEngine({
   const ctx = Object.freeze({ THREE, materials, events, state, get quality() { return level; } });
 
   // 재질을 하나씩 굽는 동안 화면이 멈추지 않게 틈을 준다
-  const used = new Set(['doorPaint', 'trimPaint', 'woodDark', 'ironRust', 'brass', 'metal', 'metalDark', 'rubber', 'plaster', 'glass', 'fabricDark']);
+  const used = new Set(['doorPaint', 'trimPaint', 'woodDark', 'ironRust', 'brass', 'metal', 'metalDark', 'rubber', 'plaster', 'glass', 'fabricDark', 'frameGrey']);
   for (const [id, r] of Object.entries(HOUSE.rooms)) { const o = { ...r, ...surfaces[id] }; [o.wall, o.floor, o.ceiling].forEach((n) => used.add(n)); }
   let done = 0;
   const pause = () => new Promise((r) => setTimeout(r));
@@ -183,9 +183,9 @@ export async function createEngine({
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x020202);
-  scene.fog = new THREE.FogExp2(0x040505, 0.088);
+  scene.fog = new THREE.FogExp2(0x070a0c, 0.088);
   let env = bakeEnvironment(renderer);
-  scene.environment = env.texture; scene.environmentIntensity = 0.16;
+  scene.environment = env.texture; scene.environmentIntensity = 0.19;
   const camera = new THREE.PerspectiveCamera(66, 1, 0.02, 60);
 
   const shell = createShell(ctx, { surfaces, hallFixtures, detail: Q.detail });

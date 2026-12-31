@@ -77,7 +77,7 @@ function cookieTexture(n = 128) {
   const data = new Uint16Array(n*n*4), half = THREE.DataUtils.toHalfFloat;
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
     const u = (x + 0.5)/n*2 - 1, v = (y + 0.5)/n*2 - 1, r = Math.hypot(u, v), a = Math.atan2(v, u);
-    let i = 0.46*Math.exp(-r*r*9.0) + 0.50*Math.exp(-r*r*2.6);
+    let i = 0.36*Math.exp(-r*r*8.0) + 0.54*Math.exp(-r*r*1.9);
     i += 0.045*Math.exp(-((r - 0.50)**2)*160) + 0.03*Math.exp(-((r - 0.70)**2)*260);
     i *= 1 + 0.035*Math.sin(a*3 + 1.3)*r; i *= 1 - THREE.MathUtils.smoothstep(r, 0.72, 0.99);
     const k = (y*n + x)*4; data[k] = half(i); data[k + 1] = half(i*0.985); data[k + 2] = half(i*(0.95 - 0.10*r)); data[k + 3] = half(1);
@@ -111,6 +111,11 @@ function buildHand(materials) {
     o.position.set(Math.cos(a)*0.0335, Math.sin(a)*0.0335, -0.103); o.rotation.z = a + Math.PI/2; o.frustumCulled = false; torch.add(o);
   }
   add(new THREE.BoxGeometry(0.010, 0.005, 0.020), rim, [0, 0.0185, -0.006]);
+  // 렌즈 앞에 번지는 빛
+  const gd = new Uint8Array(64*64*4); for (let k = 0; k < 4096; k++) { const r = Math.min(1, Math.hypot((k % 64) - 31.5, (k >> 6) - 31.5)/31.5); gd.set([255, 244, 226, 255*(0.75*(1 - r)**3 + 0.25*Math.exp(-r*r*40))*(1 - r)], k*4); }
+  const gt = new THREE.DataTexture(gd, 64, 64); gt.needsUpdate = true; gt.magFilter = THREE.LinearFilter;
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: gt, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, opacity: 0.5 }));
+  glow.position.set(0, 0, -0.150); glow.scale.setScalar(0.34); glow.renderOrder = 7; root.add(glow); own.push(glow.material, gt);
   // 손: 아래에서 감싸 쥔 오른손
   const GRIP = -0.030; // 손 전체를 머리 쪽으로 옮기는 거리
   const cap = (r, l) => new THREE.CapsuleGeometry(r, l, 6, 12);
@@ -127,7 +132,7 @@ function buildHand(materials) {
   add(new THREE.CylinderGeometry(0.041, 0.056, 0.26, 20, 1, true), sleeve, [0.056, -0.088, 0.275 + GRIP], [Math.PI/2 - 0.30, 0, -0.22]);
   add(new THREE.TorusGeometry(0.041, 0.0055, 8, 22), sleeve, [0.0375, -0.049, 0.153 + GRIP], [-0.30, -0.22, 0]);
   root.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = false; o.renderOrder = 8; } });
-  return { root, dispose() { root.traverse((o) => o.geometry?.dispose()); own.forEach((m) => m.dispose()); root.removeFromParent(); } };
+  return { root, glow, dispose() { root.traverse((o) => o.geometry?.dispose()); own.forEach((m) => m.dispose()); root.removeFromParent(); } };
 }
 
 /* ------------------------------------------------------------------ 화면 조작 UI (조준점, 안내, 터치 버튼) */
@@ -192,12 +197,12 @@ export function createPlayer(ctx, { scene, camera, container, world, floorOf }) 
   const stick = { id: null, x: 0, y: 0, ox: 0, oy: 0 }, look = { id: null, x: 0, y: 0 };
 
   /* 손전등: 빔(그림자 있음) + 바닥/벽에 튄 빛을 흉내 내는 약한 점광원 */
-  const beam = new THREE.SpotLight(0xfff1df, 0, 18, 0.78, 1, 1.75);
-  beam.castShadow = true; beam.map = cookieTexture(); beam.shadow.camera.near = 0.12; beam.shadow.camera.far = 17;
+  const beam = new THREE.SpotLight(0xfff4e6, 0, 18, 0.78, 1, 1.75);
+  beam.castShadow = true; beam.map = cookieTexture(); beam.shadow.camera.near = 0.06; beam.shadow.camera.far = 17;
   beam.shadow.bias = -0.0009; beam.shadow.normalBias = 0.012; beam.shadow.radius = 2.2; beam.shadow.mapSize.set(1024, 1024);
   const bounce = new THREE.PointLight(0xf2d6ae, 0, 4.2, 1.7);
   scene.add(beam, beam.target, bounce);
-  const FLASH = { intensity: 15, bounce: 0.42 };
+  const FLASH = { intensity: 12.5, bounce: 0.70 };
   const hand = buildHand(ctx.materials), HAND_SCALE = 0.30; // 카메라에 바짝 붙여 작게 그리면 벽에 파묻히지 않는다
   hand.root.scale.setScalar(HAND_SCALE); camera.add(hand.root); scene.add(camera);
   const aim = new THREE.Vector3(0, 0, -1), aimYaw = { v: 0 }, aimPitch = { v: 0 };
@@ -408,7 +413,7 @@ export function createPlayer(ctx, { scene, camera, container, world, floorOf }) 
     const halfW = Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*camera.aspect;
     const hx = Math.min(0.205, halfW*0.32), hy = -0.225 - (P.flashlight ? 0 : 0.05), hz = -0.36;
     const mx = swayX*0.5 + Math.sin(bob)*0.006*amp, my = -swayY*0.4 - Math.abs(Math.cos(bob))*0.007*amp + Math.sin(clock*1.35)*0.0016;
-    hand.root.visible = !pose || pose.leaving;
+    hand.root.visible = !pose || pose.leaving; hand.glow.visible = P.flashlight; hand.glow.material.opacity = 0.16*flicker;
     hand.root.position.set(hx + mx, hy + my, hz).multiplyScalar(HAND_SCALE);
     hand.root.rotation.set(0.34 - swayY*0.6, 0.62 + swayX*0.8, -0.16);
     // 순간적인 접촉 불량
@@ -417,6 +422,10 @@ export function createPlayer(ctx, { scene, camera, container, world, floorOf }) 
     beam.intensity = FLASH.intensity*on; beam.userData.haze = on;
     e1.set(aimPitch.v, aimYaw.v, 0); q1.setFromEuler(e1); aim.set(0, -0.075, -1).normalize().applyQuaternion(q1); // 손에 들고 있어 살짝 아래를 비춘다
     v1.set(hx*0.75 + mx, hy*0.75 + my, -0.20).applyMatrix4(camera.matrixWorld);
+    // 벽에 바짝 붙으면 광원이 벽에 닿아 빛 경계가 깨지므로 몸쪽으로 당긴다
+    const reach = v2.copy(v1).sub(camera.position).length(); v2.multiplyScalar(1/reach);
+    const room = Math.min(raycastBoxes(camera.position, v2, 1, world.boxes()), raycastSegments(camera.position, v2, 1, world.segments()));
+    v1.copy(camera.position).addScaledVector(v2, reach*THREE.MathUtils.clamp((room - 0.24)/0.40, 0, 1));
     beam.position.copy(v1); beam.target.position.copy(camera.position).addScaledVector(aim, 5.2);
     beam.updateMatrixWorld(); beam.target.updateMatrixWorld();
     // 빛이 닿은 곳 앞에 약한 점광원

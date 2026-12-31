@@ -225,10 +225,10 @@ class Batch {
 /* ------------------------------------------------------------------ 벽 전체에 걸친 때 */
 
 // 벽 재질에 월드 좌표 기준의 습기, 곰팡이, 큰 얼룩을 덧입힌다. 타일 반복이 눈에 띄지 않게 하는 역할도 한다.
-function decay(noise, kind, amount) {
+function decay(noise, kind, amount, torn = 0) {
   return (shader) => {
     shader.uniforms.uNoise = { value: noise };
-    shader.uniforms.uMold = { value: amount };
+    shader.uniforms.uMold = { value: amount }; shader.uniforms.uTorn = { value: torn };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vShellPos;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvShellPos = (modelMatrix*vec4(transformed, 1.0)).xyz;');
@@ -240,19 +240,32 @@ function decay(noise, kind, amount) {
       float low = 1.0 - smoothstep(0.0, 0.85, vShellPos.y + (nA.r - 0.5)*0.9);
       float high = smoothstep(1.75, 2.42, vShellPos.y + (nA.g - 0.5)*0.8);
       diffuseColor.rgb *= 0.90 + 0.20*nA.b;
-      diffuseColor.rgb *= mix(vec3(1.0), vec3(0.62, 0.58, 0.50), low*0.55);
+      diffuseColor.rgb *= mix(vec3(1.0), vec3(0.66, 0.62, 0.54), low*0.45);
       diffuseColor.rgb *= mix(vec3(1.0), vec3(0.66, 0.60, 0.51), high*0.45);
       vec4 nD = texture2D(uNoise, wc*vec2(9.0, 4.5));
-      float mold = smoothstep(0.62, 0.80, low*0.52 + nB.g*0.36 + nC.b*0.22 + nD.r*0.10)
-                 + 0.7*smoothstep(0.84, 1.0, high*0.40 + nB.r*0.42 + nC.g*0.22 + nD.g*0.10);
-      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*0.16 + vec3(0.006, 0.0058, 0.0046), clamp(mold*uMold, 0.0, 0.94));`;
+      // 곰팡이: 옅게 번진 자리 위에 검은 점이 모여 앉는다
+      vec4 nF = texture2D(uNoise, wc*vec2(17.0, 15.0));
+      float ml = low*0.62 + nB.g*0.34 + nC.b*0.20, mh = high*0.46 + nB.r*0.40 + nC.g*0.20;
+      float haze_ = smoothstep(0.52, 0.92, ml) + 0.6*smoothstep(0.74, 1.05, mh);
+      float grain_ = nD.r*0.55 + nF.g*0.45;
+      float mold = smoothstep(0.88, 1.06, ml + grain_*0.42) + 0.8*smoothstep(1.02, 1.20, mh + grain_*0.40);
+      diffuseColor.rgb *= mix(vec3(1.0), vec3(0.50, 0.50, 0.42), clamp(haze_*uMold, 0.0, 1.0)*0.75);
+      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*0.18 + vec3(0.006, 0.0058, 0.0046), clamp(mold*uMold, 0.0, 0.92));
+      if (uTorn > 0.0) { // 벽지가 뜯겨 회벽이 드러난 자리와 말려 올라간 종이 가장자리
+        vec4 nE = texture2D(uNoise, wc*vec2(0.47, 0.31) + 0.57);
+        float f = nE.g*0.52 + nC.r*0.27 + nD.b*0.15 + nF.r*0.06, lv = 0.700;
+        float torn = smoothstep(lv, lv + 0.006, f)*uTorn, lip = smoothstep(lv - 0.016, lv - 0.002, f)*(1.0 - torn)*uTorn;
+        vec3 pl = vec3(0.350, 0.318, 0.255)*(0.62 + 0.62*nD.a)*(0.75 + 0.5*nC.a);
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*0.7 + vec3(0.12, 0.112, 0.092), lip*0.7);
+        diffuseColor.rgb = mix(diffuseColor.rgb, pl, torn*0.92);
+      }`;
     const flat_ = /* glsl */`
       vec4 nA = texture2D(uNoise, vShellPos.xz*0.17 + 0.31);
       vec4 nB = texture2D(uNoise, vShellPos.xz*0.61);
       diffuseColor.rgb *= 0.88 + 0.24*nA.g;
       diffuseColor.rgb *= mix(vec3(1.0), vec3(0.66, 0.59, 0.50), smoothstep(0.58, 0.88, nB.r)*uMold);`;
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vShellPos;\nuniform sampler2D uNoise;\nuniform float uMold;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vShellPos;\nuniform sampler2D uNoise;\nuniform float uMold;\nuniform float uTorn;')
       .replace('#include <color_fragment>', `#include <color_fragment>\n{${kind === 'wall' ? wall : flat_}\n}`);
   };
 }
@@ -401,7 +414,7 @@ export function createShell(ctx, { surfaces = {}, hallFixtures = true, detail = 
     const [name, kind = 'plain', amount = '1'] = key.split('|');
     const params = { vertexColors: true };
     if (kind !== 'plain') {
-      params.onBeforeCompile = decay(materials.noise, kind, Number(amount));
+      params.onBeforeCompile = decay(materials.noise, kind, Number(amount), name.startsWith('wallpaper') ? 1 : 0);
       params.cacheKey = `shell-${kind}`;
     }
     const m = materials.variant(name, params);
@@ -552,7 +565,7 @@ export function createShell(ctx, { surfaces = {}, hallFixtures = true, detail = 
         float az = atan(d.z, abs(d.x)), el = d.y/max(length(d.xz), 1e-3);
         vec4 n = texture2D(uNoise, vec2(az*0.55 + uTime*0.0015, el*0.8));
         float haze = exp(-abs(el - 0.03)*4.2);
-        vec3 c = mix(vec3(0.011, 0.015, 0.017), vec3(0.048, 0.064, 0.066), haze)*(0.55 + 0.9*n.r);
+        vec3 c = mix(vec3(0.036, 0.046, 0.050), vec3(0.120, 0.150, 0.152), haze)*(0.55 + 0.9*n.r);
         // 안개 속 건너편 건물 실루엣과 드문 불빛
         float cell = floor(az*6.0); float top = 0.10 + 0.26*texture2D(uNoise, vec2(cell*0.137, 0.31)).g;
         float b = smoothstep(top + 0.03, top - 0.03, el);
@@ -569,13 +582,13 @@ export function createShell(ctx, { surfaces = {}, hallFixtures = true, detail = 
     const u0 = w.center - w.width/2, u1 = w.center + w.width/2, y0 = w.sill, y1 = w.sill + w.height, T = 0.2;
     const sg = -(s.axis === 'x' ? s.n[0] : s.n[1]); // 바깥 방향
     const P = (u, y, d) => (s.axis === 'x' ? [s.at + sg*d, y, u] : [u, y, s.at + sg*d]);
-    const frame = r.trim === 'dark' || w.id === 'win_living' ? 'woodDark' : 'trimPaint';
+    const frame = 'frameGrey';
     const box = (b, ua, ya, da, ub, yb, db, o) => {
       const A = P(ua, ya, da), B = P(ub, yb, db);
       b.box(Math.min(A[0], B[0]), Math.min(A[1], B[1]), Math.min(A[2], B[2]), Math.max(A[0], B[0]), Math.max(A[1], B[1]), Math.max(A[2], B[2]), o);
     };
     const f = batch.get(frame);
-    if (r.trim !== 'none') buildCasing(f, s.axis, s.at, -sg, u0, u1, y0, y1, w.sill > 0.3, w.center);
+    if (r.trim !== 'none') buildCasing(batch.get(r.trim === 'dark' ? 'woodDark' : 'trimPaint'), s.axis, s.at, -sg, u0, u1, y0, y1, w.sill > 0.3, w.center);
     const fw = w.width > 2 ? 0.075 : 0.05;
     // 바깥틀 (벽 두께 전체를 감싼다)
     box(f, u0, y0, 0, u0 + fw, y1, T, { off: 0.1 }); box(f, u1 - fw, y0, 0, u1, y1, T, { off: 0.4 });
@@ -593,7 +606,7 @@ export function createShell(ctx, { surfaces = {}, hallFixtures = true, detail = 
     }
     // 바깥
     const B = outside.get('night');
-    const far = w.balcony ? 1.55 : 0.8, m = w.balcony ? 2.6 : 1.0;
+    const far = w.balcony ? 1.55 : 0.8, m = w.balcony ? 5.3 : 1.0; // 비스듬히 봐도 끝이 보이지 않게
     const q = [[u0 - m, -0.6], [u1 + m, -0.6], [u1 + m, 3.4], [u0 - m, 3.4]];
     B.quad(q.map(([u, y]) => P(u, y, far)), s.axis === 'x' ? [-sg, 0, 0] : [0, 0, -sg], q);
     if (w.balcony) {
@@ -605,7 +618,7 @@ export function createShell(ctx, { surfaces = {}, hallFixtures = true, detail = 
     // 창에서 스며드는 푸른 밤빛
     const L = new THREE.PointLight(0x9fc4d8, 1, 1, 2);
     const p = P(w.center, y0 + w.height*0.70, 0.75); L.position.set(...p); // 창 바깥에 두어 창틀 안쪽 면과 방바닥에 닿게 한다
-    L.intensity = 0.70*Math.sqrt(w.width*w.height); L.distance = 3.8 + w.width*0.8; L.name = `${w.id}_glow`;
+    L.intensity = 1.60*Math.sqrt(w.width*w.height); L.distance = 2.2 + w.width*0.35; L.name = `${w.id}_glow`;
     lights.push(L); roomGroups[id].add(L);
   }
 
@@ -646,7 +659,8 @@ export function createShell(ctx, { surfaces = {}, hallFixtures = true, detail = 
       ['hall', 'east', -7.90, 1.20, 2.10, 0.060, 0.034, 1], ['hall', 'east', -10.30, 0.30, 1.05, 0.050, 0.030, -1],
       ['hall', 'east', -13.10, 1.50, 2.25, 0.070, 0.044, 1],
     ];
-    for (const [id, side, u, y0, y1, w, curl, dir] of list) {
+    for (const [id, side, u, yb, y1, wide, curl, dir] of list) {
+      const y0 = y1 - (y1 - yb)*0.45, w = wide*0.62; // 길면 막대처럼 보인다
       const r = rooms[id], s = sidesOf(r).find((k) => k.side === side), b = batch[id].get(`${r.wall}|peel`);
       const P = (du, y, d) => (s.axis === 'x' ? [s.at + s.n[0]*d, y, u + du*dir] : [u + du*dir, y, s.at + s.n[1]*d]);
       const NX = 5, NY = 9;
@@ -661,7 +675,7 @@ export function createShell(ctx, { surfaces = {}, hallFixtures = true, detail = 
         const e1 = q[1].map((v, k) => v - q[0][k]), e2 = q[3].map((v, k) => v - q[0][k]);
         let n = [e1[1]*e2[2] - e1[2]*e2[1], e1[2]*e2[0] - e1[0]*e2[2], e1[0]*e2[1] - e1[1]*e2[0]];
         const l = Math.hypot(...n) || 1, sgn = Math.sign(n[0]*s.n[0] + n[2]*s.n[1]) || 1; n = n.map((v) => v/l*sgn);
-        const c = (a) => 0.55 + 0.6*a/NX;
+        const c = (a) => 0.50 + 0.42*a/NX;
         b.quad(q, n, q.map((p) => [(s.axis === 'x' ? p[2] : p[0])*1.0, p[1]]), [c(i), c(i + 1), c(i + 1), c(i)]);
       }
     }
@@ -685,12 +699,12 @@ export function createShell(ctx, { surfaces = {}, hallFixtures = true, detail = 
       batch.get('metalDark').add(rose, M.makeTranslation(x, H, z), { c: 1.6, uv: (p) => [p.x, p.z] });
       const dx = 0.006*(k - 1), y1 = H - 0.175;
       tube('rubber', [V(x, H - 0.02, z), V(x + dx + 0.004, H - 0.09, z + 0.003), V(x + dx, y1, z)], 0.0035, 10, 1.4);
-      batch.get('metalDark').add(new THREE.CylinderGeometry(0.014, 0.017, 0.048, 14), M.makeTranslation(x + dx, y1 - 0.02, z), { c: 1.2 });
+      batch.get('metalDark').add(new THREE.CylinderGeometry(0.012, 0.0145, 0.034, 14), M.makeTranslation(x + dx, y1 - 0.016, z), { c: 1.2 });
       const bulb = new THREE.LatheGeometry([[0.0005, -0.100], [0.012, -0.0975], [0.022, -0.090], [0.0285, -0.077], [0.030, -0.066], [0.027, -0.052], [0.019, -0.036], [0.0135, -0.022], [0.013, 0]].map((p) => new THREE.Vector2(...p)), 20);
-      batch.get('bulb').add(bulb, M.makeTranslation(x + dx, y1 - 0.042, z));
+      bulb.scale(1.25, 1.12, 1.25); batch.get('bulb').add(bulb, M.makeTranslation(x + dx, y1 - 0.026, z));
       batch.get('metalDark').add(new THREE.CylinderGeometry(0.0022, 0.004, 0.035, 6), M.multiply(R.makeTranslation(0, -0.03, 0)), { c: 2 });
     }
-    const bulbMat = new THREE.MeshStandardMaterial({ color: 0x5c594f, roughness: 0.16, metalness: 0, transparent: true, opacity: 0.40, envMapIntensity: 2.0 });
+    const bulbMat = new THREE.MeshStandardMaterial({ color: 0x8a867a, roughness: 0.18, metalness: 0, transparent: true, opacity: 0.55, envMapIntensity: 2.0 });
     disposables.push(bulbMat);
     const g = new THREE.Group(); g.name = 'hallFixtures';
     for (const m of batch.meshes((k) => (k === 'bulb' ? bulbMat : shellMat(k)), { cast: true })) g.add(m);

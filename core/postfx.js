@@ -116,9 +116,9 @@ void main(){
   c = toSRGB(c);
   // 어두운 곳은 살짝 푸르스름하게, 밝은 곳은 누렇게
   float ls = dot(c, vec3(0.299, 0.587, 0.114));
-  c *= mix(vec3(0.96, 1.005, 0.985), vec3(1.030, 1.0, 0.945), smoothstep(0.02, 0.42, ls));
+  c *= mix(vec3(0.96, 1.005, 0.985), vec3(1.020, 1.0, 0.965), smoothstep(0.02, 0.42, ls));
   c = mix(c, c*c*(3.0 - 2.0*c), uContrast);
-  c = c*uTint + vec3(0.016, 0.0165, 0.0135)*(1.0 - ls);
+  c = c*uTint + vec3(0.009, 0.0095, 0.0080)*(1.0 - ls);
   float g = hash(uvec2(gl_FragCoord.xy), uint(uTime*24.0)) + hash(uvec2(gl_FragCoord.xy) + 911u, uint(uTime*24.0) + 7u) - 1.0;
   c += g*uGrain*(0.35 + 0.65*smoothstep(0.0, 0.25, ls))*(1.0 - 0.6*ls);
   o = vec4(clamp(c, 0.0, 1.0)*(1.0 - uFade), 1.0);
@@ -145,7 +145,7 @@ export function createPostFX(renderer) {
   });
 
   const params = {
-    exposure: 1.0, vignette: 0.72, grain: 0.030, aberration: 0.010, saturation: 0.80, contrast: 0.10,
+    exposure: 1.0, vignette: 0.72, grain: 0.030, aberration: 0.010, saturation: 0.80, contrast: 0.20,
     bloom: 0.085, ao: 1.0, haze: 0.0095, fade: 0, brightness: 1, tint: V3(1, 1, 1),
   };
 

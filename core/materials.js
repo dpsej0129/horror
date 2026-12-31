@@ -126,139 +126,138 @@ void main(){ vUv = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = 
 
 /* ------------------------------------------------------------------ 재질별 표면 */
 
-// 벽지 공통: 폭 53cm 롤 4장, 높이 2.4m. PATTERN 이 무늬를 담당한다.
+// 벽지 공통: 폭 53cm 롤 2장(1.06m), 높이 2.4m. PATTERN 이 무늬를 담당한다.
+// 큰 얼룩과 찢김은 반복이 보이지 않게 shell.js 의 decay 가 월드 좌표로 덧입힌다.
 const WALLPAPER = (pattern, opt) => /* glsl */`
 ${pattern}
 void surface(vec2 uv, vec2 m, inout Surf s){
   float roll = floor(m.x/0.53); float sx = fract(m.x/0.53);
   float off = h1(ivec2(int(roll), 3), 5);
-  vec2 warp = 0.0016*vec2(fbm(uv, ivec2(9), 2, 60), fbm(uv, ivec2(9), 2, 63));
+  vec2 warp = 0.0014*vec2(fbm(uv, ivec2(5, 9), 2, 60), fbm(uv, ivec2(5, 9), 2, 63));
   vec4 ink = pattern(m + warp, roll);
 
-  float paper = fbm1(uv, ivec2(220, 250), 2, 1);
-  float blot = fbm1(uv, ivec2(3, 4), 5, 10);
-  float streak = fbm1(uv, ivec2(46, 2), 4, 20);
-  vec3 base = ${opt.base};
-  base = mix(base, ${opt.base2}, 0.55*smoothstep(0.35, 0.75, blot));
-  base *= 0.94 + 0.12*off;
+  float paper = fbm1(uv, ivec2(210, 480), 2, 1);
+  float blot = fbm1(uv, ivec2(2, 4), 6, 10);
+  float cloud = fbm1(uv, ivec2(6, 13), 5, 15);
+  float streak = fbm1(uv, ivec2(30, 2), 4, 20);
+  vec3 base = mix(${opt.base}, ${opt.base2}, 0.60*smoothstep(0.35, 0.75, blot));
+  base *= 0.97 + 0.06*off;
   // 무늬는 군데군데 바래 있다
-  float fade = smoothstep(0.18, 0.62, fbm1(uv, ivec2(7, 8), 4, 30));
-  vec3 c = mix(base, base*ink.rgb, ink.a*mix(${opt.fadeMin}, 1.0, fade));
-  c *= 0.93 + 0.14*paper;
-  c *= mix(1.0, 0.80 + 0.36*streak, 0.32);
+  float fade = smoothstep(0.22, 0.60, fbm1(uv, ivec2(4, 8), 5, 30));
+  float wearInk = 0.72 + 0.28*smoothstep(0.30, 0.60, fbm1(uv, ivec2(120, 260), 3, 31));
+  vec3 c = mix(base, base*ink.rgb, ink.a*mix(${opt.fadeMin}, 1.0, fade)*wearInk);
+  c *= 0.94 + 0.12*paper;
+  c *= 0.93 + 0.14*cloud;
+  c *= mix(1.0, 0.84 + 0.30*streak, 0.12);
+  float rim; float st = stain(uv, ivec2(2, 3), 50, 0.62, rim);
+  c *= mix(vec3(1.0), vec3(0.86, 0.80, 0.69), st*0.35);
+  c *= mix(vec3(1.0), vec3(0.78, 0.69, 0.55), rim*0.28);
+  // 잔때: 점점이 앉은 얼룩과 먼지
+  float spots = smoothstep(0.66, 0.86, fbm1(uv, ivec2(34, 78), 4, 80));
+  c *= 1.0 - 0.10*spots*smoothstep(0.40, 0.70, blot);
 
-  // 위에서 흘러내린 물자국
-  float run = smoothstep(0.60, 0.92, fbm1(uv, ivec2(17, 1), 4, 40))*smoothstep(0.25, 1.0, uv.y);
-  c *= mix(vec3(1.0), vec3(0.74, 0.67, 0.56), run*0.32);
-  float rim; float st = stain(uv, ivec2(2, 3), 50, ${opt.stain}, rim);
-  c *= mix(vec3(1.0), vec3(0.84, 0.76, 0.64), st*0.45);
-  c *= mix(vec3(1.0), vec3(0.72, 0.61, 0.47), rim*0.40);
-  float rim2; float st2 = stain(uv + 0.37, ivec2(5, 4), 70, 0.70, rim2);
-  c *= mix(vec3(1.0), vec3(0.68, 0.60, 0.49), max(st2*0.32, rim2*0.22));
-  float spots = smoothstep(0.70, 0.90, fbm1(uv, ivec2(36, 40), 4, 80));
-  c *= 1.0 - 0.10*spots*smoothstep(0.4, 0.7, blot);
-  // 잔때: 손때와 먼지가 만든 고운 얼룩
-  float mottle = fbm1(uv, ivec2(16, 18), 5, 85);
-  c *= 0.95 + 0.10*mottle;
-
-  float h = 0.00005*paper + 0.0011*fbm(uv, ivec2(5, 3), 3, 90) + 0.00022*fbm(uv, ivec2(30, 22), 3, 95);
-  h += 0.00010*ink.a*fade;
+  float h = 0.00005*paper + 0.0010*fbm(uv, ivec2(3, 3), 3, 90) + 0.00024*fbm(uv, ivec2(15, 22), 3, 95) + 0.00008*ink.a*fade;
   float r = 0.86 - 0.08*blot + 0.05*paper;
 
   // 이음매: 벽지가 만나는 줄. 구간에 따라 들뜨거나 벌어진다.
   float sd = min(sx, 1.0 - sx)*0.53;
-  int seam = int(sx < 0.5 ? roll : mod(roll + 1.0, 4.0));
-  float open = fbm1(vec2(float(seam)*0.25 + 0.013, uv.y), ivec2(4, 7), 4, 100);
+  int seam = int(sx < 0.5 ? roll : mod(roll + 1.0, 2.0));
+  float open = fbm1(vec2(float(seam)*0.5 + 0.013, uv.y), ivec2(2, 7), 4, 100);
   float curl = smoothstep(0.42, 0.72, open);
-  h += 0.0020*curl*exp(-sd/0.012);
-  c *= 1.0 - 0.55*(1.0 - smoothstep(0.0006, 0.0020, sd));
-  c *= 1.0 - 0.24*curl*exp(-sd/0.020);
-
-  // 찢긴 곳: 이음매 근처와 넓은 얼룩 가장자리에서 회벽이 드러난다
-  float jag = fbm(uv, ivec2(24, 28), 5, 110);
-  float tear = fbm1(uv, ivec2(3, 3), 3, 120) + 0.20*jag + 0.16*exp(-sd/0.03)*curl;
-  float gap = smoothstep(0.62, 0.80, open)*0.018 - sd + 0.006*jag;
-  float t = max(smoothstep(${opt.tear}, ${opt.tear} + 0.010, tear), smoothstep(0.0, 0.0012, gap));
-  float edge = max(band(tear, ${opt.tear} - 0.006, 0.020), band(gap, -0.001, 0.003))*(1.0 - t);
-  vec3 plaster = vec3(0.565, 0.515, 0.430)*(0.72 + 0.5*fbm1(uv, ivec2(14, 16), 5, 130));
-  plaster *= 1.0 - 0.35*smoothstep(0.55, 0.8, fbm1(uv, ivec2(60, 5), 3, 140));
-  c = mix(c, c*0.45 + vec3(0.34, 0.32, 0.27), edge*0.75);
+  h += 0.0011*curl*exp(-sd/0.008);
+  c *= 1.0 - 0.42*(1.0 - smoothstep(0.0005, 0.0016, sd));
+  c *= 1.0 - 0.12*curl*exp(-sd/0.010);
+  // 들뜬 이음매가 벌어져 회벽이 드러난 틈
+  float jag = fbm(uv, ivec2(12, 28), 5, 110);
+  float gap = smoothstep(0.70, 0.88, open)*0.009 - sd + 0.006*jag;
+  float t = smoothstep(0.0, 0.0012, gap), edge = band(gap, -0.001, 0.003)*(1.0 - t);
+  vec3 plaster = vec3(0.500, 0.470, 0.405)*(0.72 + 0.5*fbm1(uv, ivec2(7, 16), 5, 130));
+  c = mix(c, c*0.45 + vec3(0.36, 0.34, 0.29), edge*0.75);
   c = mix(c, plaster, t);
-  h = mix(h, -0.0011 + 0.0006*fbm(uv, ivec2(40, 44), 4, 150), t) + 0.0009*edge;
+  h = mix(h, -0.0010, t) + 0.0008*edge;
   r = mix(r, 0.95, t);
   s.c = c; s.h = h; s.r = r;
 }`;
 
-// 거실: 마름모 격자 위 작은 꽃무늬
+// 거실: 어긋나게 놓인 옅은 네 잎 꽃. 가는 외곽선과 가운데 점
 const PATTERN_LIVING = /* glsl */`
-float flower(vec2 p, float k){
-  float r = length(p), a = atan(p.y, p.x);
-  float pet = r - k*(0.62 + 0.38*abs(cos(a*2.0)));
-  float ring = abs(pet + k*0.13) - k*0.085;   // 외곽선
-  float core = r - k*0.20;
-  return min(ring, core);
-}
 vec4 pattern(vec2 m, float roll){
-  vec2 cell = vec2(0.53/6.0, 2.4/26.0);
-  vec2 q = m/cell; vec2 id = floor(q); vec2 f = fract(q) - 0.5;
-  // 45도로 엇갈린 배치
-  float odd = mod(id.x + id.y, 2.0);
-  vec2 p = f*cell;
-  float aa = 0.0011;
-  float big = odd < 0.5 ? flower(p, 0.0215) : 1.0;
-  float small = odd > 0.5 ? flower(p, 0.0088) : 1.0;
-  // 격자선은 점선
-  vec2 g = vec2(q.x + q.y, q.x - q.y);
-  vec2 gd = abs(fract(g + 0.5) - 0.5);
-  float line = min(gd.x, gd.y)*cell.x*0.7;
-  float along = gd.x < gd.y ? g.y : g.x;
-  float dash = step(0.38, abs(fract(along*5.0) - 0.5)*2.0);
-  float a = 1.0 - smoothstep(-aa, aa, big);
-  a = max(a, 0.85*(1.0 - smoothstep(-aa, aa, small)));
-  float l = (1.0 - smoothstep(0.0006, 0.0018, line))*dash*0.45;
-  vec3 tint = mix(vec3(0.58, 0.41, 0.26), vec3(0.62, 0.46, 0.33), odd);
-  return vec4(tint, max(a*0.95, l*0.7));
+  vec2 cell = vec2(0.53/5.0, 2.4/20.0);
+  vec2 q = m/cell, f = fract(q) - 0.5, f2 = fract(q + 0.5) - 0.5;
+  vec2 p = dot(f, f) < dot(f2, f2) ? f*cell : f2*cell;
+  vec2 k = vec2(p.x + p.y, p.x - p.y)*0.7071; vec2 ak = abs(k);
+  float r = length(p), a = atan(k.y, k.x);
+  // 네 잎: 둥근 꽃잎 네 장의 합집합 외곽선
+  float pet = min(length(ak - vec2(0.0112, 0.0)), length(ak - vec2(0.0, 0.0112))) - 0.0066;
+  pet = min(pet, r - 0.0086);
+  float line = 1.0 - smoothstep(0.0004, 0.0016, abs(pet));
+  float inner = 1.0 - smoothstep(0.0003, 0.0014, abs(r - 0.0042));
+  float dot_ = 1.0 - smoothstep(0.0008, 0.0020, r);
+  float tip = 1.0 - smoothstep(0.0006, 0.0018, min(length(ak - vec2(0.0120, 0.0)), length(ak - vec2(0.0, 0.0120))));
+  float fill = (1.0 - smoothstep(-0.001, 0.001, pet))*0.12;
+  return vec4(vec3(0.74, 0.62, 0.46), max(max(line, inner*0.45), max(dot_*0.55, fill)));
 }`;
 
-// 복도: 세로 줄무늬와 다마스크 꽃 기둥
+// 복도: 넓은 다마스크 기둥과, 겹줄 사이에 작은 사슬 무늬가 든 좁은 띠가 번갈아 나온다
 const PATTERN_HALL = /* glsl */`
-float damask(vec2 p){ // p: 기둥 중심 기준 x(-0.5..0.5), y(0..1)
+float arcs(vec2 p, vec2 c, float r, float w, vec2 cut, float lim){ // cut 방향이 lim 보다 안쪽인 곳은 지운다
+  vec2 d = p - c; float ring = abs(length(d) - r) - w;
+  return max(ring, lim - dot(normalize(d + 1e-5), cut));
+}
+float scroll(vec2 p, vec2 c, float r, vec2 cut){ // 끝이 말린 덩굴
+  return min(arcs(p, c, r, 0.0085, cut, -0.45), length(p - c - cut*r*0.12) - r*0.34);
+}
+float damask(vec2 p){ // x: 기둥 중심에서, 두 축 모두 무늬 높이가 1
   p.x = abs(p.x);
-  float d = ell(p, vec2(0.0, 0.50), vec2(0.075, 0.135), 0.0);
-  d = max(d, -(abs(length(p - vec2(0.0, 0.50)) - 0.052) - 0.010));
-  d = min(d, ell(p, vec2(0.135, 0.545), vec2(0.045, 0.130), 0.55));
-  d = min(d, ell(p, vec2(0.215, 0.440), vec2(0.036, 0.105), 1.05));
-  d = min(d, ell(p, vec2(0.120, 0.350), vec2(0.036, 0.095), -0.75));
-  d = min(d, ell(p, vec2(0.0, 0.735), vec2(0.034, 0.080), 0.0));
-  d = min(d, ell(p, vec2(0.070, 0.760), vec2(0.024, 0.070), 0.6));
-  d = min(d, ell(p, vec2(0.0, 0.235), vec2(0.030, 0.085), 0.0));
-  d = min(d, ell(p, vec2(0.075, 0.200), vec2(0.022, 0.065), -0.7));
-  d = min(d, length(p - vec2(0.0, 0.885)) - 0.024);
-  d = min(d, length(p - vec2(0.0, 0.100)) - 0.020);
-  d = min(d, length(p - vec2(0.300, 0.520)) - 0.022);
-  float arc = abs(length(p - vec2(0.02, 0.50)) - 0.345) - 0.009;
-  arc = max(arc, abs(p.y - 0.50) - 0.25); d = min(d, arc);
-  d = max(d, -(abs(p.x - 0.135 - (p.y - 0.545)*0.60) - 0.006));
+  float d = abs(ell(p, vec2(0.0, 0.42), vec2(0.088, 0.135), 0.0)) - 0.0085;                 // 가운데 메달
+  d = min(d, ell(p, vec2(0.0, 0.455), vec2(0.024, 0.062), 0.0));                             // 메달 속 꽃심
+  d = min(d, ell(p, vec2(0.038, 0.425), vec2(0.013, 0.050), 0.45));
+  d = min(d, ell(p, vec2(0.0, 0.352), vec2(0.016, 0.030), 0.0));
+  d = min(d, ell(p, vec2(0.118, 0.425), vec2(0.014, 0.050), -0.35));                          // 메달 옆 잎
+  d = min(d, ell(p, vec2(0.224, 0.560), vec2(0.012, 0.042), 0.70));
+  d = min(d, ell(p, vec2(0.214, 0.300), vec2(0.012, 0.042), -0.70));
+  d = min(d, ell(p, vec2(0.172, 0.660), vec2(0.011, 0.038), -0.45));
+  d = min(d, ell(p, vec2(0.110, 0.655), vec2(0.012, 0.040), 0.50));
+  d = min(d, ell(p, vec2(0.182, 0.200), vec2(0.011, 0.038), 0.45));
+  d = min(d, ell(p, vec2(0.105, 0.170), vec2(0.012, 0.040), -0.55));
+  d = min(d, ell(p, vec2(0.0, 0.625), vec2(0.020, 0.062), 0.0));                             // 위 깃
+  d = min(d, ell(p, vec2(0.046, 0.603), vec2(0.015, 0.052), 0.55));
+  d = min(d, ell(p, vec2(0.088, 0.568), vec2(0.013, 0.042), 1.0));
+  d = min(d, scroll(p, vec2(0.150, 0.500), 0.046, normalize(vec2(0.5, 0.86))));              // 옆 덩굴
+  d = min(d, scroll(p, vec2(0.140, 0.350), 0.052, normalize(vec2(0.8, -0.6))));
+  d = min(d, ell(p, vec2(0.196, 0.428), vec2(0.012, 0.040), 0.25));
+  d = min(d, ell(p, vec2(0.0, 0.243), vec2(0.018, 0.048), 0.0));                             // 아래 깃
+  d = min(d, ell(p, vec2(0.050, 0.255), vec2(0.014, 0.050), -0.80));
+  d = min(d, ell(p, vec2(0.0, 0.900), vec2(0.026, 0.078), 0.0));                             // 사이의 백합
+  d = min(d, ell(p, vec2(0.060, 0.905), vec2(0.018, 0.070), 0.60));
+  d = min(d, ell(p, vec2(0.052, 0.812), vec2(0.015, 0.056), -0.70));
+  d = min(d, ell(p, vec2(0.0, 0.790), vec2(0.014, 0.046), 0.0));
+  d = min(d, scroll(p, vec2(0.136, 0.880), 0.044, normalize(vec2(0.2, -0.98))));
+  d = min(d, scroll(p, vec2(0.118, 0.750), 0.036, normalize(vec2(-0.3, 0.95))));
+  d = min(d, max(p.x - 0.0050, abs(p.y - 0.715) - 0.035));                       // 잇는 줄기
+  d = min(d, max(p.x - 0.0050, abs(abs(p.y - 0.115) - 0.040) - 0.022));
   return d;
 }
 vec4 pattern(vec2 m, float roll){
-  float W = 0.53/5.0, H = 2.4/17.0;
-  float col = floor(m.x/W); float x = fract(m.x/W) - 0.5;
+  float W = 0.53/4.0, H = 2.4/16.0;
+  float col = floor(m.x/W), x = (fract(m.x/W) - 0.5)*W;       // 0: 넓은 기둥의 가운데
   float y = fract(m.y/H + mod(col, 2.0)*0.5);
-  y = 0.5 + (y - 0.5)*0.92;
-  float d = damask(vec2(x*1.18, y));
-  float n = fbm1(m/vec2(2.12, 2.4), ivec2(180, 200), 2, 33);
-  float a = 1.0 - smoothstep(-0.006, 0.010, d + (n - 0.5)*0.035);
-  float ax = abs(x)*W;
-  float stripe = band(ax, W*0.5 - 0.004, 0.0022)*0.70 + band(ax, W*0.5 - 0.014, 0.0014)*0.55;
-  float tone = smoothstep(W*0.5 - 0.022, W*0.5 - 0.018, ax)*0.20;
-  float bud = 1.0 - smoothstep(0.0, 0.0016, length(vec2(W*0.5 - ax, (fract(m.y/H*4.0) - 0.5)*H*0.25)) - 0.0040);
-  vec3 ochre = vec3(0.80, 0.655, 0.45), green = vec3(0.78, 0.745, 0.62);
-  float leaf = step(0.105, abs(x)*1.18);
-  vec3 tint = mix(ochre, green, leaf);
-  a = max(a, max(bud*0.7, max(stripe, tone)));
-  if (max(stripe, tone) > 0.02 && d > 0.0) tint = green;
-  return vec4(tint, a*0.85);
+  float n = fbm1(m/vec2(1.06, 2.4), ivec2(150, 330), 2, 33);
+  float d = damask(vec2(x/H*0.80, y));
+  float a = 1.0 - smoothstep(-0.003, 0.006, d + (n - 0.5)*0.016);
+  // 좁은 띠
+  float bx = W*0.5 - abs(x);                                   // 띠 가운데에서의 거리
+  float lines = max(band(bx, 0.0170, 0.0024), band(bx, 0.0130, 0.0013)*0.7);
+  float cy = (fract(m.y/H*3.0) - 0.5)*H/3.0;
+  float loz = abs(bx/0.0055) + abs(cy/0.0100) - 1.0;
+  float chain = max(band(loz, 0.0, 0.22), 1.0 - smoothstep(0.0008, 0.0022, length(vec2(bx, cy))));
+  chain = max(chain, 1.0 - smoothstep(0.0010, 0.0024, length(vec2(bx, abs(cy) - H/6.0*0.72))));
+  float leaf = 1.0 - smoothstep(-0.0004, 0.0008, ell(vec2(bx, abs(cy)), vec2(0.0048, 0.0145), vec2(0.0015, 0.0048), 0.7));
+  float inBand = step(bx, 0.0120);
+  float k = max(max(a, lines*1.12), max(chain, leaf)*0.85*inBand);
+  float halo = (1.0 - smoothstep(0.0, 0.040, d))*0.10*(1.0 - inBand);
+  vec3 ochre = mix(vec3(0.76, 0.52, 0.28), vec3(0.74, 0.60, 0.36), smoothstep(0.03, 0.13, abs(x/H)));
+  return vec4(ochre, max(k*0.86, max(halo, inBand*0.06)));
 }`;
 
 const WOOD_GRAIN = /* glsl */`
@@ -272,16 +271,12 @@ float grain(vec2 uv, ivec2 n, int s, out float ring){
 
 const DEFS = {
   wallpaper: {
-    desc: '거실 벽지 (마름모 꽃무늬, 얼룩, 들뜬 이음매)', size: [2.12, 2.4], res: 1,
-    glsl: WALLPAPER(PATTERN_LIVING, {
-      base: 'vec3(0.660, 0.610, 0.520)', base2: 'vec3(0.590, 0.520, 0.415)', fadeMin: '0.55', stain: '0.60', tear: '0.905',
-    }),
+    desc: '아이보리 벽지 (옅은 네 잎 꽃무늬, 들뜬 이음매)', size: [1.06, 2.4], res: 1, tall: 2, max: 1536,
+    glsl: WALLPAPER(PATTERN_LIVING, { base: 'vec3(0.715, 0.690, 0.618)', base2: 'vec3(0.650, 0.612, 0.525)', fadeMin: '0.60' }),
   },
   wallpaperHall: {
-    desc: '복도 벽지 (세로 줄무늬와 다마스크 무늬)', size: [2.12, 2.4], res: 1, seed: 4,
-    glsl: WALLPAPER(PATTERN_HALL, {
-      base: 'vec3(0.585, 0.540, 0.450)', base2: 'vec3(0.500, 0.445, 0.350)', fadeMin: '0.45', stain: '0.62', tear: '0.935',
-    }),
+    desc: '복도 벽지 (다마스크 기둥과 좁은 띠)', size: [1.06, 2.4], res: 1, tall: 2, max: 1536, seed: 4,
+    glsl: WALLPAPER(PATTERN_HALL, { base: 'vec3(0.668, 0.628, 0.532)', base2: 'vec3(0.592, 0.542, 0.440)', fadeMin: '0.72' }),
   },
   woodFloor: {
     desc: '낡은 마루. 널 길이 방향은 v(기본 z축)', size: [2.4, 2.4], res: 1,
@@ -289,22 +284,22 @@ const DEFS = {
 void surface(vec2 uv, vec2 m, inout Surf s){
   const float N = 18.0;
   float cx = uv.x*N; float ci = floor(cx); float fx = fract(cx);
-  // 줄마다 이음 위치가 다른 널 2장
+  // 줄마다 이음 위치가 다른 널 3장
   vec3 rc = h3(ivec2(int(ci), 0), 1);
-  float j0 = rc.x, len0 = 0.36 + 0.28*rc.y;
+  float j0 = rc.x, l1 = 0.24 + 0.16*rc.y, l2 = 0.62 + 0.14*rc.z;
   float y = fract(uv.y - j0);
-  float pi = y < len0 ? 0.0 : 1.0;
-  float a0 = pi < 0.5 ? 0.0 : len0, a1 = pi < 0.5 ? len0 : 1.0;
+  float pi = y < l1 ? 0.0 : (y < l2 ? 1.0 : 2.0);
+  float a0 = pi < 0.5 ? 0.0 : (pi < 1.5 ? l1 : l2), a1 = pi < 0.5 ? l1 : (pi < 1.5 ? l2 : 1.0);
   float ey = min(y - a0, a1 - y)*2.4, ex = min(fx, 1.0 - fx)*(2.4/N);
   vec3 rp = h3(ivec2(int(ci), int(pi)), 2);
   vec3 rq = h3(ivec2(int(ci), int(pi)), 3);
   vec2 gv = vec2(uv.y + rp.x*7.0, uv.x + rp.y*3.0);
   float ring; float g = grain(gv, ivec2(3, 34), 10, ring);
   float pores = smoothstep(0.60, 0.80, fbm1(gv, ivec2(14, 260), 2, 20));
-  vec3 c = mix(vec3(0.475, 0.325, 0.228), vec3(0.365, 0.236, 0.164), rp.z);
-  c = mix(c, vec3(0.460, 0.335, 0.240), step(0.80, rq.x)*0.7);
-  c *= 0.70 + 0.55*g;
-  c *= 1.0 - 0.38*pores;
+  vec3 c = mix(vec3(0.570, 0.425, 0.310), vec3(0.465, 0.335, 0.240), rp.z);
+  c = mix(c, vec3(0.600, 0.455, 0.335), step(0.80, rq.x)*0.7);
+  c *= 0.72 + 0.50*g;
+  c *= 1.0 - 0.26*pores;
   c *= 0.84 + 0.32*rq.y;
   // 옹이
   vec2 kp = vec2(fx - 0.25 - 0.5*rq.z, (y - mix(a0, a1, 0.3 + 0.4*rq.x))*N*0.42);
@@ -313,7 +308,7 @@ void surface(vec2 uv, vec2 m, inout Surf s){
   // 칠이 닳은 자리와 때
   float wear = fbm1(uv, ivec2(4, 3), 5, 30);
   float worn = smoothstep(0.50, 0.70, wear + 0.10*(g - 0.5));
-  c = mix(c, c*0.75 + vec3(0.120, 0.098, 0.076), worn*0.70);
+  c = mix(c, c*0.75 + vec3(0.165, 0.138, 0.108), worn*0.75);
   float grime = smoothstep(0.48, 0.78, fbm1(uv, ivec2(6, 5), 5, 40));
   c *= mix(vec3(1.0), vec3(0.62, 0.56, 0.50), grime*0.45);
   // 긁힘
@@ -324,23 +319,26 @@ void surface(vec2 uv, vec2 m, inout Surf s){
     float ln = abs(fract(su.x*(i == 0 ? 11.0 : 7.0) + w2*0.9 + 0.31*float(i)) - 0.5);
     scr = max(scr, (1.0 - smoothstep(0.0, 0.0042, ln))*smoothstep(0.56, 0.72, fbm1(su, ivec2(5, 6), 3, 56 + i)));
   }
-  c = mix(c, vec3(0.56, 0.47, 0.37), scr*0.50);
+  c = mix(c, vec3(0.56, 0.47, 0.37), scr*0.75);
   // 떨어진 페인트 조각과 부스러기
   vec3 v = voro(uv + 0.012*vec2(fbm(uv, ivec2(70), 3, 62), fbm(uv, ivec2(70), 3, 64)), ivec2(70), 61);
-  float chip = (1.0 - smoothstep(0.10, 0.20, v.x))*step(0.945, v.z)*smoothstep(0.44, 0.62, fbm1(uv, ivec2(5), 3, 66));
-  c = mix(c, vec3(0.60, 0.54, 0.45)*(0.75 + 0.35*rq.y), chip*0.75);
+  float chip = (1.0 - smoothstep(0.10, 0.20, v.x))*step(0.920, v.z)*smoothstep(0.38, 0.56, fbm1(uv, ivec2(5), 3, 66));
+  c = mix(c, vec3(0.74, 0.68, 0.58)*(0.75 + 0.35*rq.y), chip*0.90);
   // 물기로 칠이 허옇게 뜬 자리
-  float scuff = smoothstep(0.60, 0.70, fbm1(uv, ivec2(22, 9), 5, 90))*smoothstep(0.50, 0.66, fbm1(uv, ivec2(3), 3, 96));
-  c = mix(c, vec3(0.54, 0.46, 0.37), scuff*0.40);
+  float scuff = smoothstep(0.56, 0.68, fbm1(uv, ivec2(26, 13), 5, 90))*smoothstep(0.42, 0.60, fbm1(uv, ivec2(3), 3, 96));
+  c = mix(c, vec3(0.60, 0.52, 0.42), scuff*0.50);
   vec3 v2 = voro(uv, ivec2(190), 67);
   float grit = (1.0 - smoothstep(0.10, 0.20, v2.x))*step(0.955, v2.z);
   c = mix(c, vec3(0.42, 0.38, 0.31), grit*0.75);
   // 널 사이 틈
   float e = min(ex, ey);
-  float gapw = 0.0011 + 0.0012*rp.y;
+  float gapw = 0.0015 + 0.0015*rp.y;
   float gap = 1.0 - smoothstep(gapw*0.6, gapw*1.5, e);
   c *= 1.0 - 0.88*gap;
-  c *= 1.0 - 0.34*exp(-e/0.0045);
+  c *= 1.0 - 0.22*exp(-e/0.0045);
+  float nick = smoothstep(0.36, 0.56, fbm1(uv, ivec2(34, 28), 4, 75));
+  float lipw = band(e, gapw*1.7 + 0.0010, 0.0030)*nick*(ey < ex ? 1.0 : 0.55);
+  c = mix(c, vec3(0.640, 0.540, 0.420), lipw*0.80); // 닳아 나무가 드러난 모서리
   s.c = c;
   s.h = 0.00016*g - 0.00022*pores + 0.0005*(rq.z - 0.5) - 0.0024*gap - 0.0007*exp(-ex/0.0028) - 0.0001*scr
       + 0.0009*fbm(vec2(uv.x, uv.y), ivec2(18, 3), 2, 70) + 0.0007*chip + 0.0008*grit;
@@ -372,9 +370,9 @@ void surface(vec2 uv, vec2 m, inout Surf s){
     glsl: /* glsl */`
 void surface(vec2 uv, vec2 m, inout Surf s){
   float blot = fbm1(uv, ivec2(3), 6, 1), fine = fbm1(uv, ivec2(48), 4, 10);
-  vec3 c = mix(vec3(0.590, 0.535, 0.440), vec3(0.510, 0.445, 0.345), smoothstep(0.28, 0.74, blot));
+  vec3 c = mix(vec3(0.745, 0.722, 0.645), vec3(0.685, 0.648, 0.555), smoothstep(0.28, 0.74, blot));
   c *= 0.90 + 0.20*fine;
-  c *= 0.93 + 0.14*fbm1(uv, ivec2(11, 14), 5, 14);
+  c *= 0.96 + 0.08*fbm1(uv, ivec2(11, 14), 5, 14);
   float rim; float st = stain(uv, ivec2(2, 3), 20, 0.58, rim);
   c *= mix(vec3(1.0), vec3(0.78, 0.67, 0.53), st*0.45);
   c *= mix(vec3(1.0), vec3(0.68, 0.57, 0.44), rim*0.40);
@@ -382,10 +380,10 @@ void surface(vec2 uv, vec2 m, inout Surf s){
   vec2 q = uv + 0.03*vec2(fbm(uv, ivec2(6), 3, 41), fbm(uv, ivec2(6), 3, 42));
   float zone = smoothstep(0.40, 0.66, fbm1(uv, ivec2(3), 4, 44));
   float mold = smoothstep(0.56, 0.74, fbm1(q, ivec2(8, 30), 5, 40))*zone;
-  c *= mix(vec3(1.0), vec3(0.62, 0.56, 0.48), mold*0.42);
+  c *= mix(vec3(1.0), vec3(0.70, 0.65, 0.57), mold*0.16);
   float fl = fbm1(q, ivec2(10, 26), 6, 50) + 0.10*zone;
-  float peel = smoothstep(0.820, 0.835, fl), lip = band(fl, 0.805, 0.026)*(1.0 - peel);
-  c = mix(c, vec3(0.33, 0.285, 0.225)*(0.75 + 0.5*fine), peel*0.75);
+  float peel = smoothstep(0.935, 0.950, fl), lip = band(fl, 0.920, 0.026)*(1.0 - peel);
+  c = mix(c, vec3(0.46, 0.405, 0.325)*(0.75 + 0.5*fine), peel*0.70);
   c = mix(c, c*1.18, lip*0.6);
   // 실금
   vec2 k = uv + 0.030*vec2(fbm(uv, ivec2(9), 5, 60), fbm(uv, ivec2(9), 5, 65));
@@ -393,7 +391,7 @@ void surface(vec2 uv, vec2 m, inout Surf s){
   float crack = (1.0 - smoothstep(0.0, 0.007, v.y - v.x))*smoothstep(0.54, 0.64, fbm1(uv, ivec2(4), 3, 75));
   c *= 1.0 - 0.45*crack;
   s.c = c;
-  s.h = 0.0012*fbm(uv, ivec2(10), 5, 80) + 0.0003*fine - 0.0008*peel + 0.0008*lip - 0.0012*crack;
+  s.h = 0.0022*fbm(q, ivec2(9, 14), 4, 80) + 0.0009*fbm(uv, ivec2(26), 4, 83) + 0.0003*fine - 0.0008*peel + 0.0008*lip - 0.0012*crack;
   s.r = 0.93;
 }`,
   },
@@ -404,7 +402,7 @@ void surface(vec2 uv, vec2 m, inout Surf s){
   float ring; float g = grain(uv.yx, ivec2(3, 22), 10, ring);
   float brush = fbm1(uv, ivec2(150, 5), 3, 20);
   float blot = fbm1(uv, ivec2(3, 6), 5, 30);
-  vec3 paint = mix(vec3(0.700, 0.630, 0.525), vec3(0.655, 0.575, 0.465), smoothstep(0.30, 0.78, blot));
+  vec3 paint = mix(vec3(0.672, 0.638, 0.575), vec3(0.632, 0.592, 0.524), smoothstep(0.30, 0.78, blot));
   paint *= 0.90 + 0.16*brush;
   paint *= 0.95 + 0.09*fbm1(uv, ivec2(9, 5), 5, 33);
   float rim; float st = stain(uv, ivec2(3, 5), 35, 0.63, rim);
@@ -420,9 +418,9 @@ void surface(vec2 uv, vec2 m, inout Surf s){
   float f1 = fbm1(uv, ivec2(24, 14), 5, 50) + low;
   float f2 = fbm1(uv, ivec2(5, 7), 6, 60) + low*0.6;
   float f3 = fbm1(uv, ivec2(90, 60), 4, 64) + low + 0.10*smoothstep(0.5, 0.7, f2);
-  float chip = max(max(smoothstep(0.935, 0.942, f1), smoothstep(0.935, 0.942, f2)), smoothstep(0.985, 0.995, f3));
-  float lip = max(band(f1, 0.920, 0.024), band(f2, 0.924, 0.014))*(1.0 - chip);
-  float primer = max(smoothstep(0.890, 0.898, f1), smoothstep(0.900, 0.906, f2))*(1.0 - chip);
+  float chip = max(smoothstep(0.985, 0.992, f1), smoothstep(0.955, 0.962, f2));
+  float lip = max(band(f1, 0.970, 0.024), band(f2, 0.944, 0.014))*(1.0 - chip);
+  float primer = max(smoothstep(0.945, 0.953, f1), smoothstep(0.920, 0.926, f2))*(1.0 - chip);
   vec3 wood = mix(vec3(0.245, 0.160, 0.105), vec3(0.360, 0.255, 0.175), g);
   vec3 c = mix(paint, vec3(0.505, 0.455, 0.375)*(0.85 + 0.2*brush), primer*0.8);
   c = mix(c, c*1.10, lip*0.5);
@@ -439,7 +437,7 @@ void surface(vec2 uv, vec2 m, inout Surf s){
   float ring; float g = grain(uv, ivec2(3, 20), 10, ring);
   float brush = fbm1(uv, ivec2(6, 90), 3, 20);
   float blot = fbm1(uv, ivec2(5, 3), 5, 30);
-  vec3 paint = mix(vec3(0.690, 0.625, 0.520), vec3(0.600, 0.525, 0.415), smoothstep(0.30, 0.78, blot));
+  vec3 paint = mix(vec3(0.775, 0.735, 0.655), vec3(0.700, 0.648, 0.555), smoothstep(0.30, 0.78, blot));
   paint *= 0.88 + 0.18*brush;
   float dust = smoothstep(0.42, 0.78, fbm1(uv, ivec2(18, 10), 5, 40));
   paint *= 1.0 - 0.13*dust;
@@ -447,6 +445,8 @@ void surface(vec2 uv, vec2 m, inout Surf s){
   float f3 = fbm1(uv, ivec2(70, 60), 4, 64) + 0.10*smoothstep(0.5, 0.7, f2);
   float chip = max(max(smoothstep(0.915, 0.923, f1), smoothstep(0.925, 0.933, f2)), smoothstep(0.965, 0.980, f3));
   float lip = max(band(f1, 0.900, 0.022), band(f2, 0.914, 0.014))*(1.0 - chip);
+  float fl = fbm1(uv, ivec2(44, 90), 5, 66) + 0.16*smoothstep(0.50, 0.75, f2);
+  chip = max(chip, smoothstep(0.895, 0.925, fl)*0.8);
   vec3 wood = mix(vec3(0.215, 0.140, 0.092), vec3(0.330, 0.230, 0.155), g);
   vec3 c = mix(mix(paint, paint*1.12, lip*0.5), wood, chip);
   s.c = c;
@@ -723,7 +723,8 @@ void surface(vec2 uv, vec2 m, inout Surf s){
 
 // 텍스처를 새로 굽지 않고 다른 재질을 물들여 만드는 이름들
 const TINTS = {
-  ceilingHall: { desc: '복도 천장 (잿빛)', base: 'ceiling', color: [0.86, 0.90, 0.93] },
+  frameGrey: { desc: '회색 칠 창틀', base: 'trimPaint', color: [0.50, 0.55, 0.57], roughness: 0.80 },
+  ceilingHall: { desc: '복도 천장 (잿빛)', base: 'ceiling', color: [0.98, 1.0, 1.0] },
   woodRed: { desc: '붉은 옻칠 목재 (거실 탁자)', base: 'woodDark', color: [1.75, 0.82, 0.62], roughness: 0.62 },
   woodLight: { desc: '밝은 목재 (서랍장, 책상)', base: 'woodDark', color: [2.0, 1.95, 1.75], roughness: 1.05 },
   wallpaperBlue: { desc: '푸르게 바랜 방 벽지', base: 'wallpaper', color: [0.80, 0.93, 1.02] },
@@ -758,7 +759,7 @@ export function createMaterials(renderer, { textureSize = 1024, anisotropy = 4 }
   const variants = [];
 
   const sizeOf = (def) => {
-    const px = Math.max(128, Math.min(maxSize, base*(def.res || 1)));
+    const px = Math.max(128, Math.min(maxSize, def.max || maxSize, base*(def.res || 1)));
     return Math.round(px);
   };
 
@@ -785,8 +786,8 @@ export function createMaterials(renderer, { textureSize = 1024, anisotropy = 4 }
   function bake(name) {
     const entry = baked.get(name);
     const { def, mrt, normal } = entry;
-    const px = sizeOf(def);
-    if (mrt.width !== px) { mrt.setSize(px, px); normal?.setSize(px, px); }
+    const px = sizeOf(def), py = Math.min(maxSize, px*(def.tall || 1)); // tall: 세로로 긴 텍스처
+    if (mrt.width !== px || mrt.height !== py) { mrt.setSize(px, py); normal?.setSize(px, py); }
     for (const t of [...mrt.textures, ...(normal ? [normal.texture] : [])]) {
       t.anisotropy = Math.min(aniso, renderer.capabilities.getMaxAnisotropy());
     }
@@ -810,13 +811,13 @@ export function createMaterials(renderer, { textureSize = 1024, anisotropy = 4 }
   function getTextures(name) {
     let entry = baked.get(name);
     if (entry) return entry;
-    const def = DEFS[name], px = sizeOf(def);
-    const mrt = new THREE.WebGLRenderTarget(px, px, { count: 2, depthBuffer: false });
+    const def = DEFS[name], px = sizeOf(def), py = Math.min(maxSize, px*(def.tall || 1));
+    const mrt = new THREE.WebGLRenderTarget(px, py, { count: 2, depthBuffer: false });
     setupTexture(mrt.textures[0], def, THREE.SRGBColorSpace);
     setupTexture(mrt.textures[1], def, THREE.NoColorSpace);
     let normal = null;
     if (!def.alpha) {
-      normal = new THREE.WebGLRenderTarget(px, px, { depthBuffer: false });
+      normal = new THREE.WebGLRenderTarget(px, py, { depthBuffer: false });
       setupTexture(normal.texture, def, THREE.NoColorSpace);
     }
     entry = { def, mrt, normal };
