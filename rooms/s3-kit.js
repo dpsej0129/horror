@@ -263,9 +263,10 @@ export function createKit(ctx, { seed = 1, beyond = '' } = {}) {
 
   // 낡은 아이보리 벽지: 물 얼룩, 흘러내린 자국, 이음매, 찢긴 자리. 골격 벽 바로 앞에 얇게 덧댄다.
   // tint 는 sRGB 색, torn 찢김, mold 곰팡이, stain 얼룩의 세기, extra 는 덧붙일 셰이더
-  function wallMaterial({ tint = 0xa89c80, torn = 0.5, mold = 0.6, stain = 1, extra = '' } = {}) {
+  function wallMaterial({ tint = 0xa89c80, torn = 0.5, mold = 0.6, stain = 1, flake = 0, extra = '' } = {}) {
     const m = new THREE.MeshStandardMaterial({ color: tint, roughness: 0.93 }); own.push(m);
     return patch(m, {
+      head: flake ? 'float kFl(vec2 p) { return texture2D(uKNoise, p*vec2(0.83, 0.47) + 0.37).g*0.52 + texture2D(uKNoise, mat2(0.966, 0.259, -0.259, 0.966)*p*vec2(2.9, 1.7) + 0.11).r*0.30 + texture2D(uKNoise, p*vec2(9.1, 6.7)).b*0.18; }' : '',
       color: /* glsl */`
         vec4 wA = texture2D(uKNoise, ku*vec2(0.17, 0.15) + 0.23), wB = texture2D(uKNoise, ku*vec2(0.71, 0.47) + 0.61), k5 = texture2D(uKNoise, mat2(0.707, -0.707, 0.707, 0.707)*ku*39.0);
         float wTop = smoothstep(1.50, 2.40, ku.y + (wA.g - 0.5)*0.9), wLow = 1.0 - smoothstep(0.0, 0.75, ku.y + (wA.r - 0.5)*0.8);
@@ -287,6 +288,10 @@ export function createKit(ctx, { seed = 1, beyond = '' } = {}) {
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*1.16 + 0.010, lip); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.215, 0.172, 0.118)*(0.50 + 0.8*k3.a)*(0.7 + 0.6*k4.g), tn*0.92);
         kH += lip*0.0012 - tn*0.0012 + (k4.g - 0.5)*0.0007 + (k3.b - 0.5)*0.0012 + (k5.r - 0.5)*0.00022;
         float kSpecks = smoothstep(0.73, 0.80, k4.a*0.45 + k3.b*0.30 + k2.r*0.25); diffuseColor.rgb *= 1.0 - 0.38*kSpecks;
+        ${flake ? `for (int i = 0; i < 2; i++) { // 떨어져 나간 칠. 위쪽 가장자리에는 그늘, 아래쪽 단면에는 빛이 걸린다
+          vec2 fo = vec2(float(i)*0.43, float(i)*0.29); float ft = ${fl(0.680 - 0.05*flake)} - uAge*0.035, f0 = kFl(ku + fo), f1 = kFl(ku + fo + vec2(-0.0022, 0.0050)), s0 = smoothstep(ft, ft + 0.006, f0), s1 = smoothstep(ft, ft + 0.006, f1);
+          diffuseColor.rgb = mix(diffuseColor.rgb, i == 0 ? diffuseColor.rgb*vec3(1.10, 1.06, 0.98) + 0.008 : diffuseColor.rgb*vec3(0.88, 0.82, 0.70), s0*0.8);
+          diffuseColor.rgb *= 1.0 - 0.46*max(s0 - s1, 0.0); diffuseColor.rgb *= 1.0 + 0.20*max(s1 - s0, 0.0); }` : ''}
         ${extra}`,
       rough: 'roughnessFactor = clamp(roughnessFactor + 0.06*(k3.g - 0.5), 0.0, 1.0);',
     });
@@ -324,6 +329,23 @@ export function createKit(ctx, { seed = 1, beyond = '' } = {}) {
         float wetK = ${g(wet)}*smoothstep(0.30, 0.56, k2.g*0.6 + k3.a*0.4);
         ${extra}`,
       rough: `roughnessFactor = clamp(roughnessFactor + gloom*0.14 + damp*0.10 + gr*0.5 + 0.16*k3.a - wetK*0.30, 0.055, 1.0); roughnessFactor = mix(roughnessFactor, 0.95, brk); ${extraRough}`, emissive,
+    });
+  }
+
+  // 스테인리스와 크롬. 방의 환경광이 어두워 금속이 까맣게만 보이므로, 빛나는 등과 상판·벽·천장을 식으로 만든 가상의 주변으로 삼아 비춘다.
+  // light 등의 월드 좌표, below·side·above 아래(상판), 옆(벽), 위(천장)의 밝기(선형 RGB), wall 남쪽(+z) 벽의 추가 밝기, brushed 결. 밝기는 glow 를 따라간다
+  const glow = { value: 1 };
+  function shiny(color, { light, below = [0.30, 0.26, 0.19], side = [0.14, 0.125, 0.095], above = [0.030, 0.028, 0.022], wall = [0.10, 0.085, 0.04], lampColor = [1, 0.92, 0.76], sharp = 220, brushed = 0, grime = 0.4, grimeColor = 0x6e604a, roughness = 0.32, extra = '' }) {
+    const m = new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.15 }); own.push(m); const c = vec;
+    return patch(m, {
+      head: 'uniform float uGlow; float mG;', uniforms: { uGlow: glow },
+      color: /* glsl */`mG = smoothstep(0.40, 0.72, k1.r*0.20 + k2.g*0.30 + k3.b*0.28 + k4.a*0.22)*${fl(grime)}*(1.0 + uAge); mG = clamp(mG, 0.0, 1.0); vec3 metal = diffuseColor.rgb; diffuseColor.rgb = mix(metal*0.22, ${vec(linear(grimeColor))}*0.55*vColor.rgb, mG);
+        ${brushed ? `float br = texture2D(uKNoise, vec2(ku.x*0.7, ku.y*36.0)).r; metal *= ${fl(1 - brushed*0.5)} + ${fl(brushed)}*br;` : ''} ${extra}`,
+      rough: 'roughnessFactor = clamp(roughnessFactor + mG*0.4, 0.05, 1.0);', bump: false,
+      emissive: /* glsl */`{ vec3 rv = reflect(-normalize(vViewPosition), normal), rw = normalize((vec4(rv, 0.0)*viewMatrix).xyz), wp = cameraPosition - (vec4(vViewPosition, 0.0)*viewMatrix).xyz; rw = normalize(rw + (k4.rgb - 0.5)*0.05);
+        vec3 en = mix(${c(below)}, ${c(side)}, smoothstep(-0.30, 0.04, rw.y)); en = mix(en, ${c(above)}, smoothstep(0.12, 0.60, rw.y)); en += ${c(wall)}*smoothstep(0.15, 0.80, rw.z)*(1.0 - smoothstep(0.20, 0.60, rw.y));
+        en *= 0.55 + 0.95*smoothstep(0.30, 0.72, texture2D(uKNoise, rw.xz*0.42 + rw.y*0.23).r); float ld = max(dot(rw, normalize(${c(light)} - wp)), 0.0); en += ${c(lampColor)}*(pow(ld, ${fl(sharp)})*5.0 + pow(ld, 16.0)*0.22);
+        totalEmissiveRadiance += en*metal*(1.0 - 0.8*mG)*uGlow; }`,
     });
   }
 
@@ -402,7 +424,7 @@ export function createKit(ctx, { seed = 1, beyond = '' } = {}) {
   return {
     THREE, low, high, age, clock, rnd, ran, own, Batch, batch: () => new Batch(),
     rbox, lathe, cyl, ball, bend, curve, pipe, sheet, loft, oval, geometry, wallPanel,
-    aged, patch, wallMaterial, tile, wood, mould, peel, castQuad, contact, shadowMaterial, canvas, box3, linear, keep,
+    aged, patch, shiny, glow, wallMaterial, tile, wood, mould, peel, castQuad, contact, shadowMaterial, canvas, box3, linear, keep,
     mat(params) { const m = new THREE.MeshStandardMaterial({ vertexColors: true, ...params }); own.push(m); return m; },
     dispose(group) { group.traverse((o) => o.geometry?.dispose()); own.forEach((o) => o.dispose()); },
   };
