@@ -3,11 +3,11 @@ import { createKit } from './s3-kit.js';
 
 // 벽 네 면. 북쪽은 방의 끝(-4.2)이 아니라 다용도실 칸막이벽이다. 목표 이미지의 좁은 폭을 맞추려고 세웠다.
 const S = -0.2, N = -2.65, W = -3.4 + 0.035, E = -0.2, END = -4.2; // 서쪽은 골격의 창틀을 덮도록 3.5cm 앞에 세운다
-const LIGHT = [-1.95, 2.17, -1.42];                    // 천장등의 광원 위치
-const TABLE = { x0: -1.21, x1: -1.79, z0: -0.22, z1: -1.30, h: 0.74 };
+const LIGHT = [-1.62, 2.17, -1.42];                    // 천장등의 광원 위치
+const TABLE = { x0: -1.19, x1: -1.77, z0: -0.22, z1: -1.30, h: 0.74 };
 // 회차별 의자 [x, z, 바라보는 방향(도: 0 = 남쪽(+z), 90 = 동쪽), 기울기]. 첫 회차는 셋 중 하나만 빠져나와 있다.
 const CHAIRS = {
-  1: [[-1.24, -0.58, -90], [-1.24, -1.02, -88], [-1.70, -1.52, 24]],
+  1: [[-1.27, -0.55, -90], [-1.27, -0.99, -88], [-1.60, -1.39, 14]],
   2: [[-1.24, -0.58, -90], [-1.22, -1.04, -74], [-1.66, -1.56, 118]],
   3: [[-1.22, -0.60, -104], [-1.24, -1.05, 62], [-1.72, -1.58, 178]],
   4: [[-1.24, -0.58, 90], [-1.24, -1.02, 90], [-1.72, -1.56, 90]],
@@ -23,39 +23,39 @@ export function createRoom(ctx) {
 
   /* ------------------------------------------------------------ 재질 */
   const cab = kit.aged(null, { color: 0xb8b199, roughness: 0.50, grime: 0.42, grimeColor: 0xb4a27c, runs: 0.22, runColor: 0x957a50, spots: 0.22, chip: { color: 0x6e4a2c, amount: 0.205, edge: 0.150, rough: 0.9, grow: 0.09 } });
-  const enamel = kit.aged(null, { color: 0xb9b39c, roughness: 0.38, grime: 0.40, grimeColor: 0xb6a684, runs: 0.14, runColor: 0xa08a60, spots: 0.25, chip: { color: 0x5b4630, amount: 0.12, edge: 0.13, grow: 0.08 } });
-  const steel = kit.aged(null, { color: 0x8d9190, metalness: 0.42, roughness: 0.40, grime: 0.65, grimeColor: 0x8a816c, spots: 0.25, extra: 'float br = texture2D(uKNoise, vec2(ku.x*0.7, ku.y*34.0)).r; diffuseColor.rgb *= 0.78 + 0.44*br;' });
-  const tin = kit.aged(null, { color: 0xa9a8a0, metalness: 0.50, roughness: 0.27, grime: 0.45, grimeColor: 0x8f8468, extra: 'float br = texture2D(uKNoise, vec2(ku.x*0.7, ku.y*40.0)).r; diffuseColor.rgb *= 0.82 + 0.36*br;' });
+  const enamel = kit.aged(null, { color: 0xccc6b0, roughness: 0.38, grime: 0.40, grimeColor: 0xb6a684, runs: 0.14, runColor: 0xa08a60, spots: 0.25, chip: { color: 0x5b4630, amount: 0.12, edge: 0.13, grow: 0.08 } });
+  const steel = kit.aged(null, { color: 0x7e807c, metalness: 0.42, roughness: 0.40, grime: 0.65, grimeColor: 0x8a816c, spots: 0.25, extra: 'float br = texture2D(uKNoise, vec2(ku.x*0.7, ku.y*34.0)).r; diffuseColor.rgb *= 0.78 + 0.44*br;' });
+  const tin = kit.aged(null, { color: 0xb8ad98, metalness: 0.42, roughness: 0.24, grime: 0.45, grimeColor: 0x8f8468, extra: 'float br = texture2D(uKNoise, vec2(ku.x*0.7, ku.y*40.0)).r; diffuseColor.rgb *= 0.82 + 0.36*br;' });
   const chrome = kit.aged(null, { color: 0xa9aca8, metalness: 0.55, roughness: 0.24, grime: 0.7, grimeColor: 0x7a6a50, chip: { color: 0x5b3a22, amount: 0.12, edge: 0.1 } });
   const wire = kit.aged(null, { color: 0x84837a, metalness: 0.45, roughness: 0.42, grime: 0.9, grimeColor: 0x7a4c2a });
   const frame = kit.aged(null, { color: 0x5a6055, metalness: 0.15, roughness: 0.48, grime: 0.6, chip: { color: 0x6a4228, amount: 0.20, edge: 0.2, rough: 0.85 } });
-  const ply = kit.wood(0xb07f4c, { along: 'y', roughness: 0.48, grime: 0.5, grimeColor: 0x8c6840, streak: 0.65, chip: { color: 0x4a2e1a, amount: 0.14, edge: 0.14 } });
+  const ply = kit.wood(0xa9814f, { along: 'y', roughness: 0.42, grime: 0.55, grimeColor: 0x8a6844, streak: 0.45, chip: { color: 0x4a2e1a, amount: 0.14, edge: 0.14 } });
   const laminate = kit.aged(null, { color: 0xbab19a, roughness: 0.42, grime: 0.62, grimeColor: 0xa28a60, spots: 0.4, chip: { color: 0x6a5238, amount: 0.215, edge: 0.05, grow: 0.07 } });
   const dark = kit.aged('plastic', { color: 0x201e1b, roughness: 0.8, grime: 0.2 });
-  const plastic = kit.aged('plastic', { color: 0xe8e0cc, grime: 0.5 });
+  const plastic = kit.aged(null, { color: 0xc6bfa9, roughness: 0.42, grime: 0.4, grimeColor: 0xa89470, spots: 0.15 });
   const cable = kit.aged('rubber', { grime: 0.1 });
   const ceramic = kit.aged(null, { color: 0xb9b3a4, roughness: 0.22, grime: 0.35, spots: 0.2 });
-  const liner = kit.aged(null, { color: 0xc8d2cf, roughness: 0.45, grime: 0.5, grimeColor: 0x9aa58c, runs: 0.3, emissive: 0xa6dcdc, emissiveIntensity: 0.16 });
+  const liner = kit.aged(null, { color: 0xc8d2cf, roughness: 0.45, grime: 0.5, grimeColor: 0x9aa58c, runs: 0.3, emissive: 0xa6dcdc, emissiveIntensity: 0.42 });
   const rot = 'float rt = smoothstep(0.62 - uAge*0.42, 0.80 - uAge*0.40, k3.r*0.45 + k4.g*0.35 + k2.b*0.20)*step(0.05, uAge); diffuseColor.rgb = mix(diffuseColor.rgb*(1.0 - 0.55*uAge), vec3(0.060, 0.072, 0.050)*(0.5 + k4.a), rt);';
   const food = kit.patch(kit.keep(new THREE.MeshStandardMaterial({ roughness: 0.55 })), { color: `diffuseColor.rgb *= 0.62 + 0.76*k4.r; ${rot}`, bump: false });
   const stew = kit.patch(kit.keep(new THREE.MeshStandardMaterial({ color: 0x8a3a14, roughness: 0.16 })), { color: `float oil = smoothstep(0.5, 0.62, k4.b*0.6 + k3.g*0.4); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.20, 0.035), oil*0.6)*(0.6 + 0.8*k4.r); kH += k4.r*0.0016; ${rot}` });
 
   /* ------------------------------------------------------------ 벽지와 타일 */
-  const wall = kit.wallMaterial({ tint: 0xa49d8a, torn: 0.95, mold: 0.80, stain: 1.0 });
+  const wall = kit.wallMaterial({ tint: 0xa49d8a, torn: 0.80, mold: 0.86, stain: 1.15 });
   // 노란 타일. 공용 tileYellow 는 세로 녹물 자국이 구워져 있어 목표 이미지의 말간 노란색이 나오지 않는다.
   const tile = kit.patch(kit.keep(new THREE.MeshStandardMaterial({ roughness: 0.24 })), {
     color: /* glsl */`
       vec2 tg = vUvT/0.15 + 0.0005, tid = floor(tg), tf = fract(tg), td = min(tf, 1.0 - tf)*0.15; float ed = min(td.x, td.y), fw = max(fwidth(vUvT.x), fwidth(vUvT.y));
       vec4 th = fract(sin(vec4(dot(tid, vec2(12.99, 78.23)), dot(tid, vec2(39.35, 11.14)), dot(tid, vec2(73.16, 52.24)), dot(tid, vec2(93.99, 67.35))))*43758.55);
-      float grout = (1.0 - smoothstep(0.0012, 0.0024 + fw*1.3, ed))*min(1.0, 0.0034/max(fw, 0.0034)), age2 = uAge*0.5;
+      float grout = (1.0 - smoothstep(0.0008, 0.0018 + fw*1.1, ed))*min(1.0, 0.0034/max(fw, 0.0034)), age2 = uAge*0.5;
       float damp = 1.0 - smoothstep(0.0, 0.60, kp.y + (k2.r - 0.5)*0.6), greasy = smoothstep(0.44, 0.66, k1.g*0.30 + k2.b*0.40 + k3.r*0.30);
-      vec3 yel = mix(vec3(0.560, 0.480, 0.200), vec3(0.480, 0.415, 0.185), th.x)*(0.80 + 0.22*k3.g + 0.12*k4.b); yel = mix(yel, vec3(0.55, 0.49, 0.27), th.y*0.35);
+      vec3 yel = mix(vec3(0.500, 0.445, 0.230), vec3(0.420, 0.378, 0.200), th.x)*(0.80 + 0.22*k3.g + 0.12*k4.b); yel = mix(yel, vec3(0.55, 0.49, 0.27), th.y*0.35);
       yel *= mix(vec3(1.0), vec3(0.60, 0.50, 0.30), greasy*0.42 + damp*0.46 + age2*0.5);
       float tr = texture2D(uKNoise, vec2(ku.x*4.2, ku.y*0.24)).r*0.5 + texture2D(uKNoise, vec2(ku.x*15.0, ku.y*0.6)).g*0.5; yel *= mix(vec3(1.0), vec3(0.42, 0.33, 0.19), smoothstep(0.56, 0.78, tr)*(0.22 + age2));
-      yel *= 1.0 - 0.34*exp(-ed/0.0045)*(0.5 + k3.a); yel *= 1.0 - 0.45*smoothstep(0.66, 0.76, k3.b*0.5 + k4.a*0.5);
+      yel *= 1.0 - 0.34*exp(-ed/0.0045)*(0.5 + k3.a); yel *= 1.0 - 0.30*smoothstep(0.70, 0.80, k3.b*0.45 + k4.a*0.55);
       float cr = step(0.90 - age2*0.5, th.z)*(1.0 - smoothstep(0.0, 0.010 + fw*4.0, abs(texture2D(uKNoise, vUvT*1.7 + th.xy).r - 0.5))); yel *= 1.0 - 0.7*cr;
-      float gone = step(0.988 - age2*0.12, th.w); vec3 mortar = vec3(0.085, 0.074, 0.050)*(0.5 + k4.r);
-      diffuseColor.rgb = mix(mix(yel, vec3(0.040, 0.034, 0.021)*(0.6 + 0.8*k3.r), grout), mortar, gone*0.95);
+      float gone = step(0.996 - age2*0.12, th.w); vec3 mortar = vec3(0.085, 0.074, 0.050)*(0.5 + k4.r);
+      diffuseColor.rgb = mix(mix(yel, vec3(0.075, 0.066, 0.042)*(0.6 + 0.8*k3.r), grout), mortar, gone*0.95);
       kH += -0.0011*grout - 0.0003*exp(-ed/0.004) - 0.004*gone + dot(tf - 0.5, th.zw - 0.5)*0.0016 + (k3.g - 0.5)*0.0005 - 0.0004*cr;`,
     rough: 'roughnessFactor = clamp(roughnessFactor + greasy*0.20 + damp*0.22 + grout*0.6 + gone*0.6 + 0.12*k3.a, 0.12, 1.0);', head: 'varying vec2 vUvT;', vhead: 'varying vec2 vUvT;', vbody: 'vUvT = uv;',
   });
@@ -70,13 +70,16 @@ export function createRoom(ctx) {
     b.add(wall, kit.wallPanel({ axis: 'z', at: N + e, n: 1, u: [W, E], y: [0.07, y1] }));
     b.add(wall, kit.wallPanel({ axis: 'x', at: E - e, n: -1, u: [N, S], y: [0.07, y1], holes: [[-1.36, 0, -0.44, 2.06]] }));
     // 칸막이벽의 몰딩은 골격의 단면을 따른다
-    const trim = kit.wood(0x54331f, { along: 'y', roughness: 0.5, grime: 0.4 }), H = 2.4;
+    const trim = kit.wood(0x4a3324, { along: 'y', roughness: 0.6, grime: 0.4, streak: 0.0 }), H = 2.4;
     b.add(trim, kit.mould([[0, H - 0.078], [0.010, H - 0.078], [0.014, H - 0.066], [0.024, H - 0.052], [0.044, H - 0.026], [0.054, H - 0.018], [0.058, H]], W, E, N)); b.add(trim, kit.mould([[0.016, 0], [0.016, 0.066], [0.010, 0.076], [0, 0.078]], W, E, N));
     const base = [[0.016, 0], [0.016, 0.066], [0.010, 0.076], [0, 0.078]], crown = [[0, H - 0.078], [0.010, H - 0.078], [0.014, H - 0.066], [0.024, H - 0.052], [0.044, H - 0.026], [0.054, H - 0.018], [0.058, H]];
     b.add(trim, kit.mould(base, -TE, -N, 0), { p: [W, 0, 0], r: [0, HP, 0] }); b.add(trim, kit.mould(crown, -S, -N, 0), { p: [W, 0, 0], r: [0, HP, 0] });
     // 널이 창 쪽으로 뻗은 마루
-    const planks = kit.patch(materials.variant('woodFloor'), { color: 'float wearF = smoothstep(0.44, 0.66, k1.r*0.4 + k2.g*0.35 + k3.b*0.25); diffuseColor.rgb *= vec3(0.80, 0.78, 0.72)*mix(0.62, 1.02, wearF); float scuff = smoothstep(0.60, 0.72, texture2D(uKNoise, vec2(ku.x*3.0, ku.y*26.0)).g*0.6 + k3.a*0.4); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.20, 0.17, 0.13)*(0.6 + 0.7*k4.g), scuff*0.34); float dampF = smoothstep(0.55, 0.75, k1.b*0.6 + k2.a*0.4 + uAge*0.12); diffuseColor.rgb *= 1.0 - 0.45*dampF;', rough: 'roughnessFactor = clamp(roughnessFactor*mix(0.72, 1.05, wearF), 0.2, 1.0);' });
+    const planks = kit.patch(materials.variant('woodFloor'), { color: 'float wearF = smoothstep(0.44, 0.66, k1.r*0.4 + k2.g*0.35 + k3.b*0.25); diffuseColor.rgb *= vec3(1.22, 1.08, 0.90)*mix(0.70, 1.02, wearF); float scuff = smoothstep(0.60, 0.72, texture2D(uKNoise, vec2(ku.x*3.0, ku.y*26.0)).g*0.6 + k3.a*0.4); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.20, 0.17, 0.13)*(0.6 + 0.7*k4.g), scuff*0.34); float dampF = smoothstep(0.55, 0.75, k1.b*0.6 + k2.a*0.4 + uAge*0.12); diffuseColor.rgb *= 1.0 - 0.45*dampF;', rough: 'roughnessFactor = clamp(roughnessFactor*mix(0.85, 1.10, wearF), 0.2, 1.0);' });
     { const g = sheet(E - W, S - N, { nx: 1, ny: 1 }), P = g.attributes.position, U = g.attributes.uv; for (let k = 0; k < P.count; k++) U.setXY(k, P.getY(k), P.getX(k)); b.add(planks, g, { p: [(E + W)/2, 0.003, (S + N)/2], r: [-HP, 0, 0] }); }
+    // 등갓에 가려 어둑한 천장
+    const ceil = kit.patch(materials.variant('ceiling'), { color: `float cr = length(kp.xz - vec2(${LIGHT[0].toFixed(3)}, ${LIGHT[2].toFixed(3)})); diffuseColor.rgb *= vec3(1.0, 0.97, 0.86)*mix(0.045, 0.75, smoothstep(0.10, 1.70, cr + (k2.r - 0.5)*0.12)); diffuseColor.rgb *= 1.0 - 0.6*smoothstep(0.50, 0.66, k1.g*0.5 + k2.b*0.3 + k3.r*0.2 + uAge*0.10);` });
+    b.add(ceil, sheet(E - W, S - N, { nx: 1, ny: 1 }), { p: [(E + W)/2, 2.397, (S + N)/2], r: [HP, 0, 0] });
     b.build(group, { cast: false, name: 'kitchen_walls' }); colliders.push(kit.box3(W, 0, END, E, 2.4, N));
     const strip = kit.aged(null, { color: 0xaca48c, roughness: 0.92, side: THREE.DoubleSide, grime: 0.7 }), q = kit.batch();
     for (const [z, y, w, h, dir, turn] of [[-2.03, 2.13, 0.12, 0.17, -1, 1.7], [-1.04, 0.90, 0.10, 0.22, 1, 2.0], [-0.86, 1.92, 0.07, 0.16, 1, 2.0]]) q.add(strip, kit.peel(w, h, { dir, curl: turn }), { p: [W + 0.006, y, z], r: [0, HP, 0] });
@@ -87,8 +90,8 @@ export function createRoom(ctx) {
 
   /* 창: 골격의 창 앞에 회색 덧틀과 비에 젖은 검은 유리를 댄다 */
   {
-    const b = kit.batch(), paint = kit.aged(null, { color: 0x77776d, roughness: 0.7, grime: 0.7, grimeColor: 0x84745a, runs: 0.3, chip: { color: 0x3e3427, amount: 0.22, edge: 0.18 } });
-    const pane = kit.patch(kit.keep(new THREE.MeshStandardMaterial({ color: 0x0b0d0e, roughness: 0.12, envMapIntensity: 1.6 })), { color: 'float rn = texture2D(uKNoise, vec2(ku.x*3.1, ku.y*0.33)).r*0.5 + texture2D(uKNoise, vec2(ku.x*17.0, ku.y*0.9)).g*0.5, bead = smoothstep(0.66, 0.74, k4.r*0.6 + k3.g*0.4); float film = smoothstep(0.46, 0.76, rn); diffuseColor.rgb += vec3(0.045, 0.050, 0.046)*film + vec3(0.05)*bead + vec3(0.03, 0.028, 0.022)*smoothstep(0.55, 0.0, ku.y + k2.r*0.4 + 0.42); kH += film*0.0007 + bead*0.0008;', rough: 'roughnessFactor = clamp(0.10 + film*0.30 + bead*0.1, 0.05, 1.0);' });
+    const b = kit.batch(), paint = kit.aged(null, { color: 0x77776d, roughness: 0.7, grime: 0.7, grimeColor: 0x84745a, runs: 0.3, chip: { color: 0x4a4032, amount: 0.15, edge: 0.16 } });
+    const pane = kit.patch(kit.keep(new THREE.MeshStandardMaterial({ color: 0x0b0d0e, roughness: 0.12, envMapIntensity: 1.6 })), { color: 'float rn = texture2D(uKNoise, vec2(ku.x*3.1, ku.y*0.33)).r*0.5 + texture2D(uKNoise, vec2(ku.x*17.0, ku.y*0.9)).g*0.5, bead = smoothstep(0.66, 0.74, k4.r*0.6 + k3.g*0.4); float film = smoothstep(0.46, 0.76, rn); diffuseColor.rgb += vec3(0.030, 0.033, 0.030)*film + vec3(0.010)*bead + vec3(0.03, 0.028, 0.022)*smoothstep(0.55, 0.0, ku.y + k2.r*0.4 + 0.42); kH += film*0.0009 + bead*0.00025;', rough: 'roughnessFactor = clamp(0.10 + film*0.30 + bead*0.1, 0.05, 1.0);' });
     const z0 = -1.030, z1 = -1.815, y0 = 1.165, y1 = 1.925, c = 0.074, bar = (za, zb, ya, yb, x, d, mat = paint) => b.add(mat, rbox(d, yb - ya, Math.abs(za - zb), { r: 0.004 }), { p: [W + x, (ya + yb)/2, (za + zb)/2] });
     bar(z0 + c, z0 - 0.010, y0 - c, y1 + c, 0.018, 0.034); bar(z1 + 0.010, z1 - c, y0 - c, y1 + c, 0.018, 0.034); bar(z0 + c, z1 - c, y1 - 0.010, y1 + c, 0.019, 0.036); bar(z0 + c + 0.02, z1 - c - 0.02, y0 - 0.040, y0 + 0.012, 0.030, 0.070); bar(z0 + c, z1 - c, y0 - c, y0 - 0.035, 0.016, 0.032);
     const mz = (z0 + z1)/2; for (const [a, d, x] of [[z0 - 0.008, mz - 0.022, 0.026], [mz + 0.022, z1 + 0.008, 0.012]]) { const s = 0.034; bar(a, a - s, y0 + 0.010, y1 - 0.008, x, 0.022); bar(d + s, d, y0 + 0.010, y1 - 0.008, x, 0.022); bar(a, d, y1 - 0.008 - s, y1 - 0.008, x, 0.022); bar(a, d, y0 + 0.010, y0 + 0.010 + s, x, 0.022); b.add(pane, sheet(a - d - s*2 + 0.01, y1 - y0 - 0.018 - s*2 + 0.01, { nx: 1, ny: 1 }), { p: [W + x + 0.002, (y0 + y1)/2 + 0.001, (a + d)/2], r: [0, HP, 0] }); }
@@ -103,7 +106,7 @@ export function createRoom(ctx) {
     const b = kit.batch(), mid = (a, c) => (a + c)/2;
     // 몸통
     b.add(cab, rbox(0.018, CT - 0.10, 0.545, { r: 0.003 }), { p: [X.near - 0.009, (CT - 0.02)/2 + 0.04, S - 0.283], c: 0.82 });
-    b.add(cab, rbox(X.near - X.draw, CT - 0.12, 0.52, { r: 0.002, s: 1 }), { p: [mid(X.near, X.draw), (CT - 0.02)/2 + 0.04, S - 0.272], c: 0.5 });
+    b.add(cab, rbox(X.near - X.draw, 0.57, 0.52, { r: 0.002, s: 1 }), { p: [mid(X.near, X.draw), 0.375, S - 0.272], c: 0.5 });
     b.add(dark, rbox(X.near - X.end, 0.085, 0.46, { r: 0.002, s: 1 }), { p: [mid(X.near, X.end), 0.0425, S - 0.24], c: 1.4 });
     b.add(cab, rbox(X.draw - X.end, 0.60, 0.52, { r: 0.002, s: 1 }), { p: [mid(X.draw, X.end), 0.385, S - 0.272], c: 0.5 });
     // 문짝: [x0, x1, y0, y1, 손잡이]
@@ -163,7 +166,7 @@ export function createRoom(ctx) {
       for (let i = 0; i <= 9; i++) b.add(wire, pipe([[-w/2*0.94, 0.017, -d/2 + d*i/9], [w/2*0.94, 0.017, -d/2 + d*i/9]], 0.0012, { rad: 4, cap: false }));
     });
     // 밥솥
-    b.at({ p: [-2.690, CT, S - 0.180], r: [0, 0.62, 0] }, () => {
+    b.at({ p: [-2.690, CT, S - 0.180], r: [0, -0.95, 0] }, () => {
       b.add(dark, cyl(0.110, 0.114, 0.014), { c: 1.5 });
       b.add(plastic, lathe([[0.0004, 0.012], [0.112, 0.012], [0.121, 0.022], [0.125, 0.060], [0.126, 0.138], [0.124, 0.146]], { seg: 36, crease: 1 }), { c: 0.92 });
       b.add(kit.aged(null, { color: 0x4b2620, roughness: 0.5, grime: 0.4 }), lathe([[0.124, 0.143], [0.1275, 0.146], [0.1275, 0.158], [0.123, 0.161]], { seg: 36 }));
@@ -257,7 +260,7 @@ export function createRoom(ctx) {
     for (const [s, t, c] of [[0.780, 0.255, 0], [0.715, 0.350, 1]]) { mark(s, t, 0.072, 0.072, 0.6); b.add(ceramic, lathe([[0.0004, 0], [0.032, 0], [0.036, 0.004], [0.054, 0.020], [0.056, 0.022], [0.052, 0.0225], [0.034, 0.008], [0.0004, 0.006]], { seg: 28 }), { p: at(s, t), c: 0.95 }); for (let k = 0; k < 26; k++) { const a = rnd()*6.28, q = Math.sqrt(rnd())*0.031, p = at(s, t, 0.011 + ran(0, 0.009)*(1 - q/0.035)); b.add(food, rbox(ran(0.007, 0.015), ran(0.003, 0.007), ran(0.005, 0.010), { r: 0.0025, s: 1 }), { p: [p[0] + Math.cos(a)*q, p[1], p[2] + Math.sin(a)*q], r: [rnd(), rnd()*6, rnd()], c: (c ? [0x8a2412, 0x6e1c10, 0x9c3a1a] : [0xa84a18, 0x7a5a1c, 0x8a2c12, 0xb06a24])[k % (c ? 3 : 4)] }); } }
     // 빈 접시, 컵, 수저
     mark(0.895, 0.145, 0.072, 0.072, 0.6); b.add(tin, lathe([[0.0004, 0.002], [0.046, 0], [0.057, 0.008], [0.061, 0.009], [0.058, 0.011], [0.047, 0.004], [0.0004, 0.004]], { seg: 30 }), { p: at(0.895, 0.145), c: 0.62 });
-    mark(0.880, 0.465, 0.055, 0.055, 0.7); b.at({ p: at(0.880, 0.465), r: [0, -0.7, 0] }, () => { b.add(ceramic, lathe([[0.0004, 0], [0.036, 0], [0.039, 0.004], [0.040, 0.088], [0.0385, 0.090], [0.036, 0.088], [0.035, 0.010], [0.0004, 0.008]], { seg: 28 }), { c: 0.90 }); b.add(ceramic, pipe(curve([[0.038, 0.072, 0], [0.058, 0.074, 0], [0.066, 0.050, 0], [0.056, 0.026, 0], [0.037, 0.022, 0]], 16), 0.0052, { rad: 8, flat: 1.4 }), { c: 0.88 }); b.add(stew, lathe([[0.0355, 0.040], [0.0004, 0.040]], { seg: 20 }), { c: 0.35 }); });
+    mark(0.880, 0.465, 0.055, 0.055, 0.7); b.at({ p: at(0.880, 0.465), r: [0, -0.7, 0] }, () => { b.add(ceramic, lathe([[0.0004, 0], [0.036, 0], [0.039, 0.004], [0.040, 0.088], [0.0385, 0.090], [0.036, 0.088], [0.035, 0.010], [0.0004, 0.008]], { seg: 28 }), { c: 0.90 }); b.add(ceramic, pipe(curve([[0.038, 0.072, 0], [0.058, 0.074, 0], [0.066, 0.050, 0], [0.056, 0.026, 0], [0.037, 0.022, 0]], 16), 0.0052, { rad: 8, flat: 1.4 }), { c: 0.88 }); b.add(kit.aged(null, { color: 0x6e3d2c, roughness: 0.3, grime: 0.3 }), lathe([[0.0398, 0.052], [0.0405, 0.053], [0.0405, 0.070], [0.0398, 0.071]], { seg: 28 })); b.add(stew, lathe([[0.0355, 0.040], [0.0004, 0.040]], { seg: 20 }), { c: 0.35 }); });
     const spoon = (p, r) => b.at({ p, r }, () => { b.add(tin, pipe(curve([[0, 0.0035, 0.10], [0, 0.0030, 0.02], [0, 0.0045, -0.055], [0, 0.006, -0.066]], 12), (t) => 0.0030 - 0.0006*Math.sin(t*3.1), { rad: 7, flat: 1.7 }), { c: 0.8 }); b.add(tin, lathe([[0.0004, -0.0030], [0.012, 0], [0.0185, 0.0055], [0.0175, 0.0060], [0.0115, 0.0015], [0.0004, -0.0015]], { seg: 20, squash: 1.35 }), { p: [0, 0.004, -0.088], c: 0.85 }); });
     spoon(at(0.400, 0.115), [0, 0.95 + Math.PI, 0]); spoon(at(0.850, 0.375, 0), [0, 1.75, 0]);
     for (const d of [0, 0.013]) b.add(kit.aged('woodLight', { color: [0.9, 0.6, 0.38], grime: 0.4 }), pipe([[-0.095, 0.0035, 0], [0.095, 0.0035, 0]], (t) => 0.0019 + 0.0013*t, { rad: 6 }), { p: at(0.812 + d, 0.125), r: [0, 0.42 + d*4, 0] });
@@ -295,9 +298,9 @@ export function createRoom(ctx) {
   const tableBox = kit.box3(TABLE.x1, 0, TABLE.z1, -1.10, TH, S), looseBox = kit.box3(0, 0, 0, 0, 0, 0); colliders.push(tableBox, looseBox);
 
   /* ------------------------------------------------------------ 냉장고 */
-  const F = { x0: -3.10, x1: -2.500, z0: -2.60, z1: -1.94, h: 1.62, split: 1.130 }, FW = F.z1 - F.z0;
+  const F = { x0: -3.18, x1: -2.580, z0: -2.54, z1: -1.88, h: 1.62, split: 1.130 }, FW = F.z1 - F.z0;
   const fridge = sub('fridge'), lower = sub('fridge_door', fridge);
-  const noteColors = [0xc9c4c2, 0x9fb79a, 0xc4a3a0, 0x8fb0b4, 0xbdb78a, 0xc79aa0], postits = [];
+  const noteColors = [0xd6d2d0, 0xbccbb4, 0xd6bcb8, 0xabc6c8, 0xccc7a0, 0xd8b4b6], postits = [];
   const noteMat = kit.patch(kit.keep(new THREE.MeshStandardMaterial({ roughness: 0.92, side: THREE.DoubleSide })), { color: 'diffuseColor.rgb *= 0.78 + 0.34*k3.g; diffuseColor.rgb *= mix(vec3(1.0), vec3(0.62, 0.52, 0.36), smoothstep(0.5, 0.8, k2.r*0.6 + k4.b*0.4)*(0.35 + 0.6*uAge));', bump: false });
   const curl = (a, b) => (u, v) => a*(1 - v)*(1 - v)*(1 - u) + b*(1 - v)*(1 - v)*u + 0.0012;
   // 문 앞면(+x)에 붙는 쪽지. dz: 문의 남쪽(손잡이 쪽) 끝에서, y: 바닥에서
@@ -315,9 +318,9 @@ export function createRoom(ctx) {
     for (const y of [0.90, 0.655, 0.385]) { for (let k = 0; k <= 15; k++) b.add(chrome, pipe([[xb + 0.01, y, zi0 + 0.02 + (zi1 - zi0 - 0.04)*k/15], [F.x1 - 0.05, y, zi0 + 0.02 + (zi1 - zi0 - 0.04)*k/15]], 0.0020, { rad: 4, cap: false }), { c: 1.3 }); for (const x of [xb + 0.02, F.x1 - 0.05]) b.add(chrome, pipe([[x, y, zi0], [x, y, zi1]], 0.0036, { rad: 6 }), { c: 1.3 }); b.add(liner, rbox(0.010, 0.026, zi1 - zi0, { r: 0.003 }), { p: [F.x1 - 0.045, y + 0.004, (zi0 + zi1)/2] }); }
     b.add(liner, rbox(0.36, 0.17, zi1 - zi0 - 0.03, { r: 0.012 }), { p: [F.x1 - 0.25, y0 + 0.10, (zi0 + zi1)/2], c: 0.72 }); // 야채칸
     const box = (x, y, z, w, h, d, c, m = plastic) => b.add(m, rbox(w, h, d, { r: 0.008 }), { p: [x, y + h/2, z], r: [0, ran(-0.2, 0.2), 0], c });
-    box(-2.66, 0.903, -2.08, 0.16, 0.075, 0.13, 0xc88a70); box(-2.70, 0.903, -2.33, 0.18, 0.11, 0.15, 0xd8e4de); box(-2.64, 0.658, -2.31, 0.17, 0.08, 0.17, 0xf0eedc); box(-2.72, 0.388, -2.17, 0.20, 0.09, 0.17, 0xccd8d2);
-    b.add(ceramic, bowl(0.085, 0.055), { p: [-2.62, 0.658, -3.36], c: 0.85 }); b.add(food, lathe([[0.075, 0.046], [0.05, 0.064], [0.0004, 0.074]], { seg: 20, crease: 2, wobble: 0.06 }), { p: [-2.62, 0.658, -3.36], c: 0xc9c4ae }); for (let k = 0; k < 9; k++) b.add(food, rbox(0.03, 0.018, 0.026, { r: 0.007 }), { p: [-2.62 + ran(-0.04, 0.04), 0.725 + ran(0, 0.012), -2.11 + ran(-0.045, 0.045)], r: [rnd(), rnd()*6, rnd()], c: [0xbfb9a2, 0x7d8a5a, 0xaaa184][k % 3] });
-    b.add(kit.aged(null, { color: 0x3d4a35, roughness: 0.18, grime: 0.3 }), lathe([[0.0004, 0], [0.036, 0], [0.038, 0.01], [0.038, 0.15], [0.015, 0.20], [0.014, 0.235], [0.0004, 0.236]], { seg: 20 }), { p: [-2.60, 0.388, -3.66] });
+    box(-2.78, 0.903, -2.08, 0.16, 0.075, 0.13, 0xc88a70); box(-2.82, 0.903, -2.33, 0.18, 0.11, 0.15, 0xd8e4de); box(-2.76, 0.658, -2.31, 0.17, 0.08, 0.17, 0xf0eedc); box(-2.84, 0.388, -2.12, 0.20, 0.09, 0.17, 0xccd8d2);
+    b.add(ceramic, bowl(0.085, 0.055), { p: [-2.74, 0.658, -2.08], c: 0.85 }); b.add(food, lathe([[0.075, 0.046], [0.05, 0.064], [0.0004, 0.074]], { seg: 20, crease: 2, wobble: 0.06 }), { p: [-2.74, 0.658, -2.08], c: 0xc9c4ae }); for (let k = 0; k < 9; k++) b.add(food, rbox(0.03, 0.018, 0.026, { r: 0.007 }), { p: [-2.74 + ran(-0.04, 0.04), 0.725 + ran(0, 0.012), -2.08 + ran(-0.045, 0.045)], r: [rnd(), rnd()*6, rnd()], c: [0xbfb9a2, 0x7d8a5a, 0xaaa184][k % 3] });
+    b.add(kit.aged(null, { color: 0x3d4a35, roughness: 0.18, grime: 0.3 }), lathe([[0.0004, 0], [0.036, 0], [0.038, 0.01], [0.038, 0.15], [0.015, 0.20], [0.014, 0.235], [0.0004, 0.236]], { seg: 20 }), { p: [-2.71, 0.388, -2.36] });
     // 냉동실 문
     b.add(enamel, rbox(0.062, F.h - F.split - 0.006, FW, { r: 0.012, s: 3, band: 0.06 }), { p: [F.x1 + 0.033, (F.h + F.split)/2, cz], c: 1.02 });
     const fx = F.x1 + 0.0645;
@@ -354,12 +357,12 @@ export function createRoom(ctx) {
   /* ------------------------------------------------------------ 천장등, 빛 */
   const shadeMat = kit.keep(new THREE.MeshStandardMaterial({ color: 0xb9ac8c, roughness: 0.5, emissive: 0xffe6c0, emissiveIntensity: 0.8 }));
   { // 위가 막힌 법랑 갓. 천장으로 가는 빛을 가려 목표 이미지처럼 천장이 어둡다
-    const b = kit.batch(), [lx, ly, lz] = LIGHT; b.add(enamel, lathe([[0.010, 0.115], [0.030, 0.112], [0.060, 0.098], [0.150, 0.062], [0.186, 0.052], [0.190, 0.046], [0.184, 0.046], [0.150, 0.056], [0.010, 0.080]], { seg: 32 }), { p: [lx, ly, lz], c: 0.55 }); b.add(dark, cyl(0.045, 0.052, 0.030, { seg: 20 }), { p: [lx, 2.37, lz] }); b.add(dark, cyl(0.012, 0.012, 0.10, { seg: 10 }), { p: [lx, ly + 0.105, lz] }); b.build(group, { name: 'lamp_shade' });
+    const b = kit.batch(), [lx, ly, lz] = LIGHT; b.add(enamel, lathe([[0.010, 0.115], [0.030, 0.112], [0.060, 0.098], [0.150, 0.062], [0.186, 0.052], [0.190, 0.046], [0.184, 0.046], [0.150, 0.056], [0.010, 0.080]], { seg: 32 }), { p: [lx, ly, lz], c: 0.16 }); b.add(dark, cyl(0.045, 0.052, 0.030, { seg: 20 }), { p: [lx, 2.37, lz] }); b.add(dark, cyl(0.012, 0.012, 0.10, { seg: 10 }), { p: [lx, ly + 0.105, lz] }); b.build(group, { name: 'lamp_shade', cast: false });
     const m = new THREE.Mesh(ball(0.052, { seg: 20 }), shadeMat); m.position.set(lx, ly + 0.010, lz); group.add(m);
   }
-  const POWER = [0, 4.3, 4.1, 3.8, 3.3, 2.9];
+  const POWER = [0, 2.75, 2.7, 2.5, 2.2, 2.0];
   const lamp = new THREE.PointLight(0xfff0d4, POWER[1], 9, 1.85); lamp.position.set(...LIGHT); lamp.castShadow = true; group.add(lamp); lights.push(lamp);
-  const cold = new THREE.PointLight(0xbfeaf2, 1.15, 2.1, 1.7); cold.position.set(F.x1 - 0.06, 0.82, F.z1 - 0.20); group.add(cold); lights.push(cold);
+  const cold = new THREE.PointLight(0xc8f0f4, 0.62, 2.0, 1.7); cold.position.set(F.x1 - 0.06, 0.82, F.z1 - 0.20); group.add(cold); lights.push(cold);
 
   /* ------------------------------------------------------------ 회차별 변화 */
   const stages = {};
@@ -395,7 +398,7 @@ export function createRoom(ctx) {
       if (!group.visible) return; time += dt; const calm = !!state.settings?.reduceFlicker;
       if (!calm && loop >= 2 && (next -= dt) <= 0) { blink = ran(0.2, 0.7); next = ran(5, 15)/(loop - 0.5); } blink = Math.max(0, blink - dt);
       const k = blink > 0 ? 0.35 + 0.65*Math.abs(Math.sin(time*39)*Math.sin(time*13)) : 1; lamp.intensity = POWER[loop]*k; shadeMat.emissiveIntensity = 0.8*k;
-      const hum = calm ? 1 : loop >= 4 ? 0.75 + 0.25*Math.sin(time*2.1) : 1 + 0.03*Math.sin(time*50); cold.intensity = 1.15*hum;
+      const hum = calm ? 1 : loop >= 4 ? 0.75 + 0.25*Math.sin(time*2.1) : 1 + 0.03*Math.sin(time*50); cold.intensity = 0.62*hum;
       // 물방울: 맺혔다가 떨어진다
       const down = loop < 5, floor = loop >= 3 ? CT - 0.044 : basinY, top = spout.y - 0.006, H = top - floor, period = loop === 1 || loop === 2 ? 0.62 : 0.9;
       for (const m of drops) {
