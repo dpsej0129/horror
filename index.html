@@ -18,24 +18,8 @@ html,body{margin:0;height:100%;background:#050504;color:#ddd5c2;overflow:hidden;
 <div id="game"></div>
 <main id="start"><h1>열 시 십 분</h1><p id="status">불러오는 중</p></main>
 <script type="module">
-// 게임 시작점. ui/menu.js 가 createSystem 을 내보내면 시작 화면은 그쪽이 맡고, 없으면 아래의 간단한 화면을 쓴다.
-const start = document.querySelector('#start'), status = document.querySelector('#status');
-try {
-  const [{ createEngine }, { loadModules, loopFromURL }] = await Promise.all([import('./core/engine.js'), import('./core/boot.js')]);
-  const engine = await createEngine({ container: document.querySelector('#game'), onProgress: (v) => { status.textContent = `불러오는 중 ${Math.round(v*100)}%`; } });
-  window.engine = engine;
-  const loaded = await loadModules(engine), loop = loopFromURL();
-  window.loaded = loaded;
-  engine.start();
-  if (loaded.systems.includes('ui/menu.js')) start.hidden = true;
-  else {
-    engine.events.emit('ui:open'); status.hidden = true;
-    const button = (text, run) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.onclick = () => { start.hidden = true; engine.events.emit('ui:close'); run(); engine.player.requestLook(); }; start.append(b); };
-    if (!loop && engine.hasSave()) button('이어하기', () => engine.loadGame());
-    button(loop ? `${loop}회차부터 시작` : '시작', () => engine.newGame({ loop: loop ?? 1 }));
-  }
-  window.ready = true;
-} catch (err) { console.error(err); status.textContent = `실행하지 못했습니다: ${err.message}`; window.ready = 'fail'; }
+// 시작 코드는 core/main.js 에 있다. 배포 파일은 tools/bundle.mjs 가 아래 줄을 모든 코드로 바꿔 만든다.
+import('./core/main.js').then((m) => m.main()).catch((err) => { console.error(err); document.querySelector('#status').textContent = `불러오지 못했습니다. 인터넷 연결을 확인해 주세요. (${err.message})`; window.ready = 'fail'; });
 </script>
 </body>
 </html>
