@@ -22,7 +22,7 @@ const sag = (x, z) => { const a = smooth(11.5, 5.5, z)*smooth(-5.4, -2.5, z)*smo
 const heave = (x, z) => { const a = smooth(10.8, 6.5, z)*smooth(-5.4, -3.5, z); return a*0.030*(Math.sin(z*1.9 + x*0.8) + 0.6*noise(x*1.4, z*1.4, 2)); };
 const warpY = (x, y, z) => y - (y/H)*Math.max(-0.02, sag(x, z)) + (1 - y/H)*Math.max(0, heave(x, z));
 
-const RED = 6.5; // 안쪽에서 번져 나오는 붉은 빛의 세기
+const RED = 8.5; // 안쪽에서 번져 나오는 붉은 빛의 세기
 
 export function createStretch(ctx, kit) {
   const { THREE, materials } = ctx, { Parts, rbox, tube, V, boxOf, phys } = kit;
@@ -38,11 +38,11 @@ export function createStretch(ctx, kit) {
     tears: [[2.46, 2.16, 0.26, 0.66], [2.08, 2.18, 0.20, 0.40], [0.30, 2.15, 0.32, 0.62], [3.02, 0.98, 0.28, 0.42], [4.15, 2.22, 0.24, 0.50], [3.85, 0.42, 0.22, 0.44], [3.42, 0.24, 0.22, 0.28], [1.30, 0.62, 0.24, 0.50]],
     molds: [[3.42, 2.12, 0.30, 0.50, 0.85], [2.75, 2.02, 0.20, 0.50, 0.8], [4.32, 0.85, 0.14, 0.60, 0.9], [3.95, 0.30, 0.5, 0.3, 0.8], [0.9, 2.2, 0.5, 0.3, 0.7]] });
   const rc = random(1010), flakes = [], spores = []; // 천장: 겹겹이 떨어진 칠과 번진 곰팡이
-  for (let k = 0; k < 34; k++) flakes.push([rc()*4.2, rc()*8.4, 0.10 + rc()**2*0.75, 0.08 + rc()**2*0.34]); for (let k = 0; k < 22; k++) spores.push([rc()*4.2, rc()*8.4, 0.3 + rc()*0.9, 0.12 + rc()*0.4, 0.35 + rc()*0.5]);
-  const plaster = paintDecay(kit, { size: [1024, 2048], span: [4.2, 8.4], seed: 77, grain: 0.9, curl: 0.35, rough: 1.7, mottle: 0.18, stains: 220, wrinkles: 160, cracks: 60, chips: 90,
-    tone: { base: [154, 153, 153], light: [184, 184, 186], dark: [92, 89, 82], plaster: [116, 113, 106], mold: [20, 21, 18], drip: [60, 58, 46] },
+  for (let k = 0; k < 34; k++) flakes.push([rc()*4.2, rc()*8.4, 0.10 + rc()**2*0.75, 0.08 + rc()**2*0.34]); for (let k = 0; k < 20; k++) spores.push([rc()*4.2, rc()*8.4, 0.5 + rc()*1.1, 0.2 + rc()*0.5, 0.14 + rc()*0.26]);
+  const plaster = paintDecay(kit, { size: [1024, 2048], span: [4.2, 8.4], seed: 77, grain: 0.9, curl: 0.35, rough: 1.7, mottle: 0.20, depth: 0.7, layers: 90, stains: 260, wrinkles: 160, cracks: 60, chips: 90,
+    tone: { base: [154, 153, 153], light: [184, 184, 186], dark: [88, 82, 70], plaster: [124, 119, 108], mold: [30, 30, 25], drip: [60, 58, 46] },
     tears: [[1.9, 4.25, 0.85, 0.36], [0.9, 5.3, 0.50, 0.30], [3.3, 3.7, 0.36, 0.55], [2.4, 1.2, 1.0, 0.36], [1.0, 7.4, 0.7, 0.45], [3.1, 6.2, 0.5, 0.3], ...flakes],
-    molds: [[2.4, 3.5, 1.1, 0.55, 0.9], [3.0, 2.6, 0.6, 0.45, 0.8], [1.1, 2.1, 0.9, 0.4, 0.8], [2.7, 5.0, 0.6, 0.3, 0.8], [0.7, 6.3, 0.7, 0.4, 0.85], [2.2, 0.4, 1.0, 0.3, 0.8], [3.6, 7.6, 0.5, 0.6, 0.8], ...spores] });
+    molds: [[2.4, 3.5, 1.1, 0.55, 0.62], [3.0, 2.6, 0.6, 0.45, 0.42], [1.1, 2.1, 0.9, 0.4, 0.40], [0.7, 6.3, 0.7, 0.4, 0.45], [2.2, 0.4, 1.0, 0.3, 0.4], ...spores] });
   const painted = (t, name, level, bump, o = {}, params = {}) => { const m = kit.track(new THREE.MeshStandardMaterial({ map: t.map, bumpMap: t.bump, bumpScale: bump, vertexColors: true, roughness: 0.93, ...params })); m.name = name; return kit.ruin(m, { level: { value: level }, fog, plaster: [0.10, 0.098, 0.086], ...o }); };
   const tint = (r, g, b) => new THREE.Color(r, g, b);
   const M = {
@@ -227,9 +227,10 @@ export function createStretch(ctx, kit) {
   for (let k = 0; k < (kit.low ? 12 : 30); k++) { const z = c.range(-4.5, 9.4), red = smooth(2.4, -3.2, z); cards.push({ p: [c.range(0.5, 3.7), 0.0, z], w: c.range(2.2, 3.8), h: c.range(0.45, 0.95) + 0.35*red, a: c.range(0.6, 1.1), v: c.range(0.02, 0.05), color: new THREE.Color().setRGB(1, 1 - 0.80*red, 1 - 0.82*red).multiplyScalar(1 - 0.45*red) }); }
   for (const [x, z, w, h, a] of [[3.6, 10.0, 1.3, 0.6, 1.3], [3.5, 9.4, 1.5, 0.95, 1.6], [3.7, 8.7, 1.6, 1.1, 1.5], [3.1, 8.9, 1.8, 0.7, 1.3], [2.4, 7.9, 2.4, 0.6, 1.2], [-0.4, 8.4, 1.8, 0.7, 1.0], [0.8, 7.2, 2.2, 0.6, 1.1]]) cards.push({ p: [x, 0, z], w, h, a, v: 0.04 });
   for (const q of cards) q.p[0] += SHIFT; // 안개는 월드 좌표를 그대로 쓴다
-  const mist = kit.mist(cards, { color: 0x5f727d, opacity: 0.23 }); group.add(mist);
+  const mist = kit.mist(cards, { color: 0x647882, opacity: 0.29 }); group.add(mist);
   // 복도 입구를 메우는 붉은 기운
-  const redGlow = kit.glow(0xff3020, 2.4, 0.04); redGlow.position.set(2.1, 1.35, -5.2); group.add(redGlow);
+  const redGlow = kit.glow(0xff3020, 3.0, 0.075); redGlow.position.set(2.1, 1.35, -5.2); group.add(redGlow);
+  const deepGlow = kit.glow(0xff2a20, 3.0, 0.16); deepGlow.position.set(2.1, 1.2, -9.5); group.add(deepGlow); // 문 너머까지 붉은 안개가 차 있다
 
   /* 조명 */
   const add = (color, power, dist, decay, at, name, shadow = false) => { const l = new THREE.PointLight(color, power, dist, decay); l.position.set(...at); l.castShadow = shadow; l.name = name; group.add(l); lights.push(l); return l; };

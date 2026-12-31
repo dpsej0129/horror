@@ -59,11 +59,11 @@ export function createRoom(ctx) {
   kit.material('plaid', 'fabric', { map: plaid, color: rgb(1.25, 1.18, 1.10), side: THREE.DoubleSide, grime: { stain: 0.5 } });
   plaid.repeat.set(1/0.42, 1/0.42);
   {
-    const yaw = BED.yaw + 0.40, c = Math.cos(yaw), s = Math.sin(yaw), nu = kit.cells(48), nv = kit.cells(42), mid = onBed(1.46, 0, -0.08);
+    const yaw = BED.yaw + 0.40, c = Math.cos(yaw), s = Math.sin(yaw), nu = kit.cells(48), nv = kit.cells(42), mid = onBed(1.60, 0, 0.00);
     const under = kit.folds({ at: [mid[0], BED.top - 0.005, mid[2] + 0.06], rx: 0.95, rz: 0.70, h: 0.150, yaw: -0.55, seedNo: 5, f: 2.1 });
-    const cloth = new Cloth({ nu, nv, w: 1.62, h: 1.46, solids: [...bedSolids, SOLID.terrain((x, z) => { const lz = (x - BED.at[0])*bs + (z - BED.at[2])*bc; return Math.abs(lz) < BED.W/2 - 0.08 ? under(x, z) : -1; })], friction: 0.7, bend: 0.10, gap: 0.020, place: (u, v) => {
+    const cloth = new Cloth({ nu, nv, w: 1.36, h: 1.40, solids: [...bedSolids, SOLID.terrain((x, z) => { const lz = (x - BED.at[0])*bs + (z - BED.at[2])*bc; return Math.abs(lz) < BED.W/2 - 0.08 ? under(x, z) : -1; })], friction: 0.7, bend: 0.10, gap: 0.020, place: (u, v) => {
       // u: 침대 길이 방향, v: 폭 방향(바깥쪽이 v=0)
-      const x = (u - 0.5)*1.62*0.74, z = (v - 0.5)*1.46*0.76;
+      const x = (u - 0.5)*1.36*0.76, z = (v - 0.5)*1.40*0.76;
       return [mid[0] + x*c + z*s + 0.05*noise3(u*4, v*4, 2), 0.84 + 0.10*noise3(u*7, v*3.4, 6) + 0.04*noise3(u*13, v*9, 1), mid[2] - x*s + z*c + 0.05*noise3(u*5, v*5, 9)];
     } });
     cloth.run(detail ? 110 : 60, 6);
@@ -88,8 +88,8 @@ export function createRoom(ctx) {
   const b0 = kit.batch(), wd = kit.wardrobe(b0.inside({ at: [WR.x, 0, WR.z] }), { w: WR.w, h: WR.h, d: WR.d, wood: 'woodRed', color: rgb(0.92, 0.80, 0.62), visible: [1], rodZ: 0.430, rodDrop: 0.215 });
   {
     const o = b0.inside({ at: [WR.x, 0, WR.z] }), y = wd.inside.rod, z = wd.inside.z;
-    [[0.462, 0x77726a, 'coat', 1.00], [0.418, 0x8a867a, 'coat', 0.92], [0.366, 0x66645f, 'puffer', 0.72], [-0.372, 0x66695f, 'coat', 0.70], [-0.418, 0x565a72, 'coat', 0.88], [-0.462, 0x8a8268, 'coat', 0.94]]
-      .forEach(([x, color, kind, l], k) => kit.hanging(o, { at: [x, y - 0.013, z], color, kind, l, w: 0.31, t: kind === 'puffer' ? 0.098 : 0.056, seedNo: k*7 + 2, yaw: -Math.sign(x)*(Math.abs(x) < 0.38 ? 0.10 : 0.04) + rnd.in(-0.04, 0.04) }));
+    [[0.462, 0x77726a, 'coat', 1.00], [0.418, 0x8a867a, 'coat', 0.92], [0.372, 0x5c5a57, 'puffer', 0.72], [-0.372, 0x6c6e66, 'coat', 0.70], [-0.418, 0x565a72, 'coat', 0.88], [-0.462, 0x8a8268, 'coat', 0.94]]
+      .forEach(([x, color, kind, l], k) => kit.hanging(o, { at: [x, y - 0.013, z], color, kind, l, w: 0.31, t: kind === 'puffer' ? 0.088 : 0.056, seedNo: k*7 + 2, yaw: -Math.sign(x)*(Math.abs(x) < 0.38 ? 0.10 : 0.04) + rnd.in(-0.04, 0.04) }));
     // 옷장 위의 상자들
     o.add(rbox(0.44, 0.155, 0.36, 0.004), 'matte', { at: [-0.12, WR.h + 0.079, 0.33], color: 0x4b5147 }); o.add(rbox(0.455, 0.030, 0.375, 0.004), 'matte', { at: [-0.12, WR.h + 0.150, 0.33], color: 0x565c50 });
     o.add(rbox(0.36, 0.10, 0.30, 0.004), 'paper', { at: [0.31, WR.h + 0.052, 0.30], rot: [0, 0.12, 0], color: 0x6d6350 });
@@ -242,7 +242,7 @@ export function createRoom(ctx) {
   );
 
   /* ------------------------------------------------ 벽과 바닥의 낡은 자국 */
-  const wear = kit.wallWear({ level: 0.70, relief: 0.85, chip: 1, streak: 1, film: 0.88, tint: [0.415, 0.345, 0.262], walls: [
+  const wear = kit.wallWear({ level: 0.85, relief: 0.75, chip: 0.45, streak: 1.9, layers: 1.35, film: 0.88, tint: [0.415, 0.345, 0.262], walls: [
     ['z', -5.7, -1, -1.3, 2.5], ['x', -1.3, 1, -9.6, -5.7, [[-8.49, -6.81, 0.76, 2.09]]], ['z', -9.6, 1, -1.3, 2.5], ['x', 2.5, -1, -9.6, -5.7, [[-9.14, -8.06, 0, 2.14]]],
   ] });
   const top = kit.wallWear({ ceiling: [-1.3, 2.5, -9.6, -5.7], level: 0.6, streak: 0.15, film: 0.62, filmTint: [0.060, 0.039, 0.021], tint: [0.11, 0.080, 0.050] });

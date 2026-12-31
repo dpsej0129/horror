@@ -80,7 +80,7 @@ export function createRoom(ctx) {
     p.add(domeMat, new THREE.LatheGeometry([[0.001, 0.008], [0.030, 0.009], [0.060, 0.016], [0.092, 0.031], [0.118, 0.054], [0.134, 0.078], [0.140, 0.096]].map((q) => new THREE.Vector2(...q)), 44), { c: 1 }); p.add('brass', lathe([[0.001, -0.004], [0.007, -0.001], [0.009, 0.006], [0.006, 0.012]], 14), { c: 0.6 });
     const g = sub('domeLamp', always); p.build(g, { cast: false }); g.position.copy(lampAt);
   }
-  const lamp = new THREE.PointLight(0xffe8c8, 0, 2.55, 1.2); lamp.castShadow = true; lamp.shadow.radius = 5; lamp.position.set(lampAt.x, 1.58, lampAt.z); lamp.name = 'entryLamp'; group.add(lamp); lights.push(lamp);
+  const lamp = new THREE.PointLight(0xffe8c8, 0, 2.28, 1.1); lamp.castShadow = true; lamp.shadow.radius = 5; lamp.position.set(lampAt.x, 1.58, lampAt.z); lamp.name = 'entryLamp'; group.add(lamp); lights.push(lamp);
   const halo = kit.glow(0xffc878, 0.9, 0.16); halo.position.set(lampAt.x, 2.28, lampAt.z); normal.add(halo);
 
   /* ---------------------------------------------------------------- 신발 세 켤레 */
@@ -355,7 +355,7 @@ export function createRoom(ctx) {
     let want = (here && near > L.delay) || (hold > 0 && on > 0.3) ? 1 : 0; const calm = state.settings?.reduceFlashing;
     if (want && !calm) { if (near < L.delay + 0.5 && L.delay > 0.2) want = Math.sin(time*70) > 0 ? 1 : 0.15; else if (L.flicker && noise(time*3.1, current) > 1 - 0.9*L.flicker) want = Math.sin(time*58) > -0.2 ? 0.95 : 0.25; }
     on += (want - on)*Math.min(1, dt*(want > on ? 24 : 7)); if (on < 0.002) on = 0;
-    const v = on*L.lamp; lamp.intensity = 4.5*v; domeMat.emissiveIntensity = 1.25*v; halo.material.opacity = 0.10*v; halo.visible = v > 0.01;
+    const v = on*L.lamp; lamp.intensity = 4.9*v; domeMat.emissiveIntensity = 1.25*v; halo.material.opacity = 0.10*v; halo.visible = v > 0.01;
   }
   setLoop(1);
 

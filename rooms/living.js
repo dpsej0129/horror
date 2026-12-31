@@ -34,9 +34,9 @@ export function createRoom(ctx) {
       sh.uniforms.uNoise = { value: materials.noise };
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOwn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOwn = position;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vOwn; uniform sampler2D uNoise;').replace('#include <color_fragment>', `#include <color_fragment>
-        { vec3 q = vOwn; float a = texture2D(uNoise, vec2(q.z*0.33 + q.x*0.21, q.y*0.47 + q.x*0.30)).r, b = texture2D(uNoise, vec2(q.z*1.1 - q.y*0.6, q.x*1.2 + q.y*1.3) + 0.37).g, c = texture2D(uNoise, vec2(q.z*3.7 + q.y*1.9, q.x*3.3 - q.y*3.1)).r;
-          float w = texture2D(uNoise, vec2(q.z*0.85 + q.y*0.35, q.y*1.25 + q.x*0.9) + 0.61).g, fold = 1.0 - smoothstep(0.0, 0.035, abs(w - 0.5)), lift = smoothstep(0.02, 0.05, w - 0.5)*(1.0 - smoothstep(0.05, 0.11, w - 0.5));
-          diffuseColor.rgb *= clamp(0.62 + 0.80*a, 0.55, 1.25)*clamp(0.70 + 0.62*b, 0.6, 1.25)*(0.86 + 0.28*c)*(1.0 - 0.30*fold)*(1.0 + 0.16*lift); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*vec3(0.70, 0.60, 0.47), smoothstep(0.56, 0.74, a*0.6 + b*0.4)*0.75); }`);
+        { vec3 q = vOwn; float a = texture2D(uNoise, vec2(q.z*0.33 + q.x*0.36, q.y*0.47 + q.x*0.20)).r, b = texture2D(uNoise, vec2(q.z*1.1 - q.y*0.6 + q.x*0.9, q.x*1.2 + q.y*1.3) + 0.37).g, c = texture2D(uNoise, vec2(q.z*3.7 + q.y*1.9, q.x*3.3 - q.y*3.1)).r;
+          float w = texture2D(uNoise, vec2(q.z*0.85 + q.x*0.80, q.y*1.25 + q.x*0.3) + 0.61).g, fold = 1.0 - smoothstep(0.0, 0.075, abs(w - 0.5)), lift = smoothstep(0.02, 0.05, w - 0.5)*(1.0 - smoothstep(0.05, 0.11, w - 0.5));
+          diffuseColor.rgb *= clamp(0.62 + 0.80*a, 0.55, 1.25)*clamp(0.70 + 0.62*b, 0.6, 1.25)*(0.86 + 0.28*c)*(1.0 - 0.11*fold)*(1.0 + 0.07*lift); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*vec3(0.70, 0.60, 0.47), smoothstep(0.50, 0.80, a*0.6 + b*0.4)*0.62); }`);
     };
     m.customProgramCacheKey = () => 's2-worn'; return m;
   };
