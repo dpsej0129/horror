@@ -68,7 +68,7 @@ export function createRoom(ctx) {
       const gold = z > -12 ? 0x8f7a54 : 0xe6cc8a; b.add(kit.cyl(0.0285, 0.0285, 0.004, 30), 'brass', { at: [X + 0.005, y1 - 0.034, z], rot: [0, 0, Math.PI/2], color: gold }); b.add(new THREE.TorusGeometry(0.0270, 0.0022, 7, 30), 'brass', { at: [X + 0.0068, y1 - 0.034, z], rot: [0, Math.PI/2, 0], color: gold });
       b.add(new THREE.SphereGeometry(0.0125, 12, 8), 'brass', { at: [X + 0.0065, y1 - 0.033, z], scale: [0.28, 1.15, 0.8], color: gold });
     }
-    put(b, 'shelf');
+    put(b, 'shelf'); colliders.push(box([-1.3, SH.y - 0.10, SH.z0], [SX + SH.d/2, SH.y + 0.34, SH.z1]));
     // 사라진 트로피의 자리: 벽에 남은 밝은 그림자와 선반 먼지의 네모 자국
     const mark = kit.keep(new THREE.MeshStandardMaterial({ map: markTexture(), transparent: true, depthWrite: false, roughness: 0.95 })), m = new THREE.Mesh(new THREE.PlaneGeometry(0.25, 0.33), mark); m.position.set(WALL + 0.0062, SH.y + 0.165, EMPTY); m.rotation.y = Math.PI/2; m.receiveShadow = true; m.name = 'empty_mark'; group.add(m);
     const dust = kit.keep(new THREE.MeshStandardMaterial({ map: dustTexture(), transparent: true, depthWrite: false, roughness: 1 })), d = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.01, SH.d - 0.006), dust); d.rotation.set(-Math.PI/2, 0, Math.PI/2, 'YXZ'); d.rotation.y = 0; d.position.set(WALL + SH.d/2, SH.y + 0.0012, zc); d.receiveShadow = true; d.name = 'shelf_dust'; group.add(d);
@@ -188,7 +188,7 @@ page(-0.38, -13.16, 1.2, 1); page(-0.20, -13.24, 1.9, 5); page(-0.06, -13.12, 1.
   const tape = new THREE.Group(); tape.name = 'police_tape'; group.add(tape);
   {
     kit.ownMaterial('tapeY', { color: 0xffffff, roughness: 0.42, side: THREE.DoubleSide }, { stain: 0.14, scale: 1.4 });
-    const X = 2.622, zA = -12.130, zB = -13.070, b = kit.batch(), YELLOW = 0xa8921a;
+    const X = 2.622, zA = -12.130, zB = -13.070, b = kit.batch(), YELLOW = 0x8f7c14;
     const strip = (bb, y0, y1, x, w, sag, tw, a = zA, c = zB) => bb.add(kit.facing(kit.surface(detail ? 48 : 20, 4, (u, v) => { const t = u, q = (v - 0.5)*w, k = tw*Math.sin(t*3.0 + y0*5) + 0.05*noise3(t*7, y0*3, 2), wr = 0.0035*util.ridge3(t*9 + v*2.0, v*1.5, y0*7); return [x + Math.sin(k)*q + wr + 0.004*Math.sin(t*6.28 + y0), y0 + (y1 - y0)*t - sag*4*t*(1 - t) - Math.cos(k)*q, a + (c - a)*t]; }), 1, 0, 0), 'tapeY', { color: YELLOW });
     strip(b, 1.510, 1.575, X, 0.050, 0.010, 0.22); strip(b, 1.365, 1.175, X + 0.006, 0.048, 0.006, 0.30); strip(b, 0.950, 1.075, X + 0.002, 0.048, 0.008, 0.25);
     tape.add(b.build({ name: 'tape' })); only.push([tape, [1]]);

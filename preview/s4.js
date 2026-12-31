@@ -60,23 +60,25 @@ async function main() {
   /* 화면 */
   const menu = $('#menu'), bar = $('#bar'); let open = true, started = false;
   events.emit('ui:open');
-  const show = (v) => { if (open === v) return; open = v; menu.hidden = !v; bar.hidden = v; events.emit(v ? 'ui:open' : 'ui:close'); if (v) refresh(); else player.requestLook(); paintBar(); };
+  // look: 닫으면서 마우스를 화면에 잠근다. 목표 시점에서는 잠그지 않아 위쪽 버튼을 누를 수 있다
+  const show = (v, look = true) => { if (open === v) return; open = v; menu.hidden = !v; bar.hidden = v; events.emit(v ? 'ui:open' : 'ui:close'); if (v) refresh(); else if (look) player.requestLook(); paintBar(); };
   const button = (text, onclick, props = {}) => el('button', { type: 'button', textContent: text, onclick, ...props });
   const begin = () => { if (started) return; engine.newGame({ loop: loopFromURL() ?? 1 }); started = true; };
   const setLoop = (n) => { begin(); engine.startLoop(n); paintBar(); };
-  const goRoom = (id) => { begin(); restoreView(); const [x, z, yaw] = START[id]; engine.shell.setDoor(`door_${id}`, true); player.leavePose(); player.teleport(x, z, yaw); show(false); };
+  const goRoom = (id) => { begin(); restoreView(); const [x, z, yaw] = START[id]; engine.shell.setDoor(`door_${id}`, true); player.leavePose(); player.teleport(x, z, yaw); show(false); paintBar(); };
   let fixed = null; // 목표 시점으로 고정한 상태
   function restoreView() { if (!fixed) return; fixed = null; player.frozen = false; state.setSetting('fov', 66); engine.resize(); player.hand.visible = true; }
   function goView(id) {
     begin(); restoreView(); const v = VIEWS[id]; if (id !== 'jihun') engine.shell.setDoor(`door_${id}`, true);
-    state.setSetting('fov', v.fov); engine.resize(); player.toggleFlashlight(v.flash); player.teleport(v.eye[0], v.eye[2], v.yaw, v.pitch); fixed = v; show(false); player.frozen = true;
+    state.setSetting('fov', v.fov); engine.resize(); player.toggleFlashlight(v.flash); player.teleport(v.eye[0], v.eye[2], v.yaw, v.pitch); fixed = v; show(false, false); player.frozen = true;
   }
   // 고정한 동안에는 매 프레임 카메라를 목표 자리에 둔다
   engine.registerSystem(() => ({ update() { if (!fixed || open) return; const c = engine.camera; c.position.set(...fixed.eye); c.rotation.set(fixed.pitch, fixed.yaw, 0); c.updateMatrixWorld(true); } }));
 
+  const loopButtons = (after) => [1, 2, 3, 4, 5].map((n) => { const b = button(`${n}회차`, () => { setLoop(n); after?.(); }); b.setAttribute('aria-pressed', String(started && state.loop === n)); return b; });
   function paintBar() {
     bar.replaceChildren(
-      el('div', { className: 'row' }, ...[1, 2, 3, 4, 5].map((n) => { const b = button(`${n}회차`, () => setLoop(n)); b.setAttribute('aria-pressed', String(state.loop === n)); return b; })),
+      el('div', { className: 'row' }, ...loopButtons()),
       el('div', { className: 'row' }, ...Object.entries(ROOMS).map(([id, name]) => button(name, () => goRoom(id)))),
       button(fixed ? '시점 풀기' : '메뉴', () => { if (fixed) { restoreView(); paintBar(); } else show(true); }));
   }
@@ -85,6 +87,7 @@ async function main() {
   const toggle = (text, get, set) => { const b = button(text, () => { set(!get()); b.setAttribute('aria-pressed', String(get())); }); b.setAttribute('aria-pressed', String(get())); return b; };
   function refresh() {
     $('#start').replaceChildren(button(started ? '계속하기' : '시작', () => { if (started) show(false); else goRoom('jihun'); }, { className: 'primary' }));
+    $('#loops').replaceChildren(...loopButtons(refresh)); $('#rooms').replaceChildren(...Object.entries(ROOMS).map(([id, name]) => button(name, () => goRoom(id))));
     $('#views').replaceChildren(...Object.entries(VIEWS).map(([id, v]) => button(`${v.image}번 ${ROOMS[id]}`, () => goView(id))));
     $('#hides').replaceChildren(...[...engine.rooms.values()].flatMap((r) => r.hideSpots.map((s) => button(`${ROOMS[r.id]} ${s.type === 'bed' ? '침대 밑' : '옷장'}`, () => { goRoom(r.id); player.teleport(s.exitPosition.x, s.exitPosition.z, 0); player.hide(s); }))));
     const quality = el('select', { ariaLabel: '품질', onchange: () => { $('#status').textContent = '재질을 다시 만드는 중'; setTimeout(() => { engine.setQuality(quality.value); $('#status').textContent = `현재 품질: ${QUALITY[engine.quality].label}`; }, 30); } }, el('option', { value: 'auto', textContent: '품질 자동' }), ...QUALITY_LEVELS.map((q) => el('option', { value: q, textContent: `품질 ${QUALITY[q].label}` })));

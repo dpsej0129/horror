@@ -207,10 +207,12 @@ for (const [x, z, r, k, w, h, c] of [[5.70, -13.72, 0.5, 4, 0.21, 0.29, 0.02], [
   /* ------------------------------------------------ 빛: 달빛 하나 */
   const MOON = new THREE.Vector3(9.90, 3.02, -10.78), WIN = { x: 7.9, y: [0.86, 2.00], z: [-13.00, -11.50] };
   const moon = new THREE.PointLight(0xb0cbe8, 1, 14, 0.6); moon.position.copy(MOON); moon.castShadow = true; moon.name = 'seoyeon_moon';
-  const sky = new THREE.PointLight(0xa6bfd8, 1, 7, 1.0); sky.position.set(6.6, 1.88, -12.3); sky.name = 'seoyeon_sky';
-  const win = new THREE.PointLight(0x9cc0e6, 1, 6, 1.1); win.position.set(7.55, 1.42, -12.25); win.name = 'seoyeon_window'; // 유리창 전체에서 들어오는 하늘빛. 마루에 비친다
+  const sky = new THREE.PointLight(0xa6bfd8, 1, 4.8, 1.0); sky.position.set(6.6, 1.88, -12.3); sky.name = 'seoyeon_sky';
+  const win = new THREE.PointLight(0x9cc0e6, 1, 4.8, 1.1); win.position.set(7.55, 1.42, -12.25); win.name = 'seoyeon_window'; // 유리창 전체에서 들어오는 하늘빛. 마루에 비친다
   const chink = new THREE.PointLight(0xa9c4e2, 0, 0.75, 1.6); chink.position.set(WR.x, 1.50, WR.z - WR.d + 0.19); chink.name = 'seoyeon_chink'; // 숨어 있을 때 살 틈으로 들어온 빛이 옷에 닿는다
-  lights.push(moon, sky, win, chink); group.add(moon, sky, win, chink, kit.blinds(shutter()));
+  // 달빛이 그림자 자리를 못 얻을 때(복도에 다른 그림자 조명이 있을 때) 대신 켜는 집중광. 침대와 바닥에만 떨어져 벽을 넘지 않는다
+  const patch = new THREE.SpotLight(0xb0cbe8, 0, 6, 0.40, 0.75, 0.6); patch.position.set(7.86, 1.95, -12.25); patch.target.position.set(5.95, 0.35, -12.95); patch.name = 'seoyeon_patch';
+  lights.push(moon, sky, win, chink, patch); group.add(patch.target); group.add(moon, sky, win, chink, patch, kit.blinds(shutter()));
 
   // 달과 창 사이에 창 모양 구멍을 낸 판. 점광원의 그림자는 거리의 제곱으로 새므로(엔진의 bias) 벽이 아니라 빛 가까이에서 막는다
   function shutter() {
@@ -244,20 +246,21 @@ for (const [x, z, r, k, w, h, c] of [[5.70, -13.72, 0.5, 4, 0.21, 0.29, 0.02], [
     1: [1.00, 1.00, 1.00, 0xb0cbe8, 0.70, 0.00, [0.015, 0.03]], 2: [0.90, 0.92, 0.95, 0xb0cbe8, 0.85, 0.10, [0.015, 0.16]], 3: [1.05, 1.00, 1.15, 0xb4cce6, 0.95, 0.25, [0.03, 0.03]],
     4: [0.80, 0.80, 0.90, 0x93bdf0, 1.25, 0.50, [0.95, 0.28]], 5: [1.35, 0.60, 1.70, 0x8ab8f4, 1.60, 0.85, [0.55, 1.30]],
   };
-  const M0 = 19, S0 = 0.62, B0 = 0.090, W0 = 0.75;
-  let stage = STAGE[1], hidden = false, time = 0;
+  const M0 = 19, S0 = 0.62, B0 = 0.090, W0 = 0.75, PATCH = 9.0;
+  let stage = STAGE[1], hidden = false, time = 0, solo = 1;
   const stops = [events.on('player:hide', ({ id }) => { hidden = id === 'hide_seoyeon_wardrobe'; if (hidden) motion.enter(); }), events.on('player:unhide', () => { if (hidden) { hidden = false; motion.leave(); } })];
   function setLoop(n) {
     const l = Math.min(5, Math.max(1, n)); stage = STAGE[l];
     for (const [o, loops] of only) o.visible = loops.includes(l);
-    moon.intensity = M0*stage[0]; moon.color.set(stage[3]); sky.intensity = S0*stage[1]; win.intensity = W0*stage[0]; win.color.set(stage[3]);
+    moon.intensity = Math.max(0.02, M0*stage[0]*solo); moon.color.set(stage[3]); sky.intensity = S0*stage[1]; win.intensity = W0*stage[0]; win.color.set(stage[3]);
     wear.uniforms.uLevel.value = stage[4]; wear.uniforms.uMold.value = stage[5];
     motion.idle = stage[6]; if (!hidden) motion.snap(); moon.shadow.needsUpdate = true;
   }
   function update(dt) {
     if (!group.visible) return; time += dt; beamU.uT.value = time;
     // 구름이 지나가듯 아주 느리게 밝기가 변한다
-    const c = 0.90 + 0.10*Math.sin(time*0.11) + 0.05*Math.sin(time*0.27 + 1); moon.intensity = M0*stage[0]*c; beamU.uK.value = B0*stage[2]*c*(beamU.each*8);
+    const c = 0.90 + 0.10*Math.sin(time*0.11) + 0.05*Math.sin(time*0.27 + 1); solo += ((kit.shadowed(moon) ? 1 : 0) - solo)*Math.min(1, dt*8);
+    moon.intensity = Math.max(0.02, M0*stage[0]*c*solo); patch.intensity = PATCH*stage[0]*c*(1 - solo); patch.color.copy(moon.color); beamU.uK.value = B0*stage[2]*c*(beamU.each*8);
     chink.intensity += ((hidden ? 0.045*stage[1] : 0) - chink.intensity)*Math.min(1, dt*2.5);
     if (motion.update(dt)) moon.shadow.needsUpdate = true;
   }

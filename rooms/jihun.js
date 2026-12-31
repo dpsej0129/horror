@@ -238,7 +238,7 @@ export function createRoom(ctx) {
   const hideZone = (min, max) => { const m = zone(min, max); group.add(m); return m; };
   interactables.push(
     { id: 'hide_jihun_wardrobe', label: '옷장에 숨기', type: 'hide', radius: 1.4, object: hideZone([WR.x - WR.w/2, 0.45, wardrobeFront - 0.05], [WR.x + WR.w/2, 2.0, wardrobeFront + 0.03]) },
-    { id: 'hide_jihun_bed', label: '침대 밑에 숨기', type: 'hide', radius: 1.35, object: hideZone([-0.75, 0.02, -7.20], [0.85, 0.34, -7.02]) },
+    { id: 'hide_jihun_bed', label: '침대 밑에 숨기', type: 'hide', radius: 1.7, object: hideZone([-0.75, 0.02, -7.20], [0.85, 0.34, -7.02]) },
   );
 
   /* ------------------------------------------------ 벽과 바닥의 낡은 자국 */
@@ -252,9 +252,9 @@ export function createRoom(ctx) {
   /* ------------------------------------------------ 빛: 책상 스탠드 하나 */
   const bulbMat = kit.keep(new THREE.MeshBasicMaterial({ color: 0xffffff })), bulb = new THREE.Mesh(kit.lathe(kit.BULB, 20), bulbMat);
   bulb.position.set(...lampHead); bulb.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), new THREE.Vector3(...lampAim).normalize()); group.add(bulb);
-  const lamp = new THREE.PointLight(0xffe2c0, 2.6, 9, 1.2); lamp.castShadow = true; lamp.position.set(0.78, 1.06, -8.76); lamp.name = 'jihun_lamp';
-  const fill = new THREE.PointLight(0xffe8d0, 0.55, 6.5, 1.0); fill.position.set(1.05, 1.02, -7.55); fill.name = 'jihun_fill'; // 벽과 천에서 되돌아온 빛
-  const gap = new THREE.PointLight(0xffe6cc, 0, 7, 1.0); gap.position.set(-1.95, 1.27, -7.81); gap.name = 'jihun_gap'; // 창 쪽에서 마루에 비치는 번들거림
+  const lamp = new THREE.PointLight(0xffe2c0, 2.6, 7.5, 1.2); lamp.castShadow = true; lamp.position.set(0.78, 1.06, -8.76); lamp.name = 'jihun_lamp';
+  const fill = new THREE.PointLight(0xffe8d0, 0.55, 4.6, 1.0); fill.position.set(1.05, 1.02, -7.55); fill.name = 'jihun_fill'; // 벽과 천에서 되돌아온 빛
+  const gap = new THREE.PointLight(0xffe6cc, 0, 4.6, 1.0); gap.position.set(-1.95, 1.27, -7.81); gap.name = 'jihun_gap'; // 창 쪽에서 마루에 비치는 번들거림
   const chink = new THREE.PointLight(0xffd9ae, 0, 0.75, 1.6); chink.position.set(WR.x, 1.50, WR.z + WR.d - 0.20); chink.name = 'jihun_chink'; // 숨어 있을 때 살 틈으로 들어온 빛이 옷에 닿는다
   const pool = new THREE.PointLight(0xffe0b4, 0, 1.0, 1.4); pool.position.set(0.80, 1.05, -8.93); pool.name = 'jihun_pool'; // 갓 아래 책상에 고인 빛
   lights.push(lamp, fill, gap, pool, chink); group.add(lamp, fill, gap, pool, chink);
@@ -280,7 +280,7 @@ export function createRoom(ctx) {
     events.on('player:hide', ({ id }) => { hidden = id === 'hide_jihun_wardrobe'; if (hidden) motion.enter(); }),
     events.on('player:unhide', () => { if (hidden) { hidden = false; motion.leave(); } }),
   ];
-  let hidden = false;
+  let hidden = false, solo = 1, inside = 1;
 
   function setLoop(n) {
     loop = Math.min(5, Math.max(1, n)); stage = STAGE[loop];
@@ -301,13 +301,15 @@ export function createRoom(ctx) {
     let goal = 1; if (burst > 0) { burst -= dt; goal = calm ? 0.8 : Math.random() < 0.5 ? 0.25 : 0.95; }
     flick += (goal - flick)*Math.min(1, dt*(calm ? 3 : 30));
     const v = stage[0]*flick*(1 + 0.012*Math.sin(time*7.3) + 0.010*Math.sin(time*17.1));
-    lamp.intensity = LAMP*v; pool.intensity = POOL*v; fill.intensity = FILL*stage[3]*(0.25 + 0.75*flick); halo.material.opacity = 0.34*v; bulbMat.color.setRGB(9.0*v, 5.6*v, 2.7*v);
+    // 벽을 넘는 빛 막기: 그림자 자리를 못 얻었거나 플레이어가 방 밖에 있으면 줄인다
+    solo += ((kit.shadowed(lamp) ? 1 : 0.3) - solo)*Math.min(1, dt*8); inside += ((state.player.room === 'jihun' ? 1 : 0.5) - inside)*Math.min(1, dt*3);
+    lamp.intensity = LAMP*v*solo; pool.intensity = POOL*v; fill.intensity = FILL*stage[3]*inside*(0.25 + 0.75*flick); halo.material.opacity = 0.34*v; bulbMat.color.setRGB(9.0*v, 5.6*v, 2.7*v);
     led.visible = loop < 4 || (time % 1.1) < 0.62;
     chink.intensity += ((hidden ? 0.040*v : 0) - chink.intensity)*Math.min(1, dt*2.5);
     if (motion.update(dt)) lamp.shadow.needsUpdate = true;
     if (mirror.update(dt)) lamp.shadow.needsUpdate = true;
   }
-  const LAMP = 0.84, FILL = 0.98, POOL = 0.60;
+  const LAMP = 0.88, FILL = 1.25, POOL = 0.60;
 
   return {
     id: 'jihun', title: TITLE, group, colliders, interactables, lights, hideSpots, setLoop, update, mirror,

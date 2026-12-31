@@ -98,6 +98,13 @@ export class Cloth {
 }
 const HIT = [0, 1, 0];
 
+// 계산이 무거운 높이 함수를 격자에 한 번만 구해 두고 그 사이를 이어 읽는다
+function gridded(f, cx, cz, r, cell = 0.0125) {
+  const N = Math.ceil(r*2/cell) + 2, g = new Float32Array(N*N).fill(NaN), x0 = cx - r, z0 = cz - r;
+  const at = (i, j) => { const k = j*N + i, v = g[k]; return v === v ? v : (g[k] = f(x0 + i*cell, z0 + j*cell)); };
+  return (x, z) => { const u = (x - x0)/cell, v = (z - z0)/cell, i = Math.floor(u), j = Math.floor(v); if (i < 0 || j < 0 || i >= N - 1 || j >= N - 1) return f(x, z); const a = u - i, b = v - j; return (at(i, j)*(1 - a) + at(i + 1, j)*a)*(1 - b) + (at(i, j + 1)*(1 - a) + at(i + 1, j + 1)*a)*b; };
+}
+
 // 이미 놓인 천을 높이 지도로 바꾼다. 그 위에 다른 천을 겹칠 때 SOLID.terrain 에 넣는다
 export function heightOf(cloth, base = () => -1, cell = 0.02) {
   const { p, nu, nv } = cloth; let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
@@ -140,7 +147,8 @@ export const SOLID = {
   },
   // 울퉁불퉁한 바닥. h(x, z) 는 높이. 천 밑에 깔아 주름과 부피를 만든다
   terrain: (h, e = 0.012) => (x, y, z, n) => {
-    const y0 = h(x, z), gx = (h(x + e, z) - h(x - e, z))/(2*e), gz = (h(x, z + e) - h(x, z - e))/(2*e), l = Math.hypot(gx, 1, gz);
+    const y0 = h(x, z); if (y - y0 > 0.08) return y - y0;
+    const gx = (h(x + e, z) - h(x - e, z))/(2*e), gz = (h(x, z + e) - h(x, z - e))/(2*e), l = Math.hypot(gx, 1, gz);
     n[0] = -gx/l; n[1] = 1/l; n[2] = -gz/l; return (y - y0)/l;
   },
   // 위가 둥근 판(전신 거울). 판은 yz 평면, 두께는 x
@@ -484,11 +492,11 @@ export function createKit(ctx, seed = 1) {
   // 천 밑에 깔리는 가상의 주름. 가운데가 높고 가장자리는 바닥에 닿는다
   const folds = ({ at, rx, rz, h, yaw = 0, seedNo = 0, f = 1 }) => {
     const c = Math.cos(yaw), s = Math.sin(yaw);
-    return (x, z) => {
+    return gridded((x, z) => {
       const dx = x - at[0], dz = z - at[2], a = (dx*c - dz*s)/rx, b = (dx*s + dz*c)/rz, r = Math.sqrt(a*a + b*b) + 0.22*noise3(a*1.6, b*1.6, seedNo); if (r >= 1) return at[1];
       const u = a*1.5*f + 0.9*noise3(a*1.4, b*1.4, seedNo + 5), w = b*1.5*f + 0.9*noise3(a*1.4, b*1.4, seedNo + 9), cr = 1 - Math.abs(noise3(u*1.5, w*0.75, seedNo + 2))*2.1, m = 1 - Math.abs(noise3(u*0.8, w*1.8, seedNo + 13))*2.1;
       return at[1] + h*smooth(1, 0.45, r)*(0.30 + 0.55*Math.max(0, cr)**1.4 + 0.35*Math.max(0, m)**1.4);
-    };
+    }, at[0], at[2], Math.hypot(rx, rz)*1.35);
   };
 
   // 바닥이나 가구 위에 아무렇게나 떨어진 옷/천. squeeze 가 작을수록 뭉치고 mound 가 클수록 높다
@@ -985,6 +993,14 @@ export function createKit(ctx, seed = 1) {
   // 숨는 가구의 충돌 상자. 어느 숨는 곳의 몸통인지 적어 둔다
   const owned = (id, min, max) => Object.assign(box(min, max), { hideSpot: id });
 
+  // 엔진은 그림자 조명의 개수를 정해 두고 가까운 것부터 자리를 준다. 자리를 못 얻은 조명은 그림자 없이 켜져 벽을 뚫고 옆방까지 비춘다.
+  // 지금 이 조명이 그림자 자리를 얻었는지 본다. 못 얻었으면 방에서 세기를 낮춘다
+  const lightAt = new THREE.Vector3();
+  function shadowed(light) {
+    light.getWorldPosition(lightAt); let root = light; while (root.parent) root = root.parent;
+    return root.children.some((o) => o !== light && o.isPointLight && o.castShadow && o.intensity > 0 && o.position.distanceToSquared(lightAt) < 1e-6);
+  }
+
   /* ---------------- 옷장 문 움직임: 숨을 때 닫히고 나오면 원래대로 */
   function doorMotion(doors, idle) {
     let phase = 'idle', t = 0; doors.forEach((d, k) => d.place(idle[k]));
@@ -1009,7 +1025,7 @@ export function createKit(ctx, seed = 1) {
     THREE, rnd, detail, V3, rgb, tone, dye, timber, linen, mat, material, ownMaterial, keep, own, mats,
     facing, rbox, softBox, surface, weld, lathe, cyl, tube, extrude, loft, merge, geometry, batch, matrix, clothGeometry, crumple, cells, folds, heap, curtain, pillow, strap,
     canvasTexture, pageTexture, sheet, paperBall, book, bookPile, bookShelf, BOOKS, mug, pen, penCup, deskLamp, BULB, desk, wardrobe, hanging, backpack, trophy, outlet, powerStrip,
-    cobweb, wallWear, blinds, floorBoards, wornWood, floorWear, zone, box, owned, doorMotion,
+    cobweb, wallWear, blinds, floorBoards, wornWood, floorWear, zone, box, owned, shadowed, doorMotion,
     dispose(group) { group.traverse((o) => o.geometry?.dispose()); own.forEach((o) => o.dispose()); },
   };
 }
