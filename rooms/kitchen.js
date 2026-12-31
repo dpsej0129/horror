@@ -457,6 +457,7 @@ export function createRoom(ctx) {
         if (down ? t > 0.16 + fall : t > 1.4) { if (k2 === 0 && time > nextDrop) { events.emit('sound:play', { id: 'water_drop', position: splash.set(spout.x, floor, spout.z).clone() }); nextDrop = time + 0.4; } m.userData.t = -(period - 0.11*0) + (down ? 0.16 : 0); m.visible = false; }
       }
     },
+    soundPlaces: { fridge: { x: (F.x0 + F.x1)/2, y: 0.4, z: (F.z0 + F.z1)/2 }, drip_kitchen: { x: spout.x, y: spout.y, z: spout.z } },
     dispose() { kit.dispose(group); },
   };
 }

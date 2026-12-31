@@ -556,6 +556,8 @@ export function createRoom(ctx) {
     id: 'living', group, colliders, interactables, lights, hideSpots, setLoop, update,
     attach,               // 선택: attach(engine). 5회차에 남쪽 벽을 여는 데 쓴다
     spawns: { 5: STRETCH.spawn }, // 5회차를 시작하면 좋은 자리
+    extraArea: { 5: { x: [STRETCH.x[0] - 1.7, STRETCH.x[1]], z: STRETCH.z } }, // 걷기 점검이 집 밖으로 보지 않게 (서쪽은 움푹 들어간 곳까지)
+    soundPlaces: (n) => ({ clock: n === 5 ? { x: STRETCH.x[0] + 0.05, y: 1.75, z: 12.0 } : { x: 0.02, y: 1.87, z: -2.08 } }), // 소리 담당이 회차마다 읽는다
     dispose() { if (cut) openShell(false); stretch?.dispose(); kit.dispose(group); },
   };
 }

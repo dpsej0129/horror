@@ -297,6 +297,8 @@ export function createSystem(ctx, engine) {
     dispose() { stops.forEach((f) => f()); gestures.forEach((n) => globalThis.removeEventListener?.(n, wake, { capture: true })); doc?.removeEventListener('visibilitychange', onHide); if (beds) Object.values(beds).forEach((b) => b.dispose()); ac?.close?.().catch(() => {}); S = ac = null; if (engine.audio === api) engine.audio = null; },
   };
   engine.audio = api;
+  // 방 모듈의 soundPlaces 에 적힌 실제 물건의 자리로 맞춘다. 회차마다 달라지면 함수로 적는다
+  const placeAll = (n) => { for (const r of engine.rooms.values()) for (const [k, p] of Object.entries((typeof r.soundPlaces === 'function' ? r.soundPlaces(n) : r.soundPlaces) ?? {})) api.place(k, p); };
   if (globalThis.navigator?.userActivation?.hasBeenActive) start();
-  return { id: 'audio', update(dt) { if (S && ac.state === 'running') frame(dt); }, setLoop(n) { loop = n; fear = 0; house = 12; quietUntil = 0; if (S) { S.hush(); endTape(); music?.stop(1); music = null; } }, dispose: api.dispose };
+  return { id: 'audio', update(dt) { if (S && ac.state === 'running') frame(dt); }, setLoop(n) { loop = n; placeAll(n); fear = 0; house = 12; quietUntil = 0; if (S) { S.hush(); endTape(); music?.stop(1); music = null; } }, dispose: api.dispose };
 }

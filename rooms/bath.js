@@ -286,6 +286,7 @@ edge(0, 0, w*0.17, 0, 1); edge(w, 0, w*0.88, 0, 0.75); edge(0, 0, 0, h*0.15, 1);
       blink = Math.max(0, blink - dt); dead = Math.max(0, dead - dt);
       const k = calm ? 1 : dead > 0 ? 0.12 : blink > 0 ? (Math.sin(time*61)*Math.sin(time*23) > -0.1 ? 1 : 0.35) : 1 - 0.03*Math.abs(Math.sin(time*31)); lamp.intensity = POWER[loop]*k; uLamp.value = k*POWER[loop]/POWER[1]; tubeMat.emissiveIntensity = 2.6*k;
     },
+    soundPlaces: { drip_bath: { x: SINK.x, y: SINK.y, z: N + 0.2 } },
     dispose() { plane.onBeforeRender = () => {}; kit.dispose(group); },
   };
 }
