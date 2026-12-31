@@ -422,7 +422,7 @@ export function createPlayer(ctx, { scene, camera, container, world, floorOf }) 
     // 순간적인 접촉 불량
     if (Math.random() < dt*0.05) flicker = 0.35; flicker += (1 - flicker)*Math.min(1, dt*14);
     const on = P.flashlight ? flicker : 0;
-    beam.intensity = FLASH.intensity*on; beam.userData.haze = on;
+    beam.intensity = FLASH.intensity*on; beam.userData.haze = on; beam.shadow.autoUpdate = on > 0.001; // 꺼진 손전등의 그림자는 그리지 않는다
     e1.set(aimPitch.v, aimYaw.v, 0); q1.setFromEuler(e1); aim.set(0, -0.075, -1).normalize().applyQuaternion(q1); // 손에 들고 있어 살짝 아래를 비춘다
     v1.set(hx*0.75 + mx, hy*0.75 + my, -0.20).applyMatrix4(camera.matrixWorld);
     // 벽에 바짝 붙으면 광원이 벽에 닿아 빛 경계가 깨지므로 몸쪽으로 당긴다

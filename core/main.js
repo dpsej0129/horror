@@ -7,7 +7,8 @@ import { loadModules, loopFromURL } from './boot.js';
 export async function main({ modules = null } = {}) {
   const start = document.querySelector('#start'), status = document.querySelector('#status');
   try {
-    const engine = await createEngine({ container: document.querySelector('#game'), onProgress: (v) => { status.textContent = `불러오는 중 ${Math.round(v*100)}%`; } });
+    const old = new URLSearchParams(location.search).get('bake') === '0'; // ?bake=0 은 굽기 전 조명으로 비교할 때 쓴다
+    const engine = await createEngine({ ...(old ? { bake: null } : {}), container: document.querySelector('#game'), onProgress: (v) => { status.textContent = `불러오는 중 ${Math.round(v*100)}%`; } });
     window.engine = engine;
     const loaded = await loadModules(engine, { modules }), loop = loopFromURL();
     window.loaded = loaded;

@@ -254,7 +254,7 @@ export function createRoom(ctx) {
   bulb.position.set(...lampHead); bulb.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), new THREE.Vector3(...lampAim).normalize()); group.add(bulb);
   const lamp = new THREE.PointLight(0xffe2c0, 2.6, 7.5, 1.2); lamp.castShadow = true; lamp.position.set(0.78, 1.06, -8.76); lamp.name = 'jihun_lamp';
   const fill = new THREE.PointLight(0xffe8d0, 0.55, 4.6, 1.0); fill.position.set(1.05, 1.02, -7.55); fill.name = 'jihun_fill'; // 벽과 천에서 되돌아온 빛
-  const gap = new THREE.PointLight(0xffe6cc, 0, 4.6, 1.0); gap.position.set(-1.95, 1.27, -7.81); gap.name = 'jihun_gap'; // 창 쪽에서 마루에 비치는 번들거림
+  const gap = new THREE.PointLight(0xffe6cc, 0, 4.6, 1.0); gap.position.set(-1.95, 1.27, -7.81); gap.name = 'jihun_gap'; gap.userData.sheen = true; // 창 쪽에서 마루에 비치는 번들거림
   const chink = new THREE.PointLight(0xb9c8d4, 0, 0.95, 1.5); chink.position.set(WR.x + 0.06, 1.70, WR.z + WR.d - 0.10); chink.name = 'jihun_chink'; // 숨어 있을 때 살 틈으로 들어온 빛이 옷에 닿는다
   const pool = new THREE.PointLight(0xffead0, 0, 1.0, 1.4); pool.position.set(0.80, 1.05, -8.93); pool.name = 'jihun_pool'; // 갓 아래 책상에 고인 빛
   lights.push(lamp, fill, gap, pool, chink); group.add(lamp, fill, gap, pool, chink);
@@ -302,7 +302,7 @@ export function createRoom(ctx) {
     flick += (goal - flick)*Math.min(1, dt*(calm ? 3 : 30));
     const v = stage[0]*flick*(1 + 0.012*Math.sin(time*7.3) + 0.010*Math.sin(time*17.1));
     // 벽을 넘는 빛 막기: 그림자 자리를 못 얻었거나 플레이어가 방 밖에 있으면 줄인다
-    casts = kit.shadowed(lamp, casts); solo += ((casts ? 1 : 0.3) - solo)*Math.min(1, dt*8); inside += ((state.player.room === 'jihun' ? 1 : 0.5) - inside)*Math.min(1, dt*3);
+    casts = kit.shadowed(lamp, casts); solo += ((casts ? 1 : 0.3) - solo)*Math.min(1, dt*8); inside += ((state.player.room === 'jihun' || fill.userData.baked ? 1 : 0.5) - inside)*Math.min(1, dt*3);
     lamp.intensity = LAMP*v*solo; pool.intensity = POOL*v; fill.intensity = FILL*stage[3]*inside*(0.25 + 0.75*flick)*(hidden ? 0.5 : 1); halo.material.opacity = 0.34*v; bulbMat.color.setRGB(9.0*v, 5.6*v, 2.7*v);
     led.visible = loop < 4 || (time % 1.1) < 0.62;
     gap.intensity += (stage[7]*(under ? 0.3 : 1) - gap.intensity)*Math.min(1, dt*3); // 침대 밑에서는 마루가 눈앞이라 번들거림을 줄인다
