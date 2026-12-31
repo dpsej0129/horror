@@ -33,7 +33,7 @@ export function createSystem(ctx, engine) {
     if (hidden) { breath -= dt; if (breath <= 0) { breath = near > 0.35 ? 1.9 : 3.4; sound(near > 0.35 ? 'breath_held' : 'breath', P.eye); } } else breath = 1.2;
     // 문살을 지나는 순간은 어둡게 가린다
     const pass = hidden ? Math.sin(Math.PI*ease(clamp(t/0.75)))*0.92 : outT < 0.75 ? Math.sin(Math.PI*ease(clamp(outT/0.75)))*0.80 : 0;
-    rim.intensity = (bed ? 0.30 : 0.95)*inside; inner.intensity = (bed ? 0.030 : 0.260)*inside*(1 + 0.05*Math.sin(clock*1.3));
+    rim.intensity = (bed ? 0.13 : 0.95)*inside; inner.intensity = (bed ? 0.030 : 0.260)*inside*(1 + 0.05*Math.sin(clock*1.3));
     if (inside > 0.01 || pass > 0) {
       tint.set(1 - 0.155*inside, 1, 1 + 0.150*inside);
       const v = { tint, saturation: -0.12*inside, exposure: 1 + 0.12*inside, vignette: 0.10*inside + 0.20*near*inside, fade: pass }; fx.last = v; fx.set('hide', v);

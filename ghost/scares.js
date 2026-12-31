@@ -58,6 +58,7 @@ function createFlicker(ctx, engine) {
 
 /* ------------------------------------------------------------------ 복도 끝: 빛이 새는 문과 안개 */
 
+const FAR = Object.freeze({ x: 3.08, z: -15.1 }); // 1회차의 형체가 서는 자리. 복도 남쪽에서 보면 열린 문짝 바로 옆에 겹쳐 보인다
 function createHallScene(ctx, engine) {
   const { materials } = ctx, group = new THREE.Group(), own = []; group.name = 'ghostHall'; group.visible = false;
   const level = { value: 0 }, clock = { value: 0 };
@@ -68,10 +69,11 @@ function createHallScene(ctx, engine) {
   const add = (geo, mat, order = 3) => { const m = new THREE.Mesh(geo, mat); m.renderOrder = order; m.frustumCulled = false; group.add(m); own.push(geo); return m; };
   const door = engine.shell.doorById.door_dohyun, x = 2.6, z = door.center.z, w = 0.78;
   // 문 구멍을 채운 차가운 빛. 복도 남쪽에서는 가느다란 세로줄로 보인다
-  const slit = add(new THREE.PlaneGeometry(w, 2.0), glow('gl_FragColor = vec4(vec3(0.42, 0.66, 0.90)*(0.70 + 0.30*vUv.y)*uLevel, 1.0);', { blending: THREE.NormalBlending })); slit.rotation.y = Math.PI/2; slit.position.set(x + 0.006, 1.0, z + 0.05);
+  const slit = add(new THREE.PlaneGeometry(w, 2.0), glow('gl_FragColor = vec4(vec3(0.42, 0.66, 0.90)*(0.70 + 0.30*vUv.y)*(0.06 + 0.94*smoothstep(0.03, 0.26, vUv.x))*uLevel, 1.0);', { blending: THREE.NormalBlending })); slit.rotation.y = Math.PI/2; slit.position.set(x + 0.006, 1.0, z + 0.05);
+  const cold = (m) => { const c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; c.color?.multiply(new THREE.Color(0.50, 0.60, 0.62)); own.push(c); return c; }; // 등 뒤의 찬빛만 받은 색
   // 복도 쪽으로 열린 문짝. 북쪽 문설주에 달려 있다
   const leaf = new THREE.Group(); leaf.position.set(x + 0.01, 0.01, z - w/2); leaf.rotation.y = -Math.PI/2 + 0.50; group.add(leaf);
-  const panel = new THREE.Mesh(door.leaf.geometry, door.leaf.material); panel.castShadow = false; panel.receiveShadow = true; leaf.add(panel);
+  const panel = new THREE.Mesh(door.leaf.geometry, cold(door.leaf.material)); panel.castShadow = false; panel.receiveShadow = true; leaf.add(panel);
   // 바닥에 비친 빛줄기
   const floor = add(new THREE.PlaneGeometry(1.4, 1.9), glow(`float a = vW.x - ${x.toFixed(2)}, b = vW.z - (${(z + w/2).toFixed(3)}); float spread = 0.02 + a*0.16; float e = smoothstep(spread + 0.04, spread - 0.03, b)*smoothstep(-0.42 - a*0.05, -0.10, b);
       float plank = 0.72 + 0.5*n(vec3(vW.x*3.0, vW.z*22.0, 0.0)); gl_FragColor = vec4(vec3(0.40, 0.52, 0.68)*e*plank*(0.20 + 0.80*exp(-a*1.5))*0.15*uLevel, 1.0);`)); floor.rotation.x = -Math.PI/2; floor.position.set(3.3, 0.012, z);
@@ -79,7 +81,7 @@ function createHallScene(ctx, engine) {
   const mist = []; for (let k = 0; k < 6; k++) {
     const m = add(new THREE.PlaneGeometry(1.42, 2.4), glow(`vec2 q = vUv - vec2(0.5, 0.42); float f = n(vec3(vW.x*1.6 + uTime*0.05, vW.y*1.5 - uTime*0.03, ${(k*3.7).toFixed(1)} + uTime*0.04))*0.65 + n(vec3(vW.x*4.0 - uTime*0.07, vW.y*3.4, ${(k*5.1).toFixed(1)}))*0.35;
       float side = exp(-vUv.x*1.6)*1.1 + 0.35, low = exp(-vUv.y*3.2)*0.9, body = smoothstep(0.02, 0.30, vUv.y + 0.15)*smoothstep(1.0, 0.62, vUv.y); float hole = 1.0 - 0.72*exp(-dot((vUv - vec2(0.62, 0.52))*vec2(3.0, 3.6), (vUv - vec2(0.62, 0.52))*vec2(3.0, 3.6)));
-      gl_FragColor = vec4(vec3(0.62, 0.74, 0.88)*(f*f*1.8)*(side*body*hole + low)*${(0.0072 + 0.0010*k).toFixed(4)}*uLevel, 1.0);`), 2); m.position.set(3.3, 1.2, z - 0.55 - k*0.42); mist.push(m);
+      gl_FragColor = vec4(vec3(0.62, 0.74, 0.88)*(f*f*1.8)*(side*body*hole + low)*${(0.0060 + 0.0008*k).toFixed(4)}*uLevel, 1.0);`), 2); m.position.set(3.3, 1.2, z - 0.55 - k*0.42); mist.push(m);
   }
   const front = add(new THREE.PlaneGeometry(1.42, 1.0), glow('float f = n(vec3(vW.x*2.2 + uTime*0.10, vW.y*3.0, uTime*0.07)); gl_FragColor = vec4(vec3(0.55, 0.66, 0.80)*f*f*exp(-vUv.y*3.5)*0.016*uLevel, 1.0);'), 6); front.position.set(3.3, 0.5, z + 0.9);
   const light = new THREE.PointLight(0x9cc0ee, 0, 5.5, 1.7); light.position.set(2.78, 1.75, z + 0.30); group.add(light);
@@ -109,20 +111,20 @@ export function createSystem(ctx, engine) {
   function lookingAt(x, z, deg) { return Math.abs(wrap(Math.atan2(-(x - P.position.x), -(z - P.position.z)) - P.yaw)) < deg*Math.PI/180; }
   function trySight(dt) {
     const g = ghost(); if (!g || !g.body.built || g.staged || busy() || P.hidden) return; if ((sightWait -= dt) > 0 || sightings >= (loop === 1 ? 2 : 4)) return;
-    const spot = loop === 1 ? { x: 3.20, z: -13.45 } : { x: 3.3, z: Math.max(hallEnd() + 0.9, -13.6) }, d = Math.hypot(P.position.x - spot.x, P.position.z - spot.z);
-    if (d < 6.2 || d > 13.5 || !lookingAt(spot.x, spot.z, 26) || !engine.lineOfSight(P.eye, new THREE.Vector3(spot.x, 1.4, spot.z))) return;
+    const spot = loop === 1 ? FAR : { x: 3.3, z: Math.max(hallEnd() + 0.9, -13.6) }, d = Math.hypot(P.position.x - spot.x, P.position.z - spot.z);
+    if (d < (loop === 1 ? 8.4 : 6.2) || d > 13.5 || !lookingAt(spot.x, spot.z, 26) || !engine.lineOfSight(P.eye, new THREE.Vector3(spot.x, 1.4, spot.z))) return;
     if (loop === 1 && hall.door.angle > 0.01) return; startSight(spot);
   }
-  function startSight(spot = { x: 3.20, z: -13.45 }) {
+  function startSight(spot = loop === 5 ? { x: 3.3, z: -13.4 } : FAR) {
     const g = ghost(); if (!g) return; sightings++; sight = { t: 0, spot, step: 'omen', watched: 0 }; sound('omen', { x: spot.x, z: spot.z });
   }
   function updateSight(dt) {
     const g = ghost(), s = sight; if (state.uiOpen) return; s.t += dt; const d = Math.hypot(P.position.x - s.spot.x, P.position.z - s.spot.z);
     if (s.step === 'omen') { // 불빛과 발소리로 먼저 알린다
       flicker.set(0.55); s.foot = (s.foot || 0) - dt; if (s.foot < 0) { s.foot = 0.95; sound('ghost_step', { x: s.spot.x, y: 0.05, z: s.spot.z }); }
-      if (s.t > 2.8) { s.step = 'show'; s.t = 0; const far = loop === 1; if (far) hall.show(1, 1.4); g.stage({ form: far ? 'figure' : 'gown', position: s.spot, lookAt: P.position, opacity: 1, fade: 1.6, soft: far ? 0.9 : 0.7, shade: far ? 0.96 : 0.12, halo: far ? 0 : 0.6, gloom: far ? 0 : 0.6, pose: { headTilt: far ? 0.02 : 0.10 } }); events.emit('ghost:state', { state: 'wander' }); }
+      if (s.t > 2.8) { s.step = 'show'; s.t = 0; const far = loop === 1; if (far) hall.show(1, 1.4); g.stage({ form: far ? 'figure' : 'gown', position: s.spot, lookAt: P.position, opacity: 1, fade: 1.6, soft: far ? 0.9 : 0.7, shade: far ? 0.985 : 0.12, halo: far ? 0 : 0.6, gloom: far ? 0 : 0.6, pose: { headTilt: far ? 0.02 : 0.10 } }); events.emit('ghost:state', { state: 'wander' }); }
     } else if (s.step === 'show') {
-      if (lookingAt(s.spot.x, s.spot.z, 30)) s.watched += dt; const near = loop === 1 ? 5.4 : 4.6;
+      if (lookingAt(s.spot.x, s.spot.z, 30)) s.watched += dt; const near = loop === 1 ? 7.1 : 4.6;
       if (loop !== 1 && s.watched > 2.2 && !s.walk) { s.walk = true; g.stage({ yaw: Math.PI, pose: { headTilt: 0.02 } }); } // 돌아선다
       if (d < near || s.watched > (loop === 1 ? 6.5 : 5.5) || s.t > 26) { s.step = 'gone'; s.t = 0; flicker.cut(0.32); hall.show(0, d < near ? 0.25 : 1.1); g.dismiss({ fade: d < near ? 0.30 : 1.2 }); sound('ghost_vanish', s.spot); events.emit('ghost:state', { state: 'vanish' }); if (loop === 1) sound('door_close', { x: 2.6, z: -12.6 }); }
     } else if (s.t > 1.4) { sight = null; sightWait = rand(38, 60); events.emit('ghost:state', { state: 'hidden' }); }

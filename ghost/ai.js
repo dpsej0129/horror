@@ -337,7 +337,7 @@ export function createSystem(ctx, engine) {
     // 플레이어 쪽으로 고개를 돌린다
     const seen = st !== 'wander' && (now.seenAgo < 1.5 || st === 'search'), dy = seen ? clamp(wrap(Math.atan2(P.position.x - pos.x, P.position.z - pos.z) - now.yaw), -0.9, 0.9) : Math.sin(now.clock*0.45)*0.35;
     body.pose.set({ gait: 1, lean: run ? 0.42 : st === 'suspect' ? 0.10 : 0.04, reach: run ? clamp(1.25 - near*0.18, 0.25, 1) : st === 'chase' && !wind ? clamp(1.1 - near*0.30, 0.1, 0.8) : wind ? 0.10 : 0, jaw: wind ? 0.95 : run ? 0.55 : hold ? 0.35 : 0.06, stir: st === 'chase' ? 1 : 0.25, hunch: st === 'search' ? 0.55 : run ? 0.35 : 0.14, headTilt: wind || hold ? 0.42 : st === 'suspect' ? 0.26 : 0.07, headYaw: dy, headPitch: st === 'search' ? 0.18 : wind ? -0.10 : 0.10, crouch: 0 });
-    Object.assign(veil.params, { soft: clamp(0.35 + near*0.28, 0.35, 1.1), shade: 0, halo: st === 'chase' ? 0.7 : 0.35, gloom: st === 'chase' ? 0.65 : 0.55, double: st === 'chase' ? 0.55 : st === 'vanish' ? 0.8 : 0.16, glitch: st === 'vanish' ? 0.55 : wind && !state.settings.reduceFlashing ? 0.30 : 0 }); body.setGlow(0xc2c6c2, st === 'chase' ? 0.24 : 0.18);
+    Object.assign(veil.params, { soft: clamp(0.35 + near*0.28, 0.35, 1.1), shade: 0, halo: st === 'chase' ? 0.7 : 0.35, gloom: st === 'chase' ? 0.65 : 0.55, double: st === 'chase' ? 0.55 : st === 'vanish' ? 0.8 : 0.16, glitch: st === 'vanish' ? (state.settings.reduceFlashing ? 0 : 0.55) : wind && !state.settings.reduceFlashing ? 0.30 : 0 }); body.setGlow(0xc2c6c2, st === 'chase' ? 0.24 : 0.18);
   }
 
   const api = {
