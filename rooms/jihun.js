@@ -1,4 +1,4 @@
-// 지훈의 방 (목표 이미지 06). 게임 안에서는 "잠긴 기억의 방" 으로만 부른다.
+// 주인공의 방 (목표 이미지 06). 게임 안에서는 "잠긴 기억의 방" 으로만 부른다.
 // 남쪽 벽에 침대, 서쪽 창 앞에 천을 덮은 거울, 북서쪽 구석에 옷장, 북쪽 벽에 책상.
 import { createKit, Cloth, SOLID, noise3, util } from './bedkit.js';
 import { createMirror } from './jihun-mirror.js';
