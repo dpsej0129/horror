@@ -17,7 +17,7 @@ export function createSystem(ctx, engine) {
     events.on('player:hide', ({ id }) => {
       spot = spots().find((s) => s.id === id) || null; t = 0; if (!spot) return; sound(spot.type === 'bed' ? 'bed_in' : 'wardrobe_in', spot.position);
       const f = new THREE.Vector3().copy(spot.viewDirection).setY(0).normalize(), side = new THREE.Vector3(-f.z, 0, f.x), bed = spot.type === 'bed';
-      rim.position.copy(spot.position).addScaledVector(f, bed ? 0.9 : 1.05).addScaledVector(side, bed ? 0.4 : 0.10); rim.position.y = bed ? 0.7 : 1.95; inner.position.copy(spot.position).addScaledVector(f, -0.02); inner.position.y += bed ? -0.05 : 0.02;
+      rim.position.copy(spot.position).addScaledVector(f, bed ? 0.9 : 1.05).addScaledVector(side, bed ? 0.4 : 0.10); rim.position.y = bed ? 0.7 : 1.95; inner.position.copy(spot.position).addScaledVector(f, bed ? -0.02 : 0.20); inner.position.y += bed ? -0.05 : 0.10; // 옷의 앞면이 아니라 문살 쪽 가장자리를 스치게
     }),
     events.on('player:unhide', () => { if (spot) sound(spot.type === 'bed' ? 'bed_out' : 'wardrobe_out', spot.position); spot = null; outT = 0; }),
   ];
@@ -33,10 +33,10 @@ export function createSystem(ctx, engine) {
     if (hidden) { breath -= dt; if (breath <= 0) { breath = near > 0.35 ? 1.9 : 3.4; sound(near > 0.35 ? 'breath_held' : 'breath', P.eye); } } else breath = 1.2;
     // 문살을 지나는 순간은 어둡게 가린다
     const pass = hidden ? Math.sin(Math.PI*ease(clamp(t/0.75)))*0.92 : outT < 0.75 ? Math.sin(Math.PI*ease(clamp(outT/0.75)))*0.80 : 0;
-    rim.intensity = (bed ? 0.13 : 0.95)*inside; inner.intensity = (bed ? 0.030 : 0.260)*inside*(1 + 0.05*Math.sin(clock*1.3));
+    rim.intensity = (bed ? 0.13 : 0.95)*inside; inner.intensity = (bed ? 0.030 : 0.085)*inside*(1 + 0.05*Math.sin(clock*1.3));
     if (inside > 0.01 || pass > 0) {
       tint.set(1 - 0.155*inside, 1, 1 + 0.150*inside);
-      const v = { tint, saturation: -0.12*inside, exposure: 1 + 0.12*inside, vignette: 0.10*inside + 0.20*near*inside, fade: pass }; fx.last = v; fx.set('hide', v);
+      const v = { tint, saturation: -0.12*inside, exposure: 1 - (bed ? -0.12 : 0.14)*inside, vignette: 0.10*inside + 0.20*near*inside, fade: pass }; fx.last = v; fx.set('hide', v);
     } else { fx.last = null; fx.set('hide', null); }
   }
   return { id: 'hide', update, setLoop() { spot = null; inside = 0; outT = 1; fx.last = null; fx.set('hide', null); rim.intensity = inner.intensity = 0; }, dispose() { stops.forEach((s) => s()); fx.set('hide', null); engine.unregisterRoom('hide_fx'); } };

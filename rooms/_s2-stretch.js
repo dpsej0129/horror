@@ -22,6 +22,8 @@ const sag = (x, z) => { const a = smooth(11.5, 5.5, z)*smooth(-5.4, -2.5, z)*smo
 const heave = (x, z) => { const a = smooth(10.8, 6.5, z)*smooth(-5.4, -3.5, z); return a*0.030*(Math.sin(z*1.9 + x*0.8) + 0.6*noise(x*1.4, z*1.4, 2)); };
 const warpY = (x, y, z) => y - (y/H)*Math.max(-0.02, sag(x, z)) + (1 - y/H)*Math.max(0, heave(x, z));
 
+const RED = 6.5; // 안쪽에서 번져 나오는 붉은 빛의 세기
+
 export function createStretch(ctx, kit) {
   const { THREE, materials } = ctx, { Parts, rbox, tube, V, boxOf, phys } = kit;
   const group = new THREE.Group(); group.name = 'stretch'; group.position.x = SHIFT;
@@ -38,7 +40,7 @@ export function createStretch(ctx, kit) {
   const rc = random(1010), flakes = [], spores = []; // 천장: 겹겹이 떨어진 칠과 번진 곰팡이
   for (let k = 0; k < 34; k++) flakes.push([rc()*4.2, rc()*8.4, 0.10 + rc()**2*0.75, 0.08 + rc()**2*0.34]); for (let k = 0; k < 22; k++) spores.push([rc()*4.2, rc()*8.4, 0.3 + rc()*0.9, 0.12 + rc()*0.4, 0.35 + rc()*0.5]);
   const plaster = paintDecay(kit, { size: [1024, 2048], span: [4.2, 8.4], seed: 77, grain: 0.9, curl: 0.35, rough: 1.7, mottle: 0.18, stains: 220, wrinkles: 160, cracks: 60, chips: 90,
-    tone: { base: [154, 153, 153], light: [184, 184, 186], dark: [96, 91, 76], plaster: [124, 119, 103], mold: [20, 21, 18], drip: [60, 58, 46] },
+    tone: { base: [154, 153, 153], light: [184, 184, 186], dark: [92, 89, 82], plaster: [116, 113, 106], mold: [20, 21, 18], drip: [60, 58, 46] },
     tears: [[1.9, 4.25, 0.85, 0.36], [0.9, 5.3, 0.50, 0.30], [3.3, 3.7, 0.36, 0.55], [2.4, 1.2, 1.0, 0.36], [1.0, 7.4, 0.7, 0.45], [3.1, 6.2, 0.5, 0.3], ...flakes],
     molds: [[2.4, 3.5, 1.1, 0.55, 0.9], [3.0, 2.6, 0.6, 0.45, 0.8], [1.1, 2.1, 0.9, 0.4, 0.8], [2.7, 5.0, 0.6, 0.3, 0.8], [0.7, 6.3, 0.7, 0.4, 0.85], [2.2, 0.4, 1.0, 0.3, 0.8], [3.6, 7.6, 0.5, 0.6, 0.8], ...spores] });
   const painted = (t, name, level, bump, o = {}, params = {}) => { const m = kit.track(new THREE.MeshStandardMaterial({ map: t.map, bumpMap: t.bump, bumpScale: bump, vertexColors: true, roughness: 0.93, ...params })); m.name = name; return kit.ruin(m, { level: { value: level }, fog, plaster: [0.10, 0.098, 0.086], ...o }); };
@@ -222,7 +224,7 @@ export function createStretch(ctx, kit) {
 
   /* 안개 */
   const cards = [], c = random(77);
-  for (let k = 0; k < (kit.low ? 12 : 30); k++) { const z = c.range(-4.5, 9.4), red = smooth(-1.2, -4.0, z); cards.push({ p: [c.range(0.5, 3.7), 0.0, z], w: c.range(2.2, 3.8), h: c.range(0.45, 0.95) + 0.35*red, a: c.range(0.6, 1.1), v: c.range(0.02, 0.05), color: new THREE.Color().setRGB(1, 1 - 0.80*red, 1 - 0.82*red).multiplyScalar(1 - 0.45*red) }); }
+  for (let k = 0; k < (kit.low ? 12 : 30); k++) { const z = c.range(-4.5, 9.4), red = smooth(2.4, -3.2, z); cards.push({ p: [c.range(0.5, 3.7), 0.0, z], w: c.range(2.2, 3.8), h: c.range(0.45, 0.95) + 0.35*red, a: c.range(0.6, 1.1), v: c.range(0.02, 0.05), color: new THREE.Color().setRGB(1, 1 - 0.80*red, 1 - 0.82*red).multiplyScalar(1 - 0.45*red) }); }
   for (const [x, z, w, h, a] of [[3.6, 10.0, 1.3, 0.6, 1.3], [3.5, 9.4, 1.5, 0.95, 1.6], [3.7, 8.7, 1.6, 1.1, 1.5], [3.1, 8.9, 1.8, 0.7, 1.3], [2.4, 7.9, 2.4, 0.6, 1.2], [-0.4, 8.4, 1.8, 0.7, 1.0], [0.8, 7.2, 2.2, 0.6, 1.1]]) cards.push({ p: [x, 0, z], w, h, a, v: 0.04 });
   for (const q of cards) q.p[0] += SHIFT; // 안개는 월드 좌표를 그대로 쓴다
   const mist = kit.mist(cards, { color: 0x5f727d, opacity: 0.30 }); group.add(mist);
@@ -234,7 +236,7 @@ export function createStretch(ctx, kit) {
   add(0xbed4e0, 36.0, 16, 1.5, [6.9, 1.98, 10.3], 'moon', true).shadow.radius = 5;
   add(0xa2c4d6, 5.5, 8, 1.6, [3.0, 1.5, 5.6], 'window2');
   add(0xbfd2dc, 3.6, 10, 1.2, [3.0, 1.55, 14.4], 'fill');
-  const red = add(0xff2a1a, 2.2, 5.5, 1.7, [2.35, 1.85, -3.7], 'red');
+  const red = add(0xff2a1a, RED, 9.5, 1.35, [2.35, 1.95, -2.9], 'red');
 
   /* 충돌: 새 벽, 알코브, 통로, 남쪽 끝. 북쪽 벽은 골격의 것을 쓴다 */
   const T = 0.2;
@@ -248,7 +250,7 @@ export function createStretch(ctx, kit) {
   let time = 0;
   return {
     group, colliders, lights,
-    update(dt) { time += dt; night.uniforms.uTime.value = time; mist.userData.tick(dt); red.intensity = 2.2*(1 + 0.10*Math.sin(time*0.9) + 0.05*Math.sin(time*2.7)); },
+    update(dt) { time += dt; night.uniforms.uTime.value = time; mist.userData.tick(dt); red.intensity = RED*(1 + 0.10*Math.sin(time*0.9) + 0.05*Math.sin(time*2.7)); },
     dispose() { group.traverse((o) => { if (!o.userData.shared) o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); }); group.removeFromParent(); },
   };
 }

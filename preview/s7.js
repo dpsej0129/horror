@@ -52,12 +52,12 @@ async function main() {
   }
   // 옷장에서 볼 때 귀신이 서는 자리: 옷장이 바라보는 쪽, 조금 오른쪽
   function ghostSpot(s) {
-    const f = new THREE.Vector3().copy(s.viewDirection).setY(0).normalize(), side = new THREE.Vector3(-f.z, 0, f.x), p = s.position.clone().addScaledVector(f, 2.0).addScaledVector(side, 0.42);
+    const f = new THREE.Vector3().copy(s.viewDirection).setY(0).normalize(), side = new THREE.Vector3(-f.z, 0, f.x), p = s.position.clone().addScaledVector(f, 2.7).addScaledVector(side, 0.66);
     return { position: { x: p.x, z: p.z }, lookAt: s.position };
   }
   function step(dt) {
     const v = view; if (v.eyeRoom) state.player.room = v.eyeRoom; engine.step(dt);
-    if (v.at) { state.player.room = v.eyeRoom || v.room; camera.fov = v.fov; camera.updateProjectionMatrix(); camera.position.set(...v.at); camera.rotation.set(v.pitch, v.yaw, v.roll || 0, 'YXZ'); camera.updateMatrixWorld(true); player.hand.visible = !!v.flash; }
+    if (v.at) { state.player.room = v.eyeRoom || v.room; camera.fov = v.fov; camera.updateProjectionMatrix(); camera.position.set(...v.at); camera.rotation.set(v.pitch, v.yaw, v.roll || 0, 'YXZ'); camera.updateMatrixWorld(true); player.hand.visible = !!v.flash; if (engine.ghost) engine.ghost.veil.render(0); }
     player.ui.root.hidden = true;
   }
   function leave() { if (!view) return; view = null; cancelAnimationFrame(raf); if (player.pose) player.leavePose(); engine.ghost?.dismiss({ fade: 0.01 }); player.hand.visible = true; player.ui.root.hidden = false; camera.rotation.z = 0; $('#target').hidden = true; engine.resize(); }

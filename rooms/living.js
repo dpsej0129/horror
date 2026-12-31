@@ -30,7 +30,7 @@ export function createRoom(ctx) {
   /* ---------------------------------------------------------------- 소파 (벽 쪽이 x=0, 가운데가 z=0) */
   const sofa = sub('sofa'), sofaBacks = [sub('backTwo', sofa), sub('backThree', sofa)], sofaTone = []; // 5회차에는 천의 누런 기를 뺀다
   {
-    const p = new Parts(), L = SOFA.length/2, cloth = tinted('fabric', 1.62, 1.60, 1.56), AW = 0.115;
+    const p = new Parts(), L = SOFA.length/2, cloth = tinted('upholstery', 1.66, 1.56, 1.42), AW = 0.115;
     // 앞판과 뒤판
     p.add(cloth, rbox(0.78, 0.25, L*2 - 0.36, 0.02), { p: [0.51, 0.155, 0], c: (x, y) => 0.62 + 0.55*smooth(-0.13, 0.1, y) });
     p.add(cloth, tube([[0.905, 0.252, -L + 0.2], [0.907, 0.250, 0], [0.905, 0.252, L - 0.2]], 0.006), { c: 0.55 });
@@ -53,7 +53,7 @@ export function createRoom(ctx) {
       }
       for (let i = 0; i < NX; i++) for (let k = 0; k < K - 1; k++) { const a = i*K + k, b = a + K; if (s > 0) I.push(a, a + 1, b, b, a + 1, b + 1); else I.push(a, b, a + 1, b, b + 1, a + 1); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I);
-      p.add(cloth, kit.smoothNormals(g), { c: (x, y, z) => (0.62 + 0.42*smooth(0, 0.45, y))*(0.88 + 0.26*fbm(x*5, y*5, z*5, 3)) });
+      p.add(cloth, kit.smoothNormals(g), { c: (x, y, z) => (0.62 + 0.42*smooth(0, 0.45, y))*(0.68 + 0.54*fbm(x*5, y*5, z*5, 4)) });
       const face = extrude(prof.map(([o, y]) => [o*0.95, y*0.988 + 0.004]), 0.035, { bevel: 0.007, seg: 2 });
       p.add(cloth, face, { p: [0.932, 0, s*(L - AW)], r: [0, s > 0 ? -Math.PI/2 : Math.PI/2, 0], s: [s > 0 ? 1 : 1, 1, 1], c: (x, y) => 0.60 + 0.40*smooth(0, 0.40, y) });
       const pipe = prof.map(([o, y]) => [0.941, y, s*(L - AW + o*0.985)]);
@@ -65,18 +65,18 @@ export function createRoom(ctx) {
     const backs = [new Parts(), new Parts()];
     for (const [n, k, s, w] of [[0, 0, -1, 0.90], [0, 1, 1, 0.90], [1, 2, -1.333, 0.598], [1, 3, 0, 0.598], [1, 4, 1.333, 0.598]]) {
       const p = backs[n], hz = w/2, g = cushion(0.20, 0.50, w, { r: 0.055, n: [8, 14, 22], puff: [0.045, 0.02, 0.008], wrinkle: 0.010, seed: 11 + k*7, shape: (o, q) => { o.y -= 0.022*(1 - q.z*q.z)*smooth(0.2, 1, q.y); o.x += 0.02*q.y*q.y; } });
-      p.add(cloth, g, { p: [0.275, 0.665 + (k % 2)*0.012, s*0.452], r: [0, 0, 0.17], c: (x, y, z) => (0.76 + 0.30*smooth(-0.25, 0.15, y))*(1 - 0.30*smooth(hz - 0.09, hz + 0.01, Math.abs(z)))*(0.86 + 0.34*fbm(x*4 + k, y*4, z*4, 3)) });
+      p.add(cloth, g, { p: [0.275, 0.665 + (k % 2)*0.012, s*0.452], r: [0, 0, 0.17], c: (x, y, z) => (0.76 + 0.30*smooth(-0.25, 0.15, y))*(1 - 0.30*smooth(hz - 0.09, hz + 0.01, Math.abs(z)))*(0.66 + 0.58*fbm(x*4 + k, y*4, z*4, 4)) });
       const q = []; for (let i = 0; i <= 28; i++) { const a = i/28*Math.PI*2, c = Math.cos(a), t = Math.sin(a), m = (Math.abs(c)**7 + Math.abs(t)**7)**(-1/7); q.push([0.10, t*m*0.247, c*m*(hz - 0.003)]); }
       const pg = tube(q, 0.0045, { seg: 90, radial: 5 }); p.add(cloth, pg, { p: [0.275, 0.665 + (k % 2)*0.012, s*0.452], r: [0, 0, 0.17], c: 0.5 });
     }
     // 앉는 쿠션 두 장
     for (const [k, s] of [[0, -1], [1, 1]]) {
       const g = cushion(0.70, 0.165, 0.905, { r: 0.045, n: [16, 6, 20], puff: [0.018, 0.022, 0.006], wrinkle: 0.009, seed: 31 + k*5, sag: 0.026 });
-      p.add(cloth, g, { p: [0.600, 0.352, s*0.455], c: (x, y, z) => (0.62 + 0.42*smooth(-0.09, 0.03, y))*(1 - 0.32*smooth(0.40, 0.46, Math.abs(z)))*(1 - 0.35*smooth(-0.12, -0.32, x))*(0.86 + 0.34*fbm(x*4, y*4 + k, z*4, 3)) });
+      p.add(cloth, g, { p: [0.600, 0.352, s*0.455], c: (x, y, z) => (0.62 + 0.42*smooth(-0.09, 0.03, y))*(1 - 0.32*smooth(0.40, 0.46, Math.abs(z)))*(1 - 0.35*smooth(-0.12, -0.32, x))*(0.66 + 0.58*fbm(x*4, y*4 + k, z*4, 4)) });
       for (const e of [-1, 1]) p.add(cloth, tube([[0.953, 0.352 + e*0.066, s*0.455 - 0.43], [0.964, 0.350 + e*0.070, s*0.455 - 0.2], [0.966, 0.349 + e*0.071, s*0.455 + 0.2], [0.953, 0.352 + e*0.066, s*0.455 + 0.43]], 0.0045, { radial: 5 }), { c: 0.5 });
     }
     // 방석 두 개
-    const cushionCloth = tinted('fabric', 1.75, 1.66, 1.50);
+    const cushionCloth = tinted('upholstery', 1.62, 1.56, 1.44);
     const pillow = (seed) => cushion(0.45, 0.17, 0.45, { r: 0.02, n: [18, 6, 18], puff: [0, 0, 0], pinch: 0.09, wrinkle: 0.010, seed });
     const pc = (x, y, z) => (0.96 - 0.35*smooth(0.17, 0.225, Math.max(Math.abs(x), Math.abs(z))))*(0.84 + 0.36*fbm(x*6, y*6, z*6, 3));
     p.add(cushionCloth, pillow(3), { p: [0.53, 0.560, 0.70], r: [-0.62, -0.55, 0.0], order: 'YXZ', c: pc });
@@ -100,7 +100,7 @@ export function createRoom(ctx) {
         q.set(0.46 + 0.42*a + 0.05*Math.sin(u*9 + v*4) + (v > 0.62 ? (v - 0.62)*0.16 : 0), 0.60 + 0.10*Math.sin(u*13 + v*7)*Math.sin(v*11) + 0.03*r() - (v > 0.62 ? (v - 0.62)*0.62 : 0), 0.34 - 0.42*a - (u - 0.5)*w + 0.05*Math.sin(v*12));
       },
     });
-    const throwMat = kit.track(materials.fabric.clone()); throwMat.side = THREE.DoubleSide; throwMat.color.setRGB(1.55, 1.50, 1.38); throwMat.name = 'throw'; sofaTone.push([throwMat, throwMat.color.clone()]);
+    const throwMat = kit.track(materials.upholstery.clone()); throwMat.side = THREE.DoubleSide; throwMat.color.setRGB(1.55, 1.50, 1.38); throwMat.name = 'throw'; sofaTone.push([throwMat, throwMat.color.clone()]);
     const m = new THREE.Mesh(cloth2, throwMat); m.castShadow = m.receiveShadow = true; m.name = 'blanket'; sofa.add(m);
   }
 
@@ -257,9 +257,18 @@ export function createRoom(ctx) {
     for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), a = Math.atan2(z, x), k = 1 + 0.011*Math.sin(a*seg) + 0.006*noise(a*3, P.getY(i)*9); P.setX(i, x*k); P.setZ(i, z*k); }
     kit.smoothNormals(g); q.add(shadeMat, g, { p: [0, H/2, 0], c: (x, y, z) => 0.86 + 0.3*fbm(x*9, y*9, z*9, 3) });
     for (const [r, y] of [[r0, 0.001], [r1, H - 0.001]]) q.add('fabric#c0a880', new THREE.TorusGeometry(r, 0.0028, 6, 60), { p: [0, y, 0], r: [Math.PI/2, 0, 0], c: 0.75 });
-    q.add('brass', new THREE.SphereGeometry(0.008, 10, 8), { p: [0, H + 0.010, 0] }); q.build(shadeGroup);
+    q.add('brass', new THREE.SphereGeometry(0.008, 10, 8), { p: [0, H + 0.010, 0] }); q.build(shadeGroup, { cast: false });
   }
-  // 갓 위아래로 새는 빛(그림자 있음)과, 갓을 통과해 퍼지는 빛
+  // 갓 위아래로 새는 빛. 가까운 갓의 그림자는 경계가 칼같아지므로, 벽과 천장에 이미 비친 빛을 부드러운 원뿔 모양으로 밝힌다
+  const cone = kit.track(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor, blendEquation: THREE.AddEquation, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
+    uniforms: { uAt: { value: V(0, 0, 0) }, uUp: { value: V(0, 1, 0) }, uK: { value: 0 } },
+    vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix*vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }',
+    fragmentShader: `varying vec3 vW; uniform vec3 uAt, uUp; uniform float uK;
+      void main(){ vec3 d = vW - uAt; float l = length(d), c = dot(d/l, uUp); float up = smoothstep(0.60, 0.93, c), down = smoothstep(0.46, 0.86, -c);
+        float g = (1.9*up/(0.62 + 0.70*l*l) + 1.7*down/(0.34 + 1.9*l*l))*uK; gl_FragColor = vec4(vec3(1.0, 0.90, 0.72)*g, 1.0); }` })); cone.name = 'lampCone';
+  { const g = sub('lampCones'), quad = (geo, p, r = [0, 0, 0]) => { const m = new THREE.Mesh(geo, cone); m.position.set(...p); m.rotation.set(...r); m.renderOrder = 4; g.add(m); };
+    quad(new THREE.PlaneGeometry(2.7, 2.3), [0.0065, 1.17, -4.15], [0, Math.PI/2, 0]); quad(new THREE.PlaneGeometry(2.58, 2.3), [1.30, 1.17, -5.493]); quad(new THREE.PlaneGeometry(2.6, 2.7), [1.31, 2.393, -4.14], [Math.PI/2, 0, 0]); }
+  // 갓을 통과해 퍼지는 빛(그림자 있음)과, 앞쪽을 받쳐 주는 빛
   const beam = new THREE.PointLight(0xffb673, 0, 8.5, 1.7); beam.castShadow = true; beam.shadow.radius = 7; beam.position.set(0, 0.072, 0); beam.name = 'lampBeam'; shadeGroup.add(beam); lights.push(beam);
   const soft = new THREE.PointLight(0xffbe86, 0, 7, 1.5); soft.position.set(0.34, 0.86, 0.16); soft.name = 'lampSoft'; lamp.add(soft); lights.push(soft);
   // 방 안쪽에서 되돌아오는 약한 빛. 벽지와 소파 앞면이 묻히지 않게 한다
@@ -361,17 +370,17 @@ export function createRoom(ctx) {
   { const p = new Parts(); p.add('metalDark', new THREE.CylinderGeometry(0.011, 0.011, 5.2, 10), { p: [5.885, 2.245, -2.75], r: [Math.PI/2, 0, 0], c: 1.6 }); p.build(curtains); }
   const ceilingLamp = sub('ceilingLamp');
   {
-    const p = new Parts(), acryl = phys({ color: 0x8f8a78, roughness: 0.35, envMapIntensity: 1.5 });
+    const p = new Parts(), acryl = phys({ color: 0xb4ac94, roughness: 0.35, envMapIntensity: 1.5 });
     p.add('metal#8a8a88', rbox(0.52, 0.030, 0.52, 0.006), { p: [0, -0.015, 0], c: 0.7 });
     const g = rbox(0.60, 0.075, 0.60, 0.022, { seg: 3 }); p.add(acryl, g, { p: [0.01, -0.070, 0], r: [0.035, 0, -0.06], c: (x, y, z) => (0.75 + 0.5*fbm(x*5, y*5, z*5, 4))*(1 - 0.45*smooth(0.24, 0.30, Math.max(Math.abs(x), Math.abs(z)))) });
-    p.build(ceilingLamp); ceilingLamp.position.set(2.05, 2.4, -2.62); ceilingLamp.rotation.y = 0.0;
+    p.build(ceilingLamp); ceilingLamp.position.set(2.25, 2.4, -1.86); ceilingLamp.rotation.y = 0.0;
   }
   const floor = sub('floorItems');
   { const m = new THREE.Mesh(new THREE.PlaneGeometry(6, 5.5).rotateX(-Math.PI/2), kit.grime()); m.position.set(3, 0.0012, -2.75); m.receiveShadow = true; m.renderOrder = -1; floor.add(m); }
   const slippers = sub('slippers', floor);
   {
-    const p = new Parts(), r = random(12), soleMat = phys({ color: 0x7d7156, roughness: 0.85 }), strapMat = phys({ color: 0x4c4b48, roughness: 0.8, side: THREE.DoubleSide });
-    for (const [x, z, a, k] of [[2.56, -2.38, 1.92, 0], [2.64, -2.76, 1.10, 1]]) { // 슬리퍼
+    const p = new Parts(), r = random(12), soleMat = phys({ color: 0xa8987a, roughness: 0.85 }), strapMat = phys({ color: 0x6e6a62, roughness: 0.8, side: THREE.DoubleSide });
+    for (const [x, z, a, k] of [[2.70, -1.98, 1.92, 0], [2.86, -2.24, 1.10, 1]]) { // 슬리퍼
       const M = new THREE.Matrix4().compose(V(x, 0, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, a, 0)), V(1, 1, 1));
       const s = new THREE.Shape(); s.moveTo(-0.036, 0.125); s.bezierCurveTo(-0.048, 0.03, -0.034, -0.05, -0.040, -0.09); s.bezierCurveTo(-0.044, -0.150, 0.046, -0.150, 0.042, -0.085); s.bezierCurveTo(0.040, -0.03, 0.060, 0.05, 0.046, 0.115); s.bezierCurveTo(0.036, 0.158, -0.026, 0.160, -0.036, 0.125);
       const sole = extrude(s, 0.022, { bevel: 0.005 }); sole.rotateX(-Math.PI/2); const SP = sole.attributes.position; for (let i = 0; i < SP.count; i++) SP.setY(i, SP.getY(i) + 0.011 + 0.05*Math.max(0, -SP.getZ(i) - 0.06)**1.5); kit.smoothNormals(sole, 0.9);
@@ -473,7 +482,7 @@ export function createRoom(ctx) {
     n = clamp(Math.round(n) || 1, 1, 5); L = LOOPS[n]; const last = n === 5, was = current; current = n;
     // 가구 위치: 5회차에는 늘어난 쪽의 남쪽 끝으로 옮긴다
     const S = last ? STRETCH.sofa : SOFA, tx = last ? STRETCH.table.x : 1.97, tz = last ? STRETCH.table.z : -2.55;
-    sofa.position.set(S.x, 0, S.z); sofa.scale.set(last ? 0.86 : 1, 1, last ? 1.10 : 1); sofaBacks.forEach((g, k) => { g.visible = (k === 1) === last; }); table.position.set(tx, 0, tz); table.scale.x = last ? 0.84 : 1; table.rotation.y = n === 4 ? 0.06 : 0;
+    sofa.position.set(S.x, 0, S.z); sofa.scale.set(last ? 0.86 : 1, 1, last ? 1.10 : 1); sofaBacks.forEach((g, k) => { g.visible = (k === 1) === last; }); table.position.set(tx, 0, tz); table.scale.x = last ? 0.84 : 1; table.rotation.y = last ? 0 : n === 4 ? 0.30 : 0.20;
     for (const g of [side, wall, tv, fan, curtains, ceilingLamp, floor, ruinWalls]) g.visible = !last;
     for (const [m, c] of sofaTone) { m.color.copy(c); if (last) { const k = m.name === 'throw' ? 1.45 : 1; m.color.r *= 0.60*k; m.color.g *= 0.64*k; m.color.b *= 0.83*k; } }
     for (const [m, c] of tableTone) { m.color.copy(c); if (last) { m.color.r *= 0.84; m.color.g *= 1.02; m.color.b *= 1.06; } }
@@ -500,7 +509,7 @@ export function createRoom(ctx) {
     look = 0; applyLamp(1);
   }
 
-  function applyLamp(k) { const v = L.lamp*k; beam.intensity = 1.9*v; soft.intensity = 1.35*v; bounce.intensity = 0.25 + 1.15*v; shadeMat.emissiveIntensity = 0.95*v; halo.material.opacity = 0.10*v; }
+  function applyLamp(k) { const v = L.lamp*k; shadeGroup.updateWorldMatrix(true, false); cone.uniforms.uAt.value.setFromMatrixPosition(beam.matrixWorld); cone.uniforms.uUp.value.set(0, 1, 0).transformDirection(shadeGroup.matrixWorld); cone.uniforms.uK.value = v; beam.intensity = 1.45*v; soft.intensity = 1.35*v; bounce.intensity = 0.25 + 1.15*v; shadeMat.emissiveIntensity = 0.95*v; halo.material.opacity = 0.10*v; }
 
   function update(dt) {
     time += dt;

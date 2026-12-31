@@ -11,6 +11,7 @@ import { createShell, HOUSE, roomAt } from './shell.js';
 import { createPlayer, raycastBoxes, raycastSegments } from './player.js';
 import { createPostFX } from './postfx.js';
 
+const HALL_AMBIENT = 0.32; // 창이 없는 복도와 현관이 받는 주변광의 비율
 const SOURCE_LAYER = 31; // 방 모듈의 조명은 직접 그리지 않고 아래 LightPool 이 대신 켠다
 const FLOOR_SOUND = { woodFloor: 'wood', tileEntry: 'tile', tileGreenFloor: 'tile', tileGreen: 'tile', tile: 'tile' };
 
@@ -24,6 +25,19 @@ const FLOOR_SOUND = { woodFloor: 'wood', tileEntry: 'tile', tileGreenFloor: 'til
   if (C.shadowmap_pars_fragment.includes(from)) C.shadowmap_pars_fragment = C.shadowmap_pars_fragment.replace(from, 'float lightDistance = length( lightToPosition ); lightDistance = max( shadowCameraNear, lightDistance*( 1.0 + shadowBias ) + shadowBias );');
   // 위에서 이미 쓴 shadowBias 를 깊이에 또 더하지 않는다
   C.shadowmap_pars_fragment = C.shadowmap_pars_fragment.replace('float depthA = shadowCameraFar / depthRange + shadowBias;', 'float depthA = shadowCameraFar / depthRange;');
+}
+// 창이 없는 복도와 현관은 주변광을 거의 받지 않는다. 방 문 앞에서 어두운 복도와 방 안이 함께 보일 때도 각각 맞게 어두워야 해서
+// 장면 전체 값이 아니라 그려지는 점의 위치로 정한다.
+{
+  const C = THREE.ShaderChunk, key = 'envmap_physical_pars_fragment', S = C[key], [w, e] = [2.56, 4.04];
+  if (S.split('* envMapIntensity;').length >= 3) C[key] = S.replace('#ifdef USE_ENVMAP', `#ifdef USE_ENVMAP
+    float homeAmbient() {
+      vec3 w = cameraPosition - vViewPosition*mat3( viewMatrix );
+      float hall = step( ${w.toFixed(2)}, w.x )*step( w.x, ${e.toFixed(2)} )*smoothstep( -5.2, -6.6, w.z )*step( -14.2, w.z ), entry = step( 2.2, w.x )*step( w.x, 4.4 )*step( w.z, -14.2 )*step( -16.7, w.z );
+      vec3 c = abs( w - vec3( -0.71, 1.1, -9.28 ) ), d = abs( w - vec3( 7.05, 1.1, -10.79 ) ); // 옷장 속(지훈, 서연)
+      float closet = max( step( c.x, 0.55 )*step( c.z, 0.285 ), step( d.x, 0.62 )*step( d.z, 0.285 ) );
+      return mix( 1.0, ${HALL_AMBIENT.toFixed(2)}, max( max( hall, entry ), closet ) );
+    }`).replaceAll('* envMapIntensity;', '* envMapIntensity*homeAmbient();');
 }
 
 class LightPool {

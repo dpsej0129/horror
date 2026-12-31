@@ -88,7 +88,7 @@ export function createRoom(ctx) {
   const b0 = kit.batch(), wd = kit.wardrobe(b0.inside({ at: [WR.x, 0, WR.z] }), { w: WR.w, h: WR.h, d: WR.d, wood: 'woodRed', color: rgb(0.92, 0.80, 0.62), visible: [1] });
   {
     const o = b0.inside({ at: [WR.x, 0, WR.z] }), y = wd.inside.rod, z = wd.inside.z;
-    [[-0.452, 0x4a4640, 'coat', 1.00], [-0.388, 0x30343a, 'puffer', 0.84], [-0.325, 0x565349, 'coat', 0.92], [0.325, 0x434c48, 'coat', 0.90], [0.388, 0x3a4152, 'coat', 0.82], [0.452, 0x686250, 'coat', 0.96]]
+    [[-0.452, 0x4a4640, 'coat', 1.00], [-0.392, 0x6a675e, 'coat', 0.92], [-0.322, 0x3c4148, 'puffer', 0.84], [0.330, 0x434c48, 'coat', 0.86], [0.388, 0x3a4152, 'coat', 0.92], [0.452, 0x686250, 'coat', 0.96]]
       .forEach(([x, color, kind, l], k) => kit.hanging(o, { at: [x, y - 0.013, z], color, kind, l, w: 0.43, t: kind === 'puffer' ? 0.095 : 0.072, seedNo: k*7 + 2, yaw: rnd.in(-0.05, 0.05) }));
     // 옷장 위의 상자들
     o.add(rbox(0.44, 0.155, 0.36, 0.004), 'matte', { at: [-0.12, WR.h + 0.079, 0.33], color: 0x4b5147 }); o.add(rbox(0.455, 0.030, 0.375, 0.004), 'matte', { at: [-0.12, WR.h + 0.150, 0.33], color: 0x565c50 });

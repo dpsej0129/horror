@@ -98,7 +98,7 @@ export function createRoom(ctx) {
   function update(dt) {
     time += dt; if (ending !== common.ending) { ending = common.ending; apply(); }
     const on = !ending && L.slit > 0 && ajar(), k = L.slit*(current < 3 || state.settings?.reduceFlashing ? 1 : 0.85 + 0.15*Math.sin(time*2.1)*Math.sin(time*0.7));
-    slit.visible = on; blue.intensity = on ? 1.15*k : 0; glowMat.opacity = Math.min(1, 0.42*k); red.intensity = ending ? 0 : L.red*(1 + 0.08*Math.sin(time*0.8));
+    slit.visible = on; blue.intensity = on ? 1.15*k : 0; glowMat.opacity = Math.min(1, 0.42*k); red.intensity = ending ? 0 : 2.6*L.red*(1 + 0.08*Math.sin(time*0.8));
     if (group.visible && mist.visible) mist.userData.tick(dt);
   }
   setLoop(1);

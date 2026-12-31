@@ -437,16 +437,16 @@ void surface(vec2 uv, vec2 m, inout Surf s){
   float ring; float g = grain(uv, ivec2(3, 20), 10, ring);
   float brush = fbm1(uv, ivec2(6, 90), 3, 20);
   float blot = fbm1(uv, ivec2(5, 3), 5, 30);
-  vec3 paint = mix(vec3(0.775, 0.735, 0.655), vec3(0.700, 0.648, 0.555), smoothstep(0.30, 0.78, blot));
-  paint *= 0.88 + 0.18*brush;
+  vec3 paint = mix(vec3(0.640, 0.612, 0.555), vec3(0.545, 0.510, 0.450), smoothstep(0.30, 0.78, blot));
+  paint *= 0.80 + 0.30*brush;
   float dust = smoothstep(0.42, 0.78, fbm1(uv, ivec2(18, 10), 5, 40));
   paint *= 1.0 - 0.13*dust;
   float f1 = fbm1(uv, ivec2(20, 16), 5, 50), f2 = fbm1(uv, ivec2(6, 5), 6, 60);
   float f3 = fbm1(uv, ivec2(70, 60), 4, 64) + 0.10*smoothstep(0.5, 0.7, f2);
-  float chip = max(max(smoothstep(0.915, 0.923, f1), smoothstep(0.925, 0.933, f2)), smoothstep(0.965, 0.980, f3));
-  float lip = max(band(f1, 0.900, 0.022), band(f2, 0.914, 0.014))*(1.0 - chip);
+  float chip = max(max(smoothstep(0.965, 0.973, f1), smoothstep(0.950, 0.958, f2)), smoothstep(0.975, 0.988, f3)*0.7);
+  float lip = max(band(f1, 0.950, 0.022), band(f2, 0.939, 0.014))*(1.0 - chip);
   float fl = fbm1(uv, ivec2(44, 90), 5, 66) + 0.16*smoothstep(0.50, 0.75, f2);
-  chip = max(chip, smoothstep(0.895, 0.925, fl)*0.8);
+  chip = max(chip, smoothstep(0.930, 0.960, fl)*0.7);
   vec3 wood = mix(vec3(0.215, 0.140, 0.092), vec3(0.330, 0.230, 0.155), g);
   vec3 c = mix(mix(paint, paint*1.12, lip*0.5), wood, chip);
   s.c = c;
@@ -658,6 +658,21 @@ void surface(vec2 uv, vec2 m, inout Surf s){
   s.c = c; s.h = 0.00030*w + 0.0005*fbm(uv, ivec2(4), 3, 20) + 0.00012*fuzz; s.r = 0.96;
 }`,
   },
+  upholstery: {
+    desc: '소파 겉감. fabric 과 결은 같고 큰 얼룩이 없다(얼룩은 꼭짓점 색으로 칠한다)', size: [0.4, 0.4], res: 0.5,
+    glsl: /* glsl */`
+void surface(vec2 uv, vec2 m, inout Surf s){
+  vec2 n = vec2(200.0, 200.0); vec2 q = uv*n; vec2 f = fract(q) - 0.5; vec2 id = floor(q);
+  float over = mod(id.x + id.y, 2.0);
+  float wx = sqrt(max(0.0, 1.0 - 3.2*f.y*f.y)), wy = sqrt(max(0.0, 1.0 - 3.2*f.x*f.x));
+  float w = over < 0.5 ? wx : wy;
+  float thr = over < 0.5 ? h1(ivec2(int(id.y), 0), 1) : h1(ivec2(0, int(id.x)), 2);
+  float fuzz = fbm1(uv, ivec2(50), 3, 14);
+  vec3 c = vec3(0.485, 0.432, 0.350)*(0.66 + 0.38*w)*(0.90 + 0.18*thr);
+  c *= 0.90 + 0.18*fuzz;
+  s.c = c; s.h = 0.00030*w + 0.00010*fuzz; s.r = 0.96;
+}`,
+  },
   paper: {
     desc: '누렇게 바랜 종이 (메모, 신문, 상자)', size: [0.42, 0.42], res: 0.5,
     glsl: /* glsl */`
@@ -723,7 +738,7 @@ void surface(vec2 uv, vec2 m, inout Surf s){
 
 // 텍스처를 새로 굽지 않고 다른 재질을 물들여 만드는 이름들
 const TINTS = {
-  frameGrey: { desc: '회색 칠 창틀', base: 'trimPaint', color: [0.50, 0.55, 0.57], roughness: 0.80 },
+  frameGrey: { desc: '회색 칠 창틀', base: 'trimPaint', color: [0.61, 0.66, 0.70], roughness: 0.80 },
   ceilingHall: { desc: '복도 천장 (잿빛)', base: 'ceiling', color: [0.98, 1.0, 1.0] },
   woodRed: { desc: '붉은 옻칠 목재 (거실 탁자)', base: 'woodDark', color: [1.75, 0.82, 0.62], roughness: 0.62 },
   woodLight: { desc: '밝은 목재 (서랍장, 책상)', base: 'woodDark', color: [2.0, 1.95, 1.75], roughness: 1.05 },

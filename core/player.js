@@ -91,9 +91,9 @@ function buildHand(materials) {
   const root = new THREE.Group(); root.name = 'viewmodel';
   const own = [];
   const mat = (o) => { const m = new THREE.MeshStandardMaterial(o); own.push(m); return m; };
-  const body = mat({ color: 0x171718, roughness: 0.46, metalness: 0.45, envMapIntensity: 3.2 });
-  const rim = mat({ color: 0x2a2a2b, roughness: 0.34, metalness: 0.7, envMapIntensity: 3.6 });
-  const skin = mat({ color: 0x7d5a48, roughness: 0.72 });
+  const body = mat({ color: 0x1b1b1c, roughness: 0.42, metalness: 0.35, emissive: 0x0b0b0b, emissiveIntensity: 0.5 });
+  const rim = mat({ color: 0x343436, roughness: 0.32, metalness: 0.5, emissive: 0x141414, emissiveIntensity: 0.5 });
+  const skin = mat({ color: 0x7d5a48, roughness: 0.72, emissive: 0x2a140c, emissiveIntensity: 0.32 }); // 손은 몸 쪽에서 되돌아온 빛을 조금 받는다
   const sleeve = materials.variant('fabricDark', { color: 0x9a9aa2 });
   const add = (g, m, p = [0, 0, 0], r = [0, 0, 0], s = 1) => {
     const o = new THREE.Mesh(g, m); o.position.set(...p); o.rotation.set(...r); if (Array.isArray(s)) o.scale.set(...s); else o.scale.setScalar(s);
@@ -197,12 +197,12 @@ export function createPlayer(ctx, { scene, camera, container, world, floorOf }) 
   const stick = { id: null, x: 0, y: 0, ox: 0, oy: 0 }, look = { id: null, x: 0, y: 0 };
 
   /* 손전등: 빔(그림자 있음) + 바닥/벽에 튄 빛을 흉내 내는 약한 점광원 */
-  const beam = new THREE.SpotLight(0xfff4e6, 0, 18, 0.78, 1, 1.75);
+  const beam = new THREE.SpotLight(0xfff4e6, 0, 18, 0.76, 1, 1.75);
   beam.castShadow = true; beam.map = cookieTexture(); beam.shadow.camera.near = 0.06; beam.shadow.camera.far = 17;
   beam.shadow.bias = -0.0009; beam.shadow.normalBias = 0.012; beam.shadow.radius = 2.2; beam.shadow.mapSize.set(1024, 1024);
   const bounce = new THREE.PointLight(0xf2d6ae, 0, 4.2, 1.7);
   scene.add(beam, beam.target, bounce);
-  const FLASH = { intensity: 12.5, bounce: 0.70 };
+  const FLASH = { intensity: 14.0, bounce: 0.70 };
   const hand = buildHand(ctx.materials), HAND_SCALE = 0.30; // 카메라에 바짝 붙여 작게 그리면 벽에 파묻히지 않는다
   hand.root.scale.setScalar(HAND_SCALE); camera.add(hand.root); scene.add(camera);
   const aim = new THREE.Vector3(0, 0, -1), aimYaw = { v: 0 }, aimPitch = { v: 0 };
