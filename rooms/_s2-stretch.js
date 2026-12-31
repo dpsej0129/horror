@@ -31,14 +31,14 @@ export function createStretch(ctx, kit) {
   const fog = { uHazeNear: { value: new THREE.Vector4(0.0150, 0.0190, 0.0215, 0.045) }, uHazeFar: { value: new THREE.Vector4(0.036, 0.0072, 0.0074, 0.050) }, uHazeZ: { value: new THREE.Vector2(-5.0, -1.6) } };
   const decayed = (name, level, o = {}, params = {}) => { const m = materials.variant(name, { vertexColors: true, ...params }); m.name = `s2_${name}`; return kit.ruin(m, { level: { value: level }, fog, ...o }); };
   /* 벽지와 천장은 직접 그린다. 뜯긴 자리는 목표 이미지에서 눈에 띄는 곳에 맞췄다(가로 4.8m 마다 되풀이) */
-  const paper = paintDecay(kit, { size: [2048, 1024], span: [4.8, 2.4], seed: 502, pattern: 0.34, mottle: 0.14, stains: 46, drips: 46, seams: 0.53, wrinkles: 620, cracks: 34, chips: 90, moldTop: 30, moldLow: 26,
-    tone: { base: [127, 121, 115], light: [158, 152, 146], dark: [84, 78, 69], plaster: [84, 78, 72], mold: [16, 17, 14], drip: [42, 40, 31] },
+  const paper = paintDecay(kit, { size: [2048, 1024], span: [4.8, 2.4], seed: 502, pattern: 0.55, mottle: 0.10, curl: 0.62, rough: 1.25, crease: 0.7, stains: 64, layers: 40, slit: 0.7, drips: 46, seams: 0.53, wrinkles: 700, cracks: 26, chips: 110, moldTop: 44, moldLow: 52,
+    tone: { base: [127, 121, 115], light: [158, 152, 146], dark: [86, 76, 58], plaster: [88, 81, 70], mold: [16, 17, 14], drip: [42, 40, 31] },
     tears: [[2.46, 2.16, 0.26, 0.66], [2.08, 2.18, 0.20, 0.40], [0.30, 2.15, 0.32, 0.62], [3.02, 0.98, 0.28, 0.42], [4.15, 2.22, 0.24, 0.50], [3.85, 0.42, 0.22, 0.44], [3.42, 0.24, 0.22, 0.28], [1.30, 0.62, 0.24, 0.50]],
     molds: [[3.42, 2.12, 0.30, 0.50, 0.85], [2.75, 2.02, 0.20, 0.50, 0.8], [4.32, 0.85, 0.14, 0.60, 0.9], [3.95, 0.30, 0.5, 0.3, 0.8], [0.9, 2.2, 0.5, 0.3, 0.7]] });
   const rc = random(1010), flakes = [], spores = []; // 천장: 겹겹이 떨어진 칠과 번진 곰팡이
   for (let k = 0; k < 34; k++) flakes.push([rc()*4.2, rc()*8.4, 0.10 + rc()**2*0.75, 0.08 + rc()**2*0.34]); for (let k = 0; k < 22; k++) spores.push([rc()*4.2, rc()*8.4, 0.3 + rc()*0.9, 0.12 + rc()*0.4, 0.35 + rc()*0.5]);
-  const plaster = paintDecay(kit, { size: [1024, 2048], span: [4.2, 8.4], seed: 77, grain: 0.9, curl: 0.4, mottle: 0.12, stains: 90, wrinkles: 60, cracks: 60, chips: 46,
-    tone: { base: [154, 153, 153], light: [184, 184, 186], dark: [98, 95, 87], plaster: [112, 107, 95], mold: [20, 21, 18], drip: [60, 58, 46] },
+  const plaster = paintDecay(kit, { size: [1024, 2048], span: [4.2, 8.4], seed: 77, grain: 0.9, curl: 0.35, rough: 1.7, mottle: 0.18, stains: 220, wrinkles: 160, cracks: 60, chips: 90,
+    tone: { base: [154, 153, 153], light: [184, 184, 186], dark: [96, 91, 76], plaster: [124, 119, 103], mold: [20, 21, 18], drip: [60, 58, 46] },
     tears: [[1.9, 4.25, 0.85, 0.36], [0.9, 5.3, 0.50, 0.30], [3.3, 3.7, 0.36, 0.55], [2.4, 1.2, 1.0, 0.36], [1.0, 7.4, 0.7, 0.45], [3.1, 6.2, 0.5, 0.3], ...flakes],
     molds: [[2.4, 3.5, 1.1, 0.55, 0.9], [3.0, 2.6, 0.6, 0.45, 0.8], [1.1, 2.1, 0.9, 0.4, 0.8], [2.7, 5.0, 0.6, 0.3, 0.8], [0.7, 6.3, 0.7, 0.4, 0.85], [2.2, 0.4, 1.0, 0.3, 0.8], [3.6, 7.6, 0.5, 0.6, 0.8], ...spores] });
   const painted = (t, name, level, bump, o = {}, params = {}) => { const m = kit.track(new THREE.MeshStandardMaterial({ map: t.map, bumpMap: t.bump, bumpScale: bump, vertexColors: true, roughness: 0.93, ...params })); m.name = name; return kit.ruin(m, { level: { value: level }, fog, plaster: [0.10, 0.098, 0.086], ...o }); };
@@ -67,6 +67,10 @@ export function createStretch(ctx, kit) {
           float fres = 0.05 + 0.95*pow(1.0 - clamp(dot(-E, N), 0.0, 1.0), 4.0); g *= step(0.0, R.x);
           vec3 sky = mix(vec3(0.150, 0.200, 0.235), vec3(0.060, 0.085, 0.108), smoothstep(0.5, 2.0, Q.y));
           outgoingLight *= mix(1.0, 0.80, damp)*mix(1.0, 0.62, pool);
+          { // 창으로 비껴 든 달빛 자리: 바닥에서 북동쪽 하늘로 되짚어 창에 닿는 곳
+            vec3 L = vec3(1.0, 0.60, -0.62); float u = uWall.y - P.x, lit = 0.0; vec3 S = P + L*u; float soft = 0.05 + 0.09*u;
+            for (int i = 0; i < 3; i++) { vec4 w = uWin[i]; float mid = (w.x + w.y)*0.5; lit += smoothstep(w.x - soft, w.x + soft, S.z)*(1.0 - smoothstep(w.y - soft, w.y + soft, S.z))*smoothstep(w.z - soft, w.z + soft, S.y)*(1.0 - smoothstep(w.w - soft*2.0, w.w + soft*2.0, S.y))*(1.0 - 0.7*(1.0 - smoothstep(0.02, 0.05 + soft, abs(S.z - mid)))); }
+            outgoingLight += diffuseColor.rgb*vec3(0.14, 0.24, 0.33)*lit*(0.7 + 0.6*b.r); }
           outgoingLight += sky*g*fres*(mix(0.55, 2.1, damp)*(0.55 + 0.9*c.g)*(1.0 - pool) + 1.2*pool);
         }
         #include <opaque_fragment>`);
@@ -137,7 +141,7 @@ export function createStretch(ctx, kit) {
       void main(){
         vec3 d = normalize(vP - cameraPosition); float el = d.y/max(length(d.xz), 1e-3), az = atan(d.z, abs(d.x));
         float n = texture2D(uNoise, vec2(az*0.45 + uTime*0.004, el*0.7)).r, m = texture2D(uNoise, vec2(az*1.4 - uTime*0.007, el*1.9)).g;
-        vec3 c = mix(vec3(0.022, 0.036, 0.047), vec3(0.120, 0.156, 0.176), 1.0 - smoothstep(-0.22, 0.30, el + (n - 0.5)*0.34));
+        vec3 c = mix(vec3(0.026, 0.042, 0.055), vec3(0.165, 0.215, 0.243), 1.0 - smoothstep(-0.22, 0.30, el + (n - 0.5)*0.34));
         c *= 0.45 + 1.05*m; gl_FragColor = vec4(c, 1.0);
       }`,
   }));
@@ -214,7 +218,7 @@ export function createStretch(ctx, kit) {
   fill('x', X1, -1, [6.3, 9.8], [0.75, 2.15], 23, 10); fill('x', X1, -1, [-0.35, 3.5], [0.95, 2.12], 26, 11); fill('x', X1, -1, [13.7, 16.9], [0.5, 2.2], 15, 13);
   fill('z', Z1, -1, [0.1, 4.05], [0.5, 2.2], 24, 14);
   for (const side of [0, 1]) for (const c of kit.scatter({ u: [Z0 + 0.1, TAPER[0] - 0.1], y: [0.7, 2.1], count: kit.low ? 7 : 11, seed: 60 + side, r: [0.11, 0.15] })) { const n = side ? -1 : 1, a = Math.atan2((GAP[0] - TAPER[1]), TAPER[0] - Z0); list.push({ p: [taper(side, c.u) + n*0.006, c.y, c.u], n: [n*Math.cos(a), Math.sin(a)], r: c.r, tilt: c.tilt }); }
-  kit.clocks(list, group, { tone: [0.50, 0.70], cold: true, depth: 1.25 });
+  kit.clocks(list, group, { tone: [0.72, 0.98], cold: true, depth: 1.25 });
 
   /* 안개 */
   const cards = [], c = random(77);

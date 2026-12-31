@@ -475,8 +475,8 @@ export function createRoom(ctx) {
     const S = last ? STRETCH.sofa : SOFA, tx = last ? STRETCH.table.x : 1.97, tz = last ? STRETCH.table.z : -2.55;
     sofa.position.set(S.x, 0, S.z); sofa.scale.set(last ? 0.86 : 1, 1, last ? 1.10 : 1); sofaBacks.forEach((g, k) => { g.visible = (k === 1) === last; }); table.position.set(tx, 0, tz); table.scale.x = last ? 0.84 : 1; table.rotation.y = n === 4 ? 0.06 : 0;
     for (const g of [side, wall, tv, fan, curtains, ceilingLamp, floor, ruinWalls]) g.visible = !last;
-    for (const [m, c] of sofaTone) { m.color.copy(c); if (last) { m.color.r *= 0.66; m.color.g *= 0.66; m.color.b *= 0.86; } }
-    for (const [m, c] of tableTone) { m.color.copy(c); if (last) { m.color.r *= 0.60; m.color.g *= 0.86; m.color.b *= 0.92; } }
+    for (const [m, c] of sofaTone) { m.color.copy(c); if (last) { const k = m.name === 'throw' ? 1.45 : 1; m.color.r *= 0.60*k; m.color.g *= 0.64*k; m.color.b *= 0.83*k; } }
+    for (const [m, c] of tableTone) { m.color.copy(c); if (last) { m.color.r *= 0.84; m.color.g *= 1.02; m.color.b *= 1.06; } }
     photo.visible = L.photo !== null; const fallen = L.photo === 'floor'; // 4회차에는 떨어져 바닥에 있다
     if (fallen) { photo.position.set(1.52, 0.012, -4.72); photo.rotation.set(-Math.PI/2 + 0.02, 0.42, 0); } else { photo.position.set(0.004, 1.63, -3.26); photo.rotation.set(0, Math.PI/2, L.photo ?? 0); } slippers.visible = n < 4;
     clutter.base.visible = n < 3; clutter.spill.visible = tipped.visible = n >= 3; tipped.scale.setScalar(last ? 1.4 : 1); tipped.rotation.y = last ? -0.35 : 0; clutter.broken.visible = n >= 4; recorder.visible = n <= 2;

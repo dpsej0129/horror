@@ -6,7 +6,7 @@ const css = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
 const shade = (c, k) => c.map((v) => Math.min(255, v*k));
 
 // size: 화소, span: 그 그림이 덮는 크기(m). tone: { base, light, dark, plaster, mold, drip } 각각 [r, g, b]
-export function paintDecay(kit, { size, span, seed = 1, tone, grain = 1, mottle = 0.22, curl = 1, depth = 1, crease = 1, rough = 1, seams = 0, pattern = 0, stains = 40, drips = 0, molds = [], tears = [], chips = 0, wrinkles = 0, cracks = 0, moldTop = 0, moldLow = 0 }) {
+export function paintDecay(kit, { size, span, seed = 1, tone, grain = 1, mottle = 0.22, curl = 1, depth = 1, crease = 1, rough = 1, slit = 0, layers = 0, seams = 0, pattern = 0, stains = 40, drips = 0, molds = [], tears = [], chips = 0, wrinkles = 0, cracks = 0, moldTop = 0, moldLow = 0 }) {
   const { THREE } = kit, q = kit.low ? 0.5 : 1, [W, H] = size, s = W/span[0], r = random(seed);
   const make = () => { const c = document.createElement('canvas'); c.width = W*q; c.height = H*q; const g = c.getContext('2d'); g.scale(q, q); g.lineCap = g.lineJoin = 'round'; return g; };
   const c = make(), b = make();
@@ -27,7 +27,7 @@ export function paintDecay(kit, { size, span, seed = 1, tone, grain = 1, mottle 
   }
   /* 벽지 이음매 */
   if (seams) for (let x = seams*0.31*s; x < W; x += seams*s) {
-    for (let y = 0; y < H; y += 0.05*s) { const a = 0.5 + noise(x, y/s*3.1)*0.9, dx = noise(x + 3, y/s*2)*0.004*s; if (a < 0.15) continue; c.lineWidth = Math.max(0.8, 0.0030*s*a); c.strokeStyle = css(tone.mold, 0.42*Math.min(1, a)); c.beginPath(); c.moveTo(x + dx, y); c.lineTo(x + dx, y + 0.052*s); c.stroke(); c.lineWidth = 0.0035*s; c.strokeStyle = css(tone.light, 0.30*Math.min(1, a)); c.beginPath(); c.moveTo(x + dx - 0.004*s, y); c.lineTo(x + dx - 0.004*s, y + 0.052*s); c.stroke(); b.lineWidth = 0.006*s; b.strokeStyle = `rgba(40,40,40,${0.6*Math.min(1, a)})`; b.beginPath(); b.moveTo(x + dx, y); b.lineTo(x + dx, y + 0.052*s); b.stroke(); }
+    for (let y = 0; y < H; y += 0.05*s) { const a = 0.5 + noise(x, y/s*3.1)*0.9, dx = noise(x + 3, y/s*2)*0.004*s; if (a < 0.15) continue; if (slit && a > 0.62) { c.fillStyle = css(shade(tone.mold, 0.5), slit*Math.min(1, (a - 0.62)*5)); c.fillRect(x + dx, y - 1, 0.0034*s, 0.052*s + 2); } c.lineWidth = Math.max(0.8, 0.0030*s*a); c.strokeStyle = css(tone.mold, 0.42*Math.min(1, a)); c.beginPath(); c.moveTo(x + dx, y); c.lineTo(x + dx, y + 0.052*s); c.stroke(); c.lineWidth = 0.0035*s; c.strokeStyle = css(tone.light, 0.30*Math.min(1, a)); c.beginPath(); c.moveTo(x + dx - 0.004*s, y); c.lineTo(x + dx - 0.004*s, y + 0.052*s); c.stroke(); b.lineWidth = 0.006*s; b.strokeStyle = `rgba(40,40,40,${0.6*Math.min(1, a)})`; b.beginPath(); b.moveTo(x + dx, y); b.lineTo(x + dx, y + 0.052*s); b.stroke(); }
   }
   /* 잔주름과 들뜬 자리 */
   for (let k = 0; k < wrinkles; k++) {
@@ -38,7 +38,7 @@ export function paintDecay(kit, { size, span, seed = 1, tone, grain = 1, mottle 
   for (let k = 0; k < cracks; k++) { let x = r()*W, y = r()*H, a = r()*6.28; const pts = [[x, y]], n = 8 + r()*16 | 0; for (let i = 0; i < n; i++) { a += (r() - 0.5)*1.1; x += Math.cos(a)*0.03*s; y += Math.sin(a)*0.03*s; pts.push([x, y]); } wrap(pts[0][0], 0.5*s, () => { for (const [g, st, w] of [[c, css(tone.mold, 0.50), 0.0022*s], [b, 'rgba(20,20,20,.8)', 0.004*s]]) { g.strokeStyle = st; g.lineWidth = w; g.beginPath(); pts.forEach(([u, v]) => g.lineTo(u, v)); g.stroke(); } }); }
 
   /* 뜯긴 자리: 안쪽은 회벽, 위와 왼쪽은 그늘, 아래쪽 가장자리는 말려 올라온 벽지 */
-  function tear(x, y, rx, ry, id) {
+  function tear(x, y, rx, ry, id, thin = false) { // thin: 색이 거의 같은 얇은 층이 겹쳐 벗겨진 자리
     // 모서리가 둥근 사각형을 잡음으로 밀어 종이가 찢긴 윤곽을 만든다
     const N = Math.round(Math.min(220, 50 + Math.max(rx, ry)*1.6)), out = [], edge = [], m = Math.min(rx, ry), f = 1/m;
     for (let i = 0; i < N; i++) {
@@ -46,19 +46,20 @@ export function paintDecay(kit, { size, span, seed = 1, tone, grain = 1, mottle 
       for (const [k, w] of [[0.55, 0.62*rough], [1.7, 0.30*rough], [5.2, 0.13*rough], [14, 0.055]]) { du += w*noise(u*f*k + id, v*f*k, k); dv += w*noise(u*f*k + id, v*f*k, k + 9)*1.25; }
       out.push([x + u*(1 - 0.25*Math.max(0, sa)) + du*m, y + v + dv*m]); edge.push([ca, sa]);
     }
-    const big = Math.max(rx, ry), T = Math.min(0.022*s, 0.15*big + 0.002*s), path = (g, list, dx = 0, dy = 0) => { g.beginPath(); list.forEach(([u, v]) => g.lineTo(u + dx, v + dy)); g.closePath(); };
+    const big = Math.max(rx, ry), T = Math.min(0.022*s, 0.15*big + 0.002*s)*(thin ? 0.22 : 1), path = (g, list, dx = 0, dy = 0) => { g.beginPath(); list.forEach(([u, v]) => g.lineTo(u + dx, v + dy)); g.closePath(); };
     // 말린 벽지: 아래와 옆에서 두꺼워진다
     const lip = out.map(([u, v], i) => { const [ca, sa] = edge[i], t = Math.max(0, 0.35 + 0.65*sa)*(0.35 + 0.9*Math.max(0, noise(i*0.19 + id, 5)))*T; return [u + ca*t, v + sa*t*1.4]; });
     wrap(x, big*2, () => {
       c.fillStyle = css(tone.mold, 0.34); path(c, lip, T*0.22, T*0.42); c.fill(); c.fillStyle = css(shade(tone.light, 1.06), 0.92*curl); path(c, lip); c.fill();
-      c.fillStyle = css(shade(tone.plaster, 0.80 + 0.5*Math.abs(noise(id*3.7, id)))); path(c, out); c.fill();
-      b.fillStyle = 'rgb(214,214,214)'; path(b, lip); b.fill(); b.fillStyle = 'rgb(84,84,84)'; path(b, out); b.fill();
+      c.fillStyle = thin ? css(shade(noise(id*3.7, id) > 0 ? tone.light : tone.dark, 1), 0.10 + 0.22*Math.abs(noise(id*2.3, id + 4))) : css(shade(tone.plaster, 0.80 + 0.5*Math.abs(noise(id*3.7, id)))); path(c, out); c.fill();
+      b.fillStyle = thin ? 'rgb(150,150,150)' : 'rgb(214,214,214)'; path(b, lip); b.fill(); b.fillStyle = thin ? 'rgb(118,118,118)' : 'rgb(84,84,84)'; path(b, out); b.fill();
       for (const g of [c, b]) { g.save(); path(g, out); g.clip(); }
-      const n = 10 + big/s*90 | 0, p = random(id*977 | 0); for (let i = 0; i < n; i++) { const u = x + (p() - 0.5)*rx*2.6, v = y + (p() - 0.5)*ry*2.6, w = (0.006 + p()*0.05)*s; soft(c, u, v, w, w*(0.7 + p()), p() < 0.5 ? shade(tone.plaster, 1 - 0.45*depth) : shade(tone.plaster, 1.35), 0.32); soft(b, u, v, w*0.6, w*0.6, p() < 0.5 ? [30, 30, 30] : [150, 150, 150], 0.4); }
-      for (const [w, a] of [[T*1.6, 0.16], [T*0.9, 0.26], [T*0.4, 0.42]]) { c.lineWidth = w; c.strokeStyle = css(tone.mold, a*depth); path(c, out, w*0.42, w*0.52); c.stroke(); }
+      const n = 10 + big/s*90 | 0, p = random(id*977 | 0); for (let i = 0; i < (thin ? 0 : n); i++) { const u = x + (p() - 0.5)*rx*2.6, v = y + (p() - 0.5)*ry*2.6, w = (0.006 + p()*0.05)*s; soft(c, u, v, w, w*(0.7 + p()), p() < 0.5 ? shade(tone.plaster, 1 - 0.45*depth) : shade(tone.plaster, 1.35), 0.32); soft(b, u, v, w*0.6, w*0.6, p() < 0.5 ? [30, 30, 30] : [150, 150, 150], 0.4); }
+      for (const [w, a] of [[T*1.6, 0.16], [T*0.9, 0.26], [T*0.4, 0.42]]) { c.lineWidth = w; c.strokeStyle = css(tone.mold, a*depth*(thin ? 0.8 : 1)); path(c, out, w*0.42, w*0.52); c.stroke(); }
       for (const g of [c, b]) g.restore();
     });
   }
+  for (let k = 0; k < layers; k++) { const t = (0.05 + r()**1.6*0.24)*s; tear(r()*W, r()*H, t*(0.4 + r()*0.6), t*(0.8 + r()*1.1), r()*99, true); }
   for (const [u, v, w, h] of tears) tear(u*s, H - v*s, w*s/2, h*s/2, u*7 + v*3);
   for (let k = 0; k < chips; k++) { const t = (0.004 + r()**4*0.042)*s; tear(r()*W, r()*H, t*(0.5 + r()*0.5), t*(0.9 + r()*1.4), r()*99); }
 

@@ -337,7 +337,7 @@ export function createKit(ctx) {
     const face = clockFace ??= canvas(512, 512, (g, w) => {
       const r = random(77), c = w/2;
       g.fillStyle = '#cbc6b6'; g.fillRect(0, 0, w, w);
-      const gr = g.createRadialGradient(c, c, w*0.12, c, c, w*0.5); gr.addColorStop(0, 'rgba(255,252,236,.30)'); gr.addColorStop(0.7, 'rgba(120,104,70,.12)'); gr.addColorStop(1, 'rgba(60,48,30,.55)');
+      const gr = g.createRadialGradient(c, c, w*0.12, c, c, w*0.5); gr.addColorStop(0, 'rgba(255,252,236,.30)'); gr.addColorStop(0.7, 'rgba(120,104,70,.12)'); gr.addColorStop(1, 'rgba(60,48,30,.34)');
       g.fillStyle = gr; g.fillRect(0, 0, w, w);
       blots(g, w, w, r, 26, 'rgba(112,84,44,.16)', 70); blots(g, w, w, r, 60, 'rgba(60,46,26,.16)', 14);
       g.strokeStyle = g.fillStyle = '#1b1917'; g.lineCap = 'butt';
@@ -345,8 +345,8 @@ export function createKit(ctx) {
         const a = k/60*Math.PI*2, r1 = w*0.462, r0 = r1 - w*(k % 5 ? 0.018 : 0.032); g.lineWidth = k % 5 ? 2.2 : 5;
         g.beginPath(); g.moveTo(c + Math.sin(a)*r0, c - Math.cos(a)*r0); g.lineTo(c + Math.sin(a)*r1, c - Math.cos(a)*r1); g.stroke();
       }
-      g.font = `bold ${w*0.124}px "Helvetica Neue", Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-      for (let k = 1; k <= 12; k++) { const a = k/12*Math.PI*2, d = w*0.352; g.lineWidth = w*0.006; g.strokeText(String(k), c + Math.sin(a)*d, c - Math.cos(a)*d + w*0.006); g.fillText(String(k), c + Math.sin(a)*d, c - Math.cos(a)*d + w*0.006); }
+      g.font = `bold ${w*0.128}px "Helvetica Neue", Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      for (let k = 1; k <= 12; k++) { const a = k/12*Math.PI*2, d = w*0.360; g.lineWidth = w*0.003; g.strokeText(String(k), c + Math.sin(a)*d, c - Math.cos(a)*d + w*0.006); g.fillText(String(k), c + Math.sin(a)*d, c - Math.cos(a)*d + w*0.006); }
       g.globalAlpha = 0.6; g.font = `${w*0.026}px Georgia, serif`; g.fillText('QUARTZ', c, c + w*0.15); g.globalAlpha = 1;
     });
     const rim = [[0.30, 0], [0.470, 0], [0.494, 0.020], [0.500, 0.060], [0.497, 0.105], [0.486, 0.128], [0.468, 0.136], [0.450, 0.130], [0.440, 0.110], [0.436, 0.078]];
@@ -356,7 +356,7 @@ export function createKit(ctx) {
     if (lite) dullFace(M.face); M.rim.name = 'clockRim'; M.face.name = 'clockFace'; M.hand.name = 'clockHand';
     p.add(M.rim, ring, { c: (x, y, z) => { const d = Math.hypot(x, y); return z < 0.05 ? 0.55 : d > 0.488 ? 0.95 : d > 0.462 ? 1.25 : 0.45; } });
     if (!lite) p.add(M.rim, new THREE.TorusGeometry(0.446, 0.005, 6, 48), { p: [0, 0, 0.122], c: 3.2 });
-    const disc = new THREE.CircleGeometry(0.445, N); p.add(M.face, disc, { p: [0, 0, 0.078], c: (x, y) => 1 - 0.45*smooth(0.36, 0.445, Math.hypot(x, y)) });
+    const disc = new THREE.CircleGeometry(0.445, N); p.add(M.face, disc, { p: [0, 0, 0.078], c: (x, y) => 1 - (lite ? 0.22 : 0.45)*smooth(0.37, 0.445, Math.hypot(x, y)) });
     const hand = (len, wid, tail, a, z) => { const s = new THREE.Shape([[-wid*0.7, -tail], [wid*0.7, -tail], [wid, 0], [wid*0.45, len], [-wid*0.45, len], [-wid, 0]].map((q) => new THREE.Vector2(...q))); p.add(M.hand, new THREE.ShapeGeometry(s), { p: [0, 0, z], r: [0, 0, -a] }); };
     const T = Math.PI*2; hand(0.232, 0.0205, 0.05, (10 + 10/60)/12*T, 0.092); hand(0.335, 0.0155, 0.06, 10/60*T, 0.098); hand(0.340, 0.0026, 0.09, Math.PI, 0.103); // 10시 10분 30초
     if (!lite) { const cap = lathe([[0, 0.112], [0.012, 0.110], [0.016, 0.100], [0.016, 0.088]], 14); cap.rotateX(Math.PI/2); p.add(M.hand, cap); }
