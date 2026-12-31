@@ -289,6 +289,18 @@ export function createKit(ctx, { seed = 1 } = {}) {
     });
   }
 
+  // 결이 보이는 목재. 색은 sRGB. along: 결이 흐르는 축
+  function wood(color, { along = 'x', streak = 0.9, ...opt } = {}) {
+    const q = along === 'x' ? 'ku' : 'ku.yx';
+    return aged(null, { color, roughness: 0.62, ...opt, extra: `{ vec2 gq = ${q}; gq.y += 0.012*k2.r; float gr = texture2D(uKNoise, gq*vec2(0.55, 7.0)).r*0.45 + texture2D(uKNoise, gq*vec2(1.3, 19.0)).g*0.33 + texture2D(uKNoise, gq*vec2(3.0, 47.0)).b*0.22; diffuseColor.rgb *= mix(1.0, smoothstep(0.18, 0.82, gr)*1.5 + 0.22, ${fl(streak)}*(1.0 - 0.7*kChip)); kH += gr*0.0004; }${opt.extra ?? ''}` });
+  }
+  // 단면 [벽에서 나온 거리, 높이] 을 x 방향으로 민 몰딩. 벽은 z = at, 방은 +z 쪽
+  function mould(profile, x0, x1, at) {
+    const p = [], uv = [], idx = []; let v = 0;
+    for (let k = 0; k < profile.length - 1; k++) { const [a, b] = [profile[k], profile[k + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), i = p.length/3; p.push(x0, a[1], at + a[0], x1, a[1], at + a[0], x1, b[1], at + b[0], x0, b[1], at + b[0]); uv.push(v, x0, v, x1, v + l, x1, v + l, x0); idx.push(i, i + 1, i + 2, i, i + 2, i + 3); v += l; }
+    return geometry(p, null, uv, idx);
+  }
+
   // 벽지가 말려 일어난 조각. 앞면(+z)이 방 안쪽을 보는 로컬 좌표. dir: 말리는 방향(1 오른쪽, -1 왼쪽)
   function peel(w, h, { curl: turn = 2.4, dir = 1, nx = 6, ny = 10, jag = 0.12 } = {}) {
     const p = [], uv = [], c = [], idx = [], W = nx + 1, ph = rnd()*9;
@@ -352,7 +364,7 @@ export function createKit(ctx, { seed = 1 } = {}) {
   return {
     THREE, low, high, age, clock, rnd, ran, own, Batch, batch: () => new Batch(),
     rbox, lathe, cyl, ball, bend, curve, pipe, sheet, loft, oval, geometry, wallPanel,
-    aged, patch, wallMaterial, peel, castQuad, contact, shadowMaterial, canvas, box3, linear, keep,
+    aged, patch, wallMaterial, wood, mould, peel, castQuad, contact, shadowMaterial, canvas, box3, linear, keep,
     mat(params) { const m = new THREE.MeshStandardMaterial({ vertexColors: true, ...params }); own.push(m); return m; },
     dispose(group) { group.traverse((o) => o.geometry?.dispose()); own.forEach((o) => o.dispose()); },
   };
