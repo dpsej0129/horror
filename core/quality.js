@@ -3,21 +3,21 @@
 
 export const QUALITY = Object.freeze({
   low: Object.freeze({
-    label: '낮음', maxPixels: 720 * 1280, minScale: 0.6, textureSize: 512, anisotropy: 2,
+    label: '낮음', maxPixels: 720 * 1280, doorShadowEvery: 3, minScale: 0.6, textureSize: 512, anisotropy: 2,
     msaa: 0, ao: 0, haze: 0, bloomLevels: 3,
     flashShadow: 512, pointShadowSize: 256,
     pool: Object.freeze({ pointShadow: 1, point: 2, spotShadow: 0, spot: 0 }),
     dust: 90, detail: 0,
   }),
   medium: Object.freeze({
-    label: '보통', maxPixels: 1080 * 1920, minScale: 0.6, textureSize: 1024, anisotropy: 4,
+    label: '보통', maxPixels: 1080 * 1920, doorShadowEvery: 2, minScale: 0.6, textureSize: 1024, anisotropy: 4,
     msaa: 2, ao: 8, haze: 6, bloomLevels: 4,
     flashShadow: 1024, pointShadowSize: 512,
     pool: Object.freeze({ pointShadow: 1, point: 4, spotShadow: 0, spot: 1 }),
     dust: 220, detail: 1,
   }),
   high: Object.freeze({
-    label: '높음', maxPixels: 1440 * 2560, minScale: 0.7, textureSize: 2048, anisotropy: 12,
+    label: '높음', maxPixels: 1440 * 2560, doorShadowEvery: 1, minScale: 0.7, textureSize: 2048, anisotropy: 12,
     msaa: 4, ao: 14, haze: 12, bloomLevels: 5,
     flashShadow: 2048, pointShadowSize: 1024,
     pool: Object.freeze({ pointShadow: 2, point: 5, spotShadow: 1, spot: 1 }),

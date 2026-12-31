@@ -274,10 +274,8 @@ export async function createEngine({
     room.colliders.forEach((c, i) => { if (!c?.isBox3) console.warn(`[engine] ${room.id}: colliders[${i}] 가 THREE.Box3 가 아닙니다`); });
     room.interactables.forEach((t) => { if (!t.id || !t.object) console.warn(`[engine] ${room.id}: interactable 에 id 와 object 가 필요합니다`, t); });
     scene.add(room.group);
-    const found = new Set(room.lights); room.group.traverse((o) => { if (o.isLight) found.add(o); });
-    for (const l of found) { if (!l.parent) room.group.add(l); pool.add(l, room.id); }
     rooms.set(room.id, room); boxLists.push(room.colliders); guard(room, 'attach', engine);
-    guard(room, 'setLoop', state.loop);
+    guard(room, 'setLoop', state.loop); adoptLights(room);
     refreshVisibility(true);
     return room;
   }
@@ -297,6 +295,13 @@ export async function createEngine({
     return system;
   }
 
+  // 방의 조명을 조명 자리에 등록한다. 회차가 바뀌며 새로 생기는 조명(5회차의 늘어난 거실)도 빠지지 않게 회차마다 부른다.
+  // 등록되지 않은 조명은 그림자를 매 프레임 다시 그리고 셰이더를 모두 다시 만들게 한다.
+  function adoptLights(room) {
+    const found = new Set(room.lights); room.group.traverse((o) => { if (o.isLight) found.add(o); });
+    for (const l of found) { if (!l.parent) room.group.add(l); pool.add(l, room.id); }
+  }
+
   // 모듈 하나가 오류를 내도 게임이 멈추지 않게 한다. 같은 오류는 한 번만 알린다.
   const reported = new Set();
   function guard(mod, fn, ...args) {
@@ -308,7 +313,7 @@ export async function createEngine({
   }
 
   /* 보이는 방: 지금 있는 방에서 열린 문으로 이어진 곳만 그린다 */
-  let lastRoom = null;
+  let lastRoom = null, swung = 0;
   function refreshVisibility(force = false) {
     const next = shell.connectedRooms(state.player.room);
     if (!force && lastRoom === state.player.room && next.size === visible.size && [...next].every((r) => visible.has(r))) return;
@@ -411,7 +416,7 @@ export async function createEngine({
   function afterMove() { state.player.room = roomAt(state.player.position.x, state.player.position.z, 0.12) || state.player.room; refreshVisibility(true); }
 
   stops.push(
-    events.on('loop:start', ({ n }) => { for (const m of [...rooms.values(), ...systems]) guard(m, 'setLoop', n ?? state.loop); pool.dirty = true; queueSave(); }),
+    events.on('loop:start', ({ n }) => { for (const m of [...rooms.values(), ...systems]) guard(m, 'setLoop', n ?? state.loop); rooms.forEach(adoptLights); pool.dirty = true; queueSave(); }),
     events.on('clue:found', queueSave), events.on('door:toggle', queueSave),
     events.on('ui:open', () => { uiDepth++; state.uiOpen = true; player.releaseInput(); player.ui.root.hidden = true; }),
     events.on('ui:close', () => { uiDepth = Math.max(0, uiDepth - 1); state.uiOpen = uiDepth > 0; player.ui.root.hidden = state.uiOpen; }),
@@ -433,7 +438,9 @@ export async function createEngine({
     player.update(dt);
     const here = roomAt(player.position.x, player.position.z); if (here) state.player.room = here;
     blockers[0].radius = player.pose ? 0 : 0.23;
-    if (shell.update(dt, blockers)) pool.dirty = true;
+    // 문이 움직이는 동안 점 조명 그림자(여섯 면)를 매 프레임 다시 그리지 않고 품질에 맞춰 건너뛴다. 멈춘 순간에는 꼭 한 번 그린다
+    const swinging = shell.update(dt, blockers); if (swinging) swung++;
+    if (swung && (!swinging || swung >= Q.doorShadowEvery)) { pool.dirty = true; swung = 0; }
     for (const r of rooms.values()) guard(r, 'update', dt);
     for (const s of systems) guard(s, 'update', dt);
     refreshVisibility();

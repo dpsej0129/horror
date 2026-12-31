@@ -105,6 +105,9 @@ function applyRuin(THREE, material, { noiseMap, level, flat = false, plaster = [
 const SHARED = new WeakMap();
 export const shared = (ctx) => { if (!SHARED.has(ctx.state)) SHARED.set(ctx.state, { ending: false }); return SHARED.get(ctx.state); };
 
+// 벽시계의 모양과 재질은 거실, 복도, 현관이 같은 것을 쓴다
+const CLOCKS = new WeakMap();
+
 export function createKit(ctx) {
   const { THREE, materials } = ctx;
   const low = ctx.quality === 'low';
@@ -329,12 +332,13 @@ export function createKit(ctx) {
   }
 
   /* 10시 10분에 멈춘 벽시계. 지름 1, 앞면이 +z, 뒷면이 z=0 */
-  const clockKit = {}; let clockFace = null;
+  if (!CLOCKS.has(ctx.materials)) CLOCKS.set(ctx.materials, {});
+  const clockKit = CLOCKS.get(ctx.materials);
   // 멀리 걸린 시계의 유리면이 비스듬한 빛에 하얗게 뜨지 않게 한다
   const dullFace = (m) => { m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularF90 = 0.10;'); }; m.customProgramCacheKey = () => 's2-dull'; };
   function clockParts(lite = false) {
     if (clockKit[lite]) return clockKit[lite];
-    const face = clockFace ??= canvas(512, 512, (g, w) => {
+    const face = clockKit.dial ??= canvas(512, 512, (g, w) => {
       const r = random(77), c = w/2;
       g.fillStyle = '#cbc6b6'; g.fillRect(0, 0, w, w);
       const gr = g.createRadialGradient(c, c, w*0.12, c, c, w*0.5); gr.addColorStop(0, 'rgba(255,252,236,.30)'); gr.addColorStop(0.7, 'rgba(120,104,70,.12)'); gr.addColorStop(1, 'rgba(60,48,30,.34)');

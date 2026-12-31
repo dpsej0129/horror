@@ -193,9 +193,14 @@ function grime(noise, { stain = 0.5, dust = 0, wear = 0, scale = 1 } = {}) {
 
 /* ------------------------------------------------------------------ 키트 */
 
+// 씨앗이 고정된 그림(나뭇결, 직물, 종이, 거미줄)은 세 방이 같은 것을 쓴다
+const COMMON = new WeakMap();
+
 export function createKit(ctx, seed = 1) {
   const { THREE, materials } = ctx;
   const rnd = randomOf(seed), own = [], detail = ctx.quality === 'low' ? 0 : ctx.quality === 'high' ? 2 : 1;
+  if (!COMMON.has(ctx.materials)) COMMON.set(ctx.materials, {});
+  const common = COMMON.get(ctx.materials);
   const V3 = (...a) => new THREE.Vector3(...a);
   const keep = (o) => { own.push(o); return o; };
   const rgb = (r, g, b) => new THREE.Color().setRGB(r, g, b); // 선형 배수
@@ -220,9 +225,8 @@ export function createKit(ctx, seed = 1) {
     return (mats[name] = m);
   }
   // 가구용 나뭇결. woodDark 의 얼룩은 밝게 늘리면 위장 무늬처럼 보여서 결만 따로 그린다(결은 u 방향)
-  let grainTex = null;
   function grainMap() {
-    return (grainTex ??= canvasTexture(512, 512, (g, W) => {
+    return (common.grain ??= canvasTexture(512, 512, (g, W) => {
       const r = randomOf(77), img = g.createImageData(W, W), d = img.data;
       const col = new Float32Array(W); for (const [n, a] of [[6, 0.05], [22, 0.07], [70, 0.08], [190, 0.07]]) { const k = Array.from({ length: n }, () => r() - 0.5); for (let y = 0; y < W; y++) { const t = y/W*n, i = Math.floor(t), f = t - i, q = f*f*(3 - 2*f); col[y] += a*2*lerp(k[i % n], k[(i + 1) % n], q); } }
       for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) {
@@ -236,10 +240,9 @@ export function createKit(ctx, seed = 1) {
   }
   const timber = (hex, k = 1.75) => { const c = tone(hex); return { map: grainMap(), color: rgb(c.r*k, c.g*k, c.b*k*1.05) }; };
   // 옷감. fabric 의 바탕색에는 큰 얼룩이 있어 결과 요철만 쓰고 색은 고르게 깐다
-  let weave = null;
   const linen = {
     get map() {
-      return (weave ??= canvasTexture(256, 256, (g, W) => {
+      return (common.weave ??= canvasTexture(256, 256, (g, W) => {
         const r = randomOf(31), img = g.createImageData(W, W), d = img.data, a = Array.from({ length: W }, () => r.in(-0.05, 0.05)), b = Array.from({ length: W }, () => r.in(-0.05, 0.05));
         for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) { const v = 0.88 + ((x + y) % 2 ? 0.05 : -0.05) + a[x] + b[y] + r.in(-0.03, 0.03), o = (y*W + x)*4; d[o] = d[o + 1] = d[o + 2] = clamp(v)*255; d[o + 3] = 255; }
         g.putImageData(img, 0, 0);
@@ -545,11 +548,9 @@ export function createKit(ctx, seed = 1) {
   }
 
   // 종이 여섯 장이 한 그림에 들어 있다: 0 백지, 1 인쇄물, 2 손글씨, 3 표, 4 편지, 5 줄 노트
-  let pages = null;
   function pageTexture() {
-    if (pages) return pages;
     const r = randomOf(77);
-    return (pages = canvasTexture(detail ? 1152 : 576, detail ? 1024 : 512, (g, W, H) => {
+    return (common.pages ??= canvasTexture(detail ? 1152 : 576, detail ? 1024 : 512, (g, W, H) => {
       const cw = W/3, ch = H/2, S = cw/384;
       const ink = (a) => `rgba(38,34,30,${a})`;
       const scribble = (x, y, w, size, a) => { // 읽을 수 없는 손글씨 한 줄
@@ -833,10 +834,8 @@ export function createKit(ctx, seed = 1) {
   }
 
   // 거미줄: 모서리에 걸린 가는 실. 원점에서 a, b 방향으로 벌어진 삼각형
-  let web = null;
   function webTexture() {
-    if (web) return web;
-    return (web = canvasTexture(detail ? 1024 : 512, detail ? 1024 : 512, (g, W) => {
+    return (common.web ??= canvasTexture(detail ? 1024 : 512, detail ? 1024 : 512, (g, W) => {
       const r = randomOf(31); g.clearRect(0, 0, W, W); g.lineCap = 'round';
       const n = 11, ray = []; for (let i = 0; i <= n; i++) ray.push([(i + (i && i < n ? r.in(-0.32, 0.32) : 0))/n*Math.PI/2, r.in(0.72, 1.0)*W]);
       const P = (i, k) => [Math.cos(ray[i][0])*ray[i][1]*k, Math.sin(ray[i][0])*ray[i][1]*k], line = (a, w) => { g.strokeStyle = `rgba(255,255,255,${a})`; g.lineWidth = w*W/1024; };
@@ -916,7 +915,7 @@ export function createKit(ctx, seed = 1) {
 
   // 방 마루. 껍데기의 바닥 바로 위에 얇게 깐다. along: 널이 뻗는 축
   function floorBoards({ x, z, along = 'x', hex = 0x4a3020, rough = 0.46, width = 0.085, vary = 0 }) {
-    const ROWS = 12, tile = ROWS*width, S = detail > 1 ? 2048 : 1024, bump = [], r = randomOf(seed*13 + 5);
+    const ROWS = 12, tile = ROWS*width, S = detail > 1 ? 2048 : detail ? 1024 : 512, bump = [], r = randomOf(seed*13 + 5);
     const map = canvasTexture(S, S, (g, W) => { // 가로가 널 방향. 한 장이 2 tile x 1 tile
       const h = W/ROWS, k = W/1024;
       for (let q = 0; q < ROWS; q++) {
