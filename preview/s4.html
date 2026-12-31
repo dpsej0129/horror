@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>침실 세 개 미리보기</title>
+<style>
+:root{color-scheme:dark;--ink:#ddd5c2;--dim:#a0977f;--line:rgba(221,213,194,.24);--hot:#d6a468}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:#050504;color:var(--ink);overflow:hidden;overscroll-behavior:none;font:15px/1.5 "Apple SD Gothic Neo","Pretendard","Noto Sans KR","Malgun Gothic",sans-serif}
+#game{position:fixed;inset:0}
+button,select{font:inherit;color:var(--ink);background:rgba(12,11,9,.55);border:1px solid var(--line);border-radius:4px;padding:7px 13px;min-height:40px;cursor:pointer}
+button:hover{border-color:var(--ink)}button:focus-visible,select:focus-visible{outline:2px solid var(--hot);outline-offset:2px}button:disabled{opacity:.5}
+button[aria-pressed=true]{border-color:var(--hot);color:var(--hot)}button.primary{background:var(--hot);border-color:var(--hot);color:#17120b;font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+#bar{position:fixed;z-index:4;left:calc(12px + env(safe-area-inset-left));right:calc(12px + env(safe-area-inset-right));top:calc(12px + env(safe-area-inset-top));display:flex;flex-wrap:wrap;gap:8px 18px;pointer-events:none}#bar>*{pointer-events:auto}
+#bar span{align-self:center;color:var(--dim)}
+#menu{position:fixed;inset:0;z-index:5;overflow:auto;background:linear-gradient(90deg,rgba(5,5,4,.94),rgba(5,5,4,.74));padding:28px 24px calc(28px + env(safe-area-inset-bottom))}
+#menu>*{max-width:640px;margin-left:clamp(0px,5vw,72px)}
+h1{font-size:24px;font-weight:600;margin:0 0 4px}h2{font-size:13px;font-weight:600;color:var(--dim);margin:22px 0 8px}p{margin:0;color:var(--dim)}#start{margin-top:18px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:3px 16px;margin:0;color:var(--dim)}dt{color:var(--ink)}dd{margin:0}
+#progress{height:3px;background:var(--line);margin-top:16px}#progress i{display:block;height:100%;width:0;background:var(--hot)}
+#result{list-style:none;margin:10px 0 0;padding:0;font-variant-numeric:tabular-nums}#result .ok{color:#a9bd92}#result .bad{color:#e58a72}
+#log{position:fixed;z-index:3;left:12px;bottom:12px;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;color:#bdb59f;pointer-events:none;text-shadow:0 1px 2px #000;max-width:60vw}
+#subtitle{position:fixed;z-index:3;left:50%;bottom:16%;transform:translateX(-50%);text-shadow:0 1px 5px #000;pointer-events:none}
+.touch-only{display:none}@media (pointer:coarse){.touch-only{display:grid}.key-only{display:none}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="bar" hidden></div>
+<div id="log" hidden></div><div id="subtitle" hidden></div>
+<main id="menu">
+  <h1>침실 세 개 미리보기</h1>
+  <p id="status">벽지와 마루를 만드는 중</p>
+  <div id="progress"><i></i></div>
+  <div id="body" hidden>
+    <div id="start" class="row"></div>
+    <h2>조작</h2>
+    <dl class="key-only"><dt>W A S D</dt><dd>이동 (Shift 달리기, C 앉기)</dd><dt>마우스</dt><dd>둘러보기</dd><dt>E 또는 클릭</dt><dd>조사, 문 열기, 숨기</dd><dt>F</dt><dd>손전등</dd><dt>1 ~ 5</dt><dd>회차 바꾸기</dd><dt>Esc</dt><dd>메뉴</dd></dl>
+    <dl class="touch-only"><dt>왼쪽 화면</dt><dd>끌어서 이동, 멀리 끌면 달리기</dd><dt>오른쪽 화면</dt><dd>끌어서 둘러보기</dd><dt>버튼</dt><dd>조사, 손전등, 앉기</dd></dl>
+    <h2>회차</h2><div id="loops" class="row"></div>
+    <h2>방으로 가기</h2><div id="rooms" class="row"></div>
+    <h2>목표 이미지와 같은 시점</h2><div id="views" class="row"></div>
+    <h2>숨는 곳에서 본 시점</h2><div id="hides" class="row"></div>
+    <h2>설정과 점검</h2><div id="tools" class="row"></div><ul id="result"></ul>
+  </div>
+</main>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js"}}</script>
+<script type="module" src="./s4.js"></script>
+</body>
+</html>

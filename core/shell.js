@@ -25,20 +25,18 @@ export const HOUSE = Object.freeze({
     { id: 'living_hall',  kind: 'open', rooms: ['living', 'hall'],    axis: 'z', at: [-5.5, -5.5],    center: 3.3,   width: 1.4, height: 2.4 },
     { id: 'hall_entry',   kind: 'open', rooms: ['hall', 'entry'],     axis: 'z', at: [-14.2, -14.2],  center: 3.3,   width: 1.4, height: 2.4 },
     { id: 'door_jihun',   kind: 'door', rooms: ['hall', 'jihun'],     axis: 'x', at: [2.6, 2.5],      center: -8.6,  ...DOOR },
-    { id: 'door_dohyun',  kind: 'door', rooms: ['hall', 'dohyun'],    axis: 'x', at: [2.6, 2.5],      center: -12.6, ...DOOR },
+    { id: 'door_dohyun',  kind: 'door', rooms: ['hall', 'dohyun'],    axis: 'x', at: [2.6, 2.5],      center: -12.6, ...DOOR, swing: 168 }, // 벽에 붙을 만큼 열려 방 안을 가리지 않는다 (목표 이미지 08)
     { id: 'door_bath',    kind: 'door', rooms: ['hall', 'bath'],      axis: 'x', at: [4.0, 4.1],      center: -6.7,  ...DOOR },
     { id: 'door_board',   kind: 'door', rooms: ['hall', 'board'],     axis: 'x', at: [4.0, 4.1],      center: -9.1,  ...DOOR },
     { id: 'door_seoyeon', kind: 'door', rooms: ['hall', 'seoyeon'],   axis: 'x', at: [4.0, 4.1],      center: -11.6, ...DOOR },
     { id: 'door_front',   kind: 'door', rooms: ['entry', 'outside'],  axis: 'z', at: [-16.2, -16.4],  center: 3.3,   ...DOOR, iron: true },
   ],
-  // 창 위치는 공통 규칙에 없어 이 파일에서 정했다. side 는 방 기준 방위, center 는 그 벽을 따라간 월드 좌표.
+  // 창 위치는 공통 규칙에 없어 이 파일에서 정했다. 주방의 창은 방 모듈이 직접 만들고, 도현의 방과 욕실은 목표 이미지에 창이 없다.
+  // side 는 방 기준 방위, center 는 그 벽을 따라간 월드 좌표.
   windows: [
     { id: 'win_living',  room: 'living',  side: 'east', center: -2.75,  width: 4.3, sill: 0.08, height: 2.06, panes: 4, balcony: true },
-    { id: 'win_kitchen', room: 'kitchen', side: 'west', center: -2.2,   width: 1.3, sill: 1.10, height: 0.85, panes: 2 },
     { id: 'win_jihun',   room: 'jihun',   side: 'west', center: -7.65,  width: 1.5, sill: 0.85, height: 1.15, panes: 2 },
-    { id: 'win_dohyun',  room: 'dohyun',  side: 'west', center: -11.75, width: 1.5, sill: 0.85, height: 1.15, panes: 2 },
     { id: 'win_seoyeon', room: 'seoyeon', side: 'east', center: -12.25, width: 1.5, sill: 0.85, height: 1.15, panes: 2 },
-    { id: 'win_bath',    room: 'bath',    side: 'east', center: -6.7,   width: 0.6, sill: 1.55, height: 0.45, panes: 1 },
   ],
   spawn: { x: 3.4, z: -0.75, yaw: 0.45 }, // yaw 0 = 북쪽(-z), 양수 = 서쪽으로 돌아봄
 });
@@ -787,7 +785,7 @@ export function createShell(ctx, { surfaces = {}, hallFixtures = true, detail = 
       const da = Math.min(sd, se), db = Math.max(sd, se), st = JAMB + 0.013;
       B(u0 + JAMB, 0, da, u0 + st, y1 - JAMB, db, { c: 0.7 }); B(u1 - st, 0, da, u1 - JAMB, y1 - JAMB, db, { c: 0.7 });
       B(u0 + JAMB, y1 - st, da, u1 - JAMB, y1 - JAMB, db, { c: 0.7 });
-      doors.push(makeDoor(o, { pivot, leaf, w, h, t, hinge, closed, openDir, phi0, cross, sign }));
+      doors.push(makeDoor(o, { openAngle: o.swing ? THREE.MathUtils.degToRad(o.swing) : OPEN_ANGLE, pivot, leaf, w, h, t, hinge, closed, openDir, phi0, cross, sign }));
     }
     for (const m of batch.meshes(shellMat)) g.add(m);
   }
@@ -862,7 +860,7 @@ export function createShell(ctx, { surfaces = {}, hallFixtures = true, detail = 
     time += dt; night.uniforms.uTime.value = time;
     let changed = false;
     for (const door of doors) {
-      const goal = door.open ? OPEN_ANGLE : 0, diff = goal - door.angle;
+      const goal = door.open ? door.openAngle : 0, diff = goal - door.angle;
       door.moving = Math.abs(diff) > 1e-4;
       if (door.moving) {
         const want = Math.sign(diff)*Math.min(2.3, 0.35 + Math.abs(diff)*3.2);
@@ -886,7 +884,7 @@ export function createShell(ctx, { surfaces = {}, hallFixtures = true, detail = 
   // 저장 불러오기 등에서 즉시 맞출 때
   function setDoor(id, open) {
     const door = doorById[id]; if (!door) return;
-    door.open = !!open; door.angle = open ? OPEN_ANGLE : 0; door.speed = 0; door.place(door.angle);
+    door.open = !!open; door.angle = open ? door.openAngle : 0; door.speed = 0; door.place(door.angle);
     state.doors[id] = !!open;
   }
 

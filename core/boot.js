@@ -7,15 +7,16 @@ export const SYSTEM_FILES = [
 ];
 const ROOT = new URL('..', import.meta.url);
 
-async function load(path) {
+async function load(path, modules) {
+  if (modules) return modules[path] ?? null; // 한 파일로 묶은 판
   const url = new URL(path, ROOT).href;
   try { if (!(await fetch(url, { method: 'HEAD', cache: 'no-store' })).ok) return null; } catch { return null; }
   try { return await import(url); } catch (err) { console.error(`[boot] ${path}`, err); return null; } // 하나가 깨져도 나머지는 실행한다
 }
 
 // 결과: { rooms: [등록된 파일], systems: [...], missing: [...] }
-export async function loadModules(engine, { rooms = ROOM_FILES, systems = SYSTEM_FILES } = {}) {
-  const found = await Promise.all([...rooms, ...systems].map(async (path) => [path, await load(path)]));
+export async function loadModules(engine, { rooms = ROOM_FILES, systems = SYSTEM_FILES, modules = null } = {}) {
+  const found = await Promise.all([...rooms, ...systems].map(async (path) => [path, await load(path, modules)]));
   const result = { rooms: [], systems: [], missing: [] };
   for (const [path, mod] of found) {
     try {

@@ -36,6 +36,9 @@ export const DEFAULT_SETTINGS = Object.freeze({
   fov: 66,              // 세로 화각(도)
   brightness: 1,        // 0.6 ~ 1.6
   volume: 1,            // 소리 담당 모듈이 읽는다
+  subtitleSize: 1,      // 자막 크기 배율
+  reduceFlashing: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches, // 점멸 줄이기
+  reduceScares: false,  // 점프스케어 줄이기
 });
 
 export function createState(events, { storageKey = 'horror' } = {}) {

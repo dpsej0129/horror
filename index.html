@@ -8,9 +8,9 @@
 html,body{margin:0;height:100%;background:#050504;color:#ddd5c2;overflow:hidden;overscroll-behavior:none;font:16px/1.5 "Apple SD Gothic Neo","Pretendard","Noto Sans KR","Malgun Gothic",sans-serif}
 #game{position:fixed;inset:0}
 #start{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(5,5,4,.86)}
-#start[hidden]{display:none}h1{font-size:32px;font-weight:600;margin:0}p{margin:0;color:#9b927f}
-button{font:inherit;color:inherit;min-width:180px;min-height:46px;border:1px solid rgba(221,213,194,.35);border-radius:4px;background:rgba(221,213,194,.06);cursor:pointer}
-button:focus-visible{outline:2px solid #d6a468;outline-offset:2px}
+#start[hidden]{display:none}#start h1{font-size:32px;font-weight:600;margin:0}#start p{margin:0;color:#9b927f}
+#start button{font:inherit;color:inherit;min-width:180px;min-height:46px;border:1px solid rgba(221,213,194,.35);border-radius:4px;background:rgba(221,213,194,.06);cursor:pointer}
+#start button:focus-visible{outline:2px solid #d6a468;outline-offset:2px}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js"}}</script>
 </head>
@@ -18,24 +18,8 @@ button:focus-visible{outline:2px solid #d6a468;outline-offset:2px}
 <div id="game"></div>
 <main id="start"><h1>열 시 십 분</h1><p id="status">불러오는 중</p></main>
 <script type="module">
-// 게임 시작점. ui/menu.js 가 createSystem 을 내보내면 시작 화면은 그쪽이 맡고, 없으면 아래의 간단한 화면을 쓴다.
-const start = document.querySelector('#start'), status = document.querySelector('#status');
-try {
-  const [{ createEngine }, { loadModules, loopFromURL }] = await Promise.all([import('./core/engine.js'), import('./core/boot.js')]);
-  const engine = await createEngine({ container: document.querySelector('#game'), onProgress: (v) => { status.textContent = `불러오는 중 ${Math.round(v*100)}%`; } });
-  window.engine = engine;
-  const loaded = await loadModules(engine), loop = loopFromURL();
-  window.loaded = loaded;
-  engine.start();
-  if (loaded.systems.includes('ui/menu.js')) start.hidden = true;
-  else {
-    engine.events.emit('ui:open'); status.hidden = true;
-    const button = (text, run) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.onclick = () => { start.hidden = true; engine.events.emit('ui:close'); run(); engine.player.requestLook(); }; start.append(b); };
-    if (!loop && engine.hasSave()) button('이어하기', () => engine.loadGame());
-    button(loop ? `${loop}회차부터 시작` : '시작', () => engine.newGame({ loop: loop ?? 1 }));
-  }
-  window.ready = true;
-} catch (err) { console.error(err); status.textContent = `실행하지 못했습니다: ${err.message}`; window.ready = 'fail'; }
+// 시작 코드는 core/main.js 에 있다. 배포 파일은 tools/bundle.mjs 가 아래 줄을 모든 코드로 바꿔 만든다.
+import('./core/main.js').then((m) => m.main()).catch((err) => { console.error(err); document.querySelector('#status').textContent = `불러오지 못했습니다. 인터넷 연결을 확인해 주세요. (${err.message})`; window.ready = 'fail'; });
 </script>
 </body>
 </html>

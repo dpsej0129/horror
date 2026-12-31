@@ -48,11 +48,13 @@ export async function runWalkCheck(engine, { onLine = () => {} } = {}) {
   line('현관문 잠김', near && !front.open && front.angle === 0);
 
   // 벽에 비벼 보기: 모든 방의 둘레로 밀어붙여도 밖으로 나가지 않아야 한다
+  const extras = [...engine.rooms.values()].flatMap((r) => (r.extraArea?.[state.loop] ? [r.extraArea[state.loop]] : [])); // 5회차에 늘어난 거실처럼 공통 좌표에 없는 자리
+  const inExtra = (q) => extras.some((a) => q.x > a.x[0] - 0.05 && q.x < a.x[1] + 0.05 && q.z > a.z[0] - 0.05 && q.z < a.z[1] + 0.05);
   let out = 0;
   for (const r of Object.values(house.rooms)) {
     for (let k = 0; k < 16; k++) {
       p.teleport((r.x[0] + r.x[1])/2, (r.z[0] + r.z[1])/2, k/16*Math.PI*2); p.virtual.z = -1; p.virtual.run = true; wait(70);
-      if (!engine.roomAt(p.position.x, p.position.z, 0.05)) out++;
+      if (!engine.roomAt(p.position.x, p.position.z, 0.05) && !inExtra(p.position)) out++;
     }
     halt(); p.virtual.run = false; await pause();
   }

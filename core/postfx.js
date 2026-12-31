@@ -16,20 +16,21 @@ float zAt(vec2 uv){ return lin(textureLod(tDepth, uv, 0.0).r); }
 vec3 vp(vec2 uv, float z){ return vec3((uv*2.0 - 1.0)*uTan*z, -z); }
 float ign(vec2 p){ return fract(52.9829189*fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 void main(){
-  float z = zAt(vUv); vec3 p = vp(vUv, z);
+  // 절반 해상도로 그리므로 깊이는 화소 한가운데에서 읽는다. 사이를 읽으면 비스듬한 벽에 줄무늬가 생긴다
+  vec2 uv = (floor(vUv/uTexel) + 0.5)*uTexel; float z = zAt(uv); vec3 p = vp(uv, z);
   float ao = 1.0;
 #if AO_SAMPLES > 0
   if (z > 0.42 && z < 18.0){ // 손에 든 물건과 먼 곳은 건너뛴다
     vec2 dx = vec2(uTexel.x, 0.0), dy = vec2(0.0, uTexel.y);
-    vec3 r = vp(vUv + dx, zAt(vUv + dx)) - p, l = p - vp(vUv - dx, zAt(vUv - dx));
-    vec3 u = vp(vUv + dy, zAt(vUv + dy)) - p, d = p - vp(vUv - dy, zAt(vUv - dy));
+    vec3 r = vp(uv + dx, zAt(uv + dx)) - p, l = p - vp(uv - dx, zAt(uv - dx));
+    vec3 u = vp(uv + dy, zAt(uv + dy)) - p, d = p - vp(uv - dy, zAt(uv - dy));
     vec3 ddx = abs(r.z) < abs(l.z) ? r : l, ddy = abs(u.z) < abs(d.z) ? u : d;
     vec3 n = normalize(cross(ddx, ddy));
     float phi = ign(gl_FragCoord.xy + uFrame*5.588238)*6.2831853, sum = 0.0;
     float R = 0.34; vec2 rad = min(R/(z*uTan)*0.5, vec2(0.22));
     for (int i = 0; i < AO_SAMPLES; i++){
       float t = (float(i) + 0.5)/float(AO_SAMPLES), a = float(i)*2.3999632 + phi;
-      vec2 q = vUv + vec2(cos(a), sin(a))*rad*(t*t*0.9 + 0.05);
+      vec2 q = uv + vec2(cos(a), sin(a))*rad*(t*t*0.9 + 0.05);
       vec3 v = vp(q, zAt(q)) - p; float vv = dot(v, v);
       sum += max(dot(v, n) - 0.004*z - 0.003, 0.0)/(vv + 0.010)*smoothstep(R*R*2.2, R*R*0.4, vv);
     }
