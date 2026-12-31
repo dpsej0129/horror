@@ -177,8 +177,8 @@ export const WALLPAPER_DEFS = {
   wallpaperBead: { desc: '가는 줄과 작은 꽃 벽지 (도현의 방). 이음매 53cm', size: [ROLL*2, H], res: 1, tall: 2, max: 1536, normal: 1, seed: 7, print: true, glsl: print('wallpaperBead', PATTERN_BEAD, [0.745, 0.728, 0.665], [0.700, 0.680, 0.605]) },
 };
 export const WALLPAPER_LAYERS = {
-  wallpaperFiber: { size: [FIBER, FIBER], res: 1, max: 1024, normal: 1, glsl: FIBERS },
-  wallpaperAge: { size: AGE, res: 2, tall: 0.5, max: 3072, normal: 1, age: true, glsl: AGEING },
+  wallpaperFiber: { size: [FIBER, FIBER], res: 1, max: 1024, aniso: 4, normal: 1, glsl: FIBERS },
+  wallpaperAge: { size: AGE, res: 2, tall: 0.5, max: 3072, aniso: 2, normal: 1, age: true, glsl: AGEING },
 };
 
 // 굽기 두 번째 단계: 섬유는 [기울기, 밝기, AO] 한 장으로, 낡은 흔적은 값과 기울기 두 장으로 정리한다.
@@ -218,14 +218,18 @@ vec2 wG; float wAO, wRough, wSheen; // 색을 정하면서 구한 기울기, 그
 
 const COLOR = /* glsl */`{
   vec2 wu = vWu, wa = vWa; float px = max(max(fwidth(wu.x), fwidth(wu.y)), 1e-5), aa = px*0.7;
-  vec4 A = texture2D(uAgeA, wa*vec2(${(1/AGE[0]).toFixed(6)}, ${(1/AGE[1]).toFixed(6)})), B = texture2D(uAgeB, wa*vec2(${(1/AGE[0]).toFixed(6)}, ${(1/AGE[1]).toFixed(6)})) - 0.5;
-#ifndef WALL_LITE
-  { // 같은 얼룩이 다시 나오지 않게, 크기가 다르고 좌우가 뒤집힌 자리와 번갈아 쓴다
-    float k = smoothstep(0.42, 0.58, texture2D(uWNoise, vec2(wa.x*0.061, 0.37)).r); vec2 wb = vec2(3.71 - wa.x*0.83, wa.y)*vec2(${(1/AGE[0]).toFixed(6)}, ${(1/AGE[1]).toFixed(6)});
-    vec4 A2 = texture2D(uAgeA, wb), B2 = texture2D(uAgeB, wb) - 0.5; B2.xz *= -0.83; A = mix(A, A2, k); B = mix(B, B2, k);
+  const vec2 AS = vec2(${(1/AGE[0]).toFixed(6)}, ${(1/AGE[1]).toFixed(6)}); vec2 a1 = wa*AS; vec4 A, B;
+#ifndef WALL_LONG
+  A = texture2D(uAgeA, a1); B = texture2D(uAgeB, a1) - 0.5;
+#else
+  { // 흔적 한 장(8.48m)보다 긴 벽: 같은 얼룩이 다시 나오지 않게, 크기가 다르고 좌우가 뒤집힌 자리와 번갈아 쓴다. 섞이는 곳에서만 둘 다 읽는다
+    float k = smoothstep(0.42, 0.58, texture2D(uWNoise, vec2(wa.x*0.061, 0.37)).r); vec2 a2 = vec2(3.71 - wa.x*0.83, wa.y)*AS, gx = dFdx(a1), gy = dFdy(a1); const vec2 F = vec2(-0.83, 1.0);
+    if (k < 0.999) { A = textureGrad(uAgeA, a1, gx, gy); B = textureGrad(uAgeB, a1, gx, gy) - 0.5; }
+    if (k > 0.001) { vec4 A2 = textureGrad(uAgeA, a2, gx*F, gy*F), B2 = textureGrad(uAgeB, a2, gx*F, gy*F) - 0.5; B2.xz *= -0.83; if (k < 0.999) { A = mix(A, A2, k); B = mix(B, B2, k); } else { A = A2; B = B2; } }
   }
 #endif
-  vec4 n1 = texture2D(uWNoise, wa*vec2(5.3, 4.1)), n2 = texture2D(uWNoise, wa*vec2(0.93, 0.71) + 0.37), fb = texture2D(uFiber, wu*${(1/FIBER).toFixed(5)});
+  B.xz *= sign(dFdx(wa.x)*dFdx(wu.x) + dFdy(wa.x)*dFdy(wu.x));                             // 좌우를 뒤집어 읽는 벽은 기울기도 뒤집는다
+  vec4 n1 = texture2D(uWNoise, wa*vec2(5.3, 4.1)), n2 = texture2D(uWNoise, wa*vec2(0.93, 0.71) + 0.37), fb = texture2D(uFiber, wu*${(1/FIBER).toFixed(5)}), st = texture2D(uWNoise, vec2(wa.x*3.9 + 0.2, wa.y*0.21 + 0.2)); // st: 세로로 길게 쓸린 결
   vec4 orm = texture2D(roughnessMap, vRoughnessMapUv), nm = texture2D(normalMap, vNormalMapUv);
   vec2 fg = (fb.xy - 0.5)*2.0, gT = B.xy*${GT.toFixed(1)}, gH = B.zw*${GH.toFixed(1)};
   vec2 gPaper = -(nm.xy*2.0 - 1.0)/max(nm.z*2.0 - 1.0, 0.3)*vec2(1.0) - fg;
@@ -236,8 +240,8 @@ const COLOR = /* glsl */`{
   float keep = wsat(uSheet.x + cloud*min(uSheet.x*1.1, 0.75));
   vec3 c = diffuseColor.rgb/mix(vec3(1.0), uInk, ink)*mix(vec3(1.0), uInk, ink*keep);
   c *= 0.74 + 0.52*fb.z;                                                                  // 섬유
-  c *= mix(uTone, vec3(1.06, 1.05, 1.03), smoothstep(-0.75, 0.60, cloud*0.70 + (texture2D(uWNoise, wa*vec2(0.37, 0.21) + 0.13).r - 0.5)*0.9 + (n2.r - 0.5)*0.22)); // 멀리서 보이는 고르지 않은 바랜 자리
-  c *= 0.86 + 0.28*texture2D(uWNoise, vec2(wa.x*5.1 + 0.2, wa.y*0.33)).r;                 // 세로로 쓸린 결
+  c *= mix(uTone, vec3(1.06, 1.05, 1.03), smoothstep(-0.75, 0.60, cloud*0.90 + (st.g - 0.5)*0.30 + (n2.r - 0.5)*0.22)); // 멀리서 보이는 고르지 않은 바랜 자리
+  c *= 0.90 + 0.20*st.r;                 // 세로로 쓸린 결
   float nick = smoothstep(0.755, 0.80, n1.a*0.55 + n2.r*0.15 + n1.r*0.15 + fb.z*0.15)*smoothstep(0.52, 0.66, n2.g); c *= 1.0 - 0.55*nick*wsat(uWear.w); // 자잘한 흠집
   float fox = smoothstep(0.66, 0.80, n1.a*0.55 + n2.g*0.45); c *= mix(vec3(1.0), vec3(0.66, 0.50, 0.31), fox*0.22*wsat(uWear.w*1.6));
   wRough = orm.g; wSheen = 0.0; wAO = nm.a*mix(1.0, fb.a, 0.8); float flat_ = 1.0;
@@ -246,8 +250,8 @@ const COLOR = /* glsl */`{
   /* 겉지만 얇게 벗겨진 자리: 색은 조금만 다르고, 얇은 턱이 가장자리에 그늘과 빛을 만든다 */
   float skin = 0.0; vec2 gSkin = vec2(0.0);
   if (uSkin > 0.0) {
-    vec4 n3 = texture2D(uWNoise, wa*vec2(1.90, 0.66) + vec2(0.21, 0.55)); float sf = A.a*0.20 + A.r*0.18 + n3.g*0.36 + n3.r*0.12 + n1.r*0.10 + n1.a*0.04 + (fb.z - 0.5)*0.030; vec2 du = dFdx(wu), dv = dFdy(wu); float dx = dFdx(sf), dy = dFdy(sf), det = du.x*dv.y - du.y*dv.x;
-    vec2 gs = vec2(dx*dv.y - dy*du.y, dy*du.x - dx*dv.x)/(abs(det) < 1e-12 ? 1e-12 : det); float gl = max(length(gs), 0.35), ds = (sf - mix(0.68, 0.45, uSkin))/gl; vec2 sd_ = gs/gl;
+    vec4 n3 = texture2D(uWNoise, wa*vec2(1.90, 0.66) + vec2(0.21, 0.55)); float sf = A.a*0.20 + A.r*0.18 + n3.g*0.36 + n3.r*0.12 + n1.r*0.12 + n1.a*0.02 + (fb.z - 0.5)*0.008; vec2 du = dFdx(wu), dv = dFdy(wu); float dx = dFdx(sf), dy = dFdy(sf), det = du.x*dv.y - du.y*dv.x;
+    vec2 gs = vec2(dx*dv.y - dy*du.y, dy*du.x - dx*dv.x)/(abs(det) < 1e-12 ? 1e-12 : det); float gl = max(length(gs), 0.55), ds = (sf - mix(0.68, 0.45, uSkin))/gl; vec2 sd_ = gs/gl;
     skin = smoothstep(-aa, aa, ds); float rimS = exp(-abs(ds)/(0.0006 + px*0.50))*min(1.0, 0.0026/px)*smoothstep(0.42, 0.72, n1.b*0.7 + n2.a*0.5), topS = wsat(0.30 - 0.80*sd_.y + 0.35*sd_.x), under = exp(-max(ds, 0.0)/0.0035)*skin*wsat(0.55 - 0.65*sd_.y)*min(1.0, 0.006/px);
     float bare = 0.35 + 0.65*smoothstep(0.35, 0.60, n2.a); // 자리마다 벗겨진 깊이가 다르다
     c = mix(c, diffuseColor.rgb*mix(vec3(1.0), uInk, ink*keep*0.35)*vec3(0.98, 0.93, 0.84)*(0.70 + 0.45*fb.z)*mix(1.02, 0.84, bare), skin*0.55); c *= 1.0 - (0.62*topS - 0.10*(1.0 - topS))*rimS - 0.24*under; wAO *= 1.0 - 0.25*under - 0.2*rimS*topS;
@@ -262,7 +266,7 @@ const COLOR = /* glsl */`{
   wRough = mix(wRough, 0.70, wet*0.75); wRough = mix(wRough, 0.95, wsat(rim)*0.6); wSheen = wet*(1.0 - 0.6*wsat(rim));
 
   /* 때: 바닥과 천장 가까이의 먼지, 세로로 번진 줄, 손이 자주 닿은 자리 */
-  float lowD = exp(-wa.y/0.30), topD = exp(-(2.4 - wa.y)/0.22), streak = texture2D(uWNoise, vec2(wa.x*2.9, wa.y*0.13 + 0.2)).b;
+  float lowD = exp(-wa.y/0.30), topD = exp(-(2.4 - wa.y)/0.22), streak = st.b;
   c *= mix(vec3(1.0), vec3(0.50, 0.43, 0.32), wsat((lowD*0.85 + topD*0.60)*(0.45 + n2.r*0.9)*uWear.w));
   c *= mix(vec3(1.0), vec3(0.62, 0.56, 0.45), smoothstep(0.52, 0.80, streak + cloud*0.12)*uWear.w*0.62);
 #ifndef WALL_FLAP
@@ -303,15 +307,15 @@ const COLOR = /* glsl */`{
   float sd = wu.x - sid*${ROLL} + (s1.a - 0.5)*0.004 + (s2.g - 0.5)*0.0022, asd = abs(sd), side = fract(sin(sid*12.99)*43758.5) > 0.5 ? 1.0 : -1.0;
   float open_ = smoothstep(0.66 - 0.30*uSheet.y, 0.92 - 0.34*uSheet.y, s1.g*0.80 + s2.r*0.26)*step(0.001, uSheet.y);
   float gap = open_*open_*(0.0008 + 0.0060*s2.b)*uSheet.y - 0.0006, near_ = sign(sd)*side > 0.0 ? 1.0 : 0.35;
-  if (gap - asd > d) { d = gap - asd; td = vec2(-sign(sd), 0.0); lift = 0.5 + open_; }
+  gap *= min(1.0, 0.0030/px); if (gap - asd > d) { d = gap - asd; td = vec2(-sign(sd), 0.0); lift = 0.5 + open_; }
   float curl = open_*exp(-max(asd - gap, 0.0)/0.011)*near_;
-  float far_ = min(1.0, 0.0022/px), line = (1.0 - smoothstep(0.0002, 0.0009 + px, asd))*far_, lap = sd*side; // lap > 0 쪽 종이가 위로 겹쳐 있다
+  float far_ = min(1.0, 0.0017/px), line = (1.0 - smoothstep(0.0, 0.0010 + px*1.5, asd))*far_, lap = sd*side; // lap > 0 쪽 종이가 위로 겹쳐 있다
   float worn = smoothstep(0.30, 0.62, s2.r*0.55 + s1.r*0.45), edge = exp(-abs(lap - 0.0014)/(0.0008 + px*0.5))*far_*worn, under_ = exp(-max(-lap, 0.0)/0.0035)*step(lap, 0.0)*min(1.0, 0.005/px);
   c *= 1.0 - (0.30 + 0.62*worn)*line; c *= 1.0 + 0.10*edge*(0.3 + s2.b) - (0.12 + 0.20*open_)*under_; wAO *= 1.0 - 0.4*line - 0.25*under_;
   wG.x += -side*exp(-abs(lap - 0.0008)/0.0012)*0.30*min(1.0, 0.003/px);
   c *= 1.0 + 0.16*curl*near_ - 0.30*open_*exp(-max(asd - gap, 0.0)/0.007)*(1.0 - near_);
 
-  float torn = smoothstep(-aa, aa, d), wide = 0.0015 + 0.020*n1.g*n1.g + 0.10*smoothstep(0.62 - 0.45*uSheet.w, 0.74 - 0.45*uSheet.w, n2.g*0.55 + n1.a*0.25 + A.a*0.20);
+  float torn = smoothstep(-aa*1.3, aa*1.3, d), wide = 0.0015 + 0.020*n1.g*n1.g + 0.10*smoothstep(0.62 - 0.45*uSheet.w, 0.74 - 0.45*uSheet.w, n2.g*0.55 + n1.a*0.25 + A.a*0.20);
   float deep = smoothstep(-aa, aa, d - wide)*torn, inner = torn - deep;
   float lip = exp(min(d, 0.0)/0.0075)*(1.0 - torn)*lift*min(1.0, 0.012/px), fray = smoothstep(0.30, 0.70, n1.a*0.6 + n2.b*0.4 + td.y*0.25), rimE = (1.0 - smoothstep(0.0004, 0.0008 + 0.0070*fray*n1.b + px*0.5, d))*step(-0.0012, d)*fray*min(1.0, 0.004/px);
   /* 드러난 속지와 회벽 */
@@ -355,7 +359,7 @@ function inject(shader, uniforms, extra, head) {
 // 값은 [처음, 가장 나빠졌을 때]. 회차가 정하는 ruin(0~1)으로 사이를 잇는다.
 const LOOK = {
   pattern: 'wallpaper', paper: [1, 1, 1], tone: [0.86, 0.84, 0.78], keep: [0.62, 0.40], tear: [0.10, 0.62], water: [0.42, 0.72], mold: [0.18, 0.78], dirt: [0.55, 0.95], seam: [0.55, 1.0],
-  relief: 1.45, inner: 0.30, skin: [0.30, 0.55], plaster: [0.300, 0.265, 0.200], back: [0.560, 0.530, 0.440], stain: [0.72, 0.58, 0.36],
+  relief: 1.45, inner: 0.30, skin: [0.30, 0.55], long: false, plaster: [0.300, 0.265, 0.200], back: [0.560, 0.530, 0.440], stain: [0.72, 0.58, 0.36],
 };
 // rips, hands 는 골격이 바르는 벽에만 쓴다. 벽(wall: 방 안에서 본 방위)과 월드 좌표로 자리를 정한다. 자리는 목표 이미지에서 눈에 띄는 곳이다
 export const WALL_LOOKS = {
@@ -372,7 +376,7 @@ export const WALL_LOOKS = {
     ],
   },
   hall: {
-    pattern: 'wallpaperHall', paper: [1.05, 1.06, 1.14], tone: [0.84, 0.83, 0.79], keep: [1.25, 0.80], tear: [0.06, 0.58], water: [0.30, 0.66], mold: [0.50, 0.88], dirt: [0.62, 1.0], seam: [0.35, 0.95], plaster: [0.285, 0.280, 0.245],
+    long: true, pattern: 'wallpaperHall', paper: [1.05, 1.06, 1.14], tone: [0.84, 0.83, 0.79], keep: [1.25, 0.80], tear: [0.06, 0.58], water: [0.30, 0.66], mold: [0.50, 0.88], dirt: [0.62, 1.0], seam: [0.35, 0.95], plaster: [0.285, 0.280, 0.245],
     rips: [
       { wall: 'west', u: -7.92, y: 0.40, w: 0.26, h: 0.52, hinge: 2 }, { wall: 'east', u: -7.36, y: 0.46, w: 0.20, h: 0.62, hinge: 2 }, { wall: 'west', u: -9.24, y: 1.90, w: 0.10, h: 0.44, hinge: 2 }, { wall: 'east', u: -5.98, y: 2.04, w: 0.16, h: 0.30, hinge: 1 }, { wall: 'west', u: -11.92, y: 0.36, w: 0.22, h: 0.46, hinge: 2 }, { wall: 'east', u: -10.40, y: 0.42, w: 0.28, h: 0.50, hinge: 2 }, { wall: 'east', u: -12.62, y: 2.04, w: 0.22, h: 0.46, hinge: 2 }, { wall: 'east', u: -12.42, y: 0.78, w: 0.20, h: 0.42, hinge: 1 },
       { wall: 'west', u: -6.25, y: 1.84, w: 0.24, h: 0.52, hinge: -1, from: 0.48 }, { wall: 'east', u: -8.30, y: 1.22, w: 0.24, h: 0.58, hinge: -1, from: 0.48 }, { wall: 'west', u: -10.55, y: 1.10, w: 0.06, h: 0.70, hinge: 0, side: 1, from: 0.48 },
@@ -404,7 +408,7 @@ export const WALL_LOOKS = {
   // 엔딩의 현관(목표 이미지 12): 무늬가 다 바래 새벽빛에 누런 회벽처럼 보인다
   dawn: { skin: [0.42, 0.42], paper: [0.95, 0.835, 0.765], tone: [0.93, 0.90, 0.86], keep: [0.0, 0.0], tear: [0.48, 0.48], water: [0.22, 0.22], mold: [0.0, 0.0], dirt: [0.22, 0.22], seam: [0.80, 0.80], relief: 1.15, inner: 1.0, plaster: [0.46, 0.37, 0.27], back: [0.52, 0.42, 0.32], stain: [0.78, 0.64, 0.46] },
   // 5회차의 늘어난 거실(목표 이미지 02): 푸른 잿빛, 천장 밑으로 크게 늘어진 종이와 검은 곰팡이
-  stretch: { paper: [0.72, 0.735, 0.83], tone: [0.76, 0.77, 0.80], keep: [0.62, 0.62], tear: [0.50, 0.50], water: [0.60, 0.60], mold: [0.72, 0.72], dirt: [1.0, 1.0], seam: [0.90, 0.90], plaster: [0.20, 0.185, 0.165], back: [0.33, 0.32, 0.305] },
+  stretch: { long: true, paper: [0.72, 0.735, 0.83], tone: [0.76, 0.77, 0.80], keep: [0.62, 0.62], tear: [0.50, 0.50], water: [0.60, 0.60], mold: [0.72, 0.72], dirt: [1.0, 1.0], seam: [0.90, 0.90], plaster: [0.20, 0.185, 0.165], back: [0.33, 0.32, 0.305] },
 };
 
 /* ------------------------------------------------------------------ 벽면과 종이 조각 */
@@ -420,7 +424,7 @@ export class WallSheet {
   // hands: 손때 { u, y, w, h, k }
   // off: 무늬 시작점, seed: 낡은 흔적의 자리, map(u, y): 휜 벽의 실제 위치, normal/run: 비스듬한 벽의 법선과 길이 비율, ao(u, y): 구석의 그늘, tint: 벽마다 다른 색조 [r, g, b] 또는 (u, y) => [r, g, b]
   wall({ axis, at, n, u, y = [0, H], holes = [], rips = [], hands = [], off = 0, seed = wallCount++, map = null, ao = () => 1, tint = null, normal = null, run = 1, step = 0.6, stepY = 0.5 }) {
-    const [lo, hi] = u, flip = axis === 'x' ? -n : n, age = Math.round(seed*37 + 3)*ROLL; // age: 이음매 자리는 맞춘 채 벽마다 멀리 떨어진 곳을 읽는다
+    const [lo, hi] = u, flip = axis === 'x' ? -n : n, age = Math.round(seed*37 + 3)*ROLL, mir = seed & 1 ? -1 : 1; // 이음매 자리는 맞춘 채 벽마다 멀리 떨어진 곳을 읽고, 이웃한 벽은 좌우를 뒤집는다
     // 방 안에서 볼 때 u 가 오른쪽으로 늘어나게 해 글자나 무늬가 뒤집히지 않는다
     const M = 0.05;
     rips = rips.map((r) => { // 이음매에 붙은 조각은 가장 가까운 이음매로 옮긴다
@@ -435,13 +439,13 @@ export class WallSheet {
       const rip = rips.find((r) => Math.abs(um - r.u) < r.w/2 + M && Math.abs(ym - r.y) < r.h/2 + M), k = this.p.length/3;
       for (const [a, b] of [[u0, y0], [u1, y0], [u1, y1], [u0, y1]]) {
         const P = pos(a, b), v = ao(a, b), t = T(a, b), U = a*flip*run + off;
-        this.p.push(...P); this.n.push(...nor); this.uv.push(U, P[1]); this.c.push(v*t[0], v*t[1], v*t[2]); this.a.push(U + age, P[1]);
+        this.p.push(...P); this.n.push(...nor); this.uv.push(U, P[1]); this.c.push(v*t[0], v*t[1], v*t[2]); this.a.push(mir*U + age, P[1]);
         if (rip) this.r.push((a - rip.u)*flip, b - rip.y, rip.w/2, rip.h/2); else this.r.push(0, 0, 0, 0);
         this.k.push(rip?.taper ?? 0.5, rip ? rip.hinge || 0.25*rip.side : 1, rip?.from ?? 0, hand(a, b));
       }
       if (flip > 0) this.i.push(k, k + 1, k + 2, k, k + 2, k + 3); else this.i.push(k, k + 2, k + 1, k, k + 3, k + 2);
     }
-    rips.forEach((r, k) => { if (r.sheet) this.curls.push({ from: r.from, place: { axis, at: axis === 'x' ? pos(r.u, r.y)[0] : pos(r.u, r.y)[2], n, u: r.u, y: pos(r.u, r.y)[1] }, shape: { ...r, u: r.u*flip*run, off, age, seed: r.seed ?? seed*7 + k + 1 } }); });
+    rips.forEach((r, k) => { if (r.sheet) this.curls.push({ from: r.from, place: { axis, at: axis === 'x' ? pos(r.u, r.y)[0] : pos(r.u, r.y)[2], n, u: r.u, y: pos(r.u, r.y)[1] }, shape: { ...r, u: r.u*flip*run, off, age, mir, seed: r.seed ?? seed*7 + k + 1 } }); });
     return this;
   }
   build() {
@@ -470,7 +474,7 @@ function grid(lo, hi, extra, step, near) {
 
 /* 말려 올라간 종이 조각. 벽을 마주 볼 때 x 오른쪽, y 위, z 앞이고 원점은 찢긴 자리의 가운데다 */
 // hinge: 1 위에 붙어 돌돌 말려 올라감, -1 아래에 붙어 앞으로 넘어와 늘어짐, 0 옆(이음매)에 붙어 세로로 말림
-export function paperCurl({ u = 0, y = 1, w = 0.2, h = 0.3, hinge = 1, taper = 0.5, turn = null, length = 0.92, side = 1, seed = 1, off = 0, age = 0, nx = 8, ny = 22 }) {
+export function paperCurl({ u = 0, y = 1, w = 0.2, h = 0.3, hinge = 1, taper = 0.5, turn = null, length = 0.92, side = 1, seed = 1, off = 0, age = 0, mir = 1, nx = 8, ny = 22 }) {
   const P = [], U = [], C = [], A = [], I = [], hash = (k) => { const v = Math.sin(k*127.1 + seed*311.7)*43758.5453; return v - Math.floor(v); };
   const wave = (t, f, s) => { const x = t*f + s*7.3, i = Math.floor(x), r = x - i, e = r*r*(3 - 2*r); return hash(i + s*31) + (hash(i + 1 + s*31) - hash(i + s*31))*e; };
   const lean = (hash(3) - 0.5)*0.30, cone = hash(5) < 0.5 ? 1 : -1, T = turn ?? (hinge > 0 ? 6.4 : hinge < 0 ? 3.0 : 3.4), cols = hinge ? nx : Math.max(5, nx - 1), rows = ny;
@@ -494,7 +498,7 @@ export function paperCurl({ u = 0, y = 1, w = 0.2, h = 0.3, hinge = 1, taper = 0
       const lens = Math.max(0.03, 1 - (2*v - 1)**2)**0.6, k = lens*(0.72 + 0.40*wave(v, 5, 2)), f = T*k + 1e-3, s = w*lens*(0.86 + 0.28*wave(v, 7, 3))*t, R = w*lens/f;
       x = side*(R*Math.sin(f*s/(w*lens)) - w/2); z = 0.0012 + R*(1 - Math.cos(f*s/(w*lens))); yy = (v - 0.5)*h; ou = side*(s - w/2); oy = yy; shade = 0.66 + 0.34*t;
     }
-    P.push(x, yy, z); U.push(u + off + ou, y + oy); A.push(u + off + age + ou, y + oy); C.push(shade, shade, shade);
+    P.push(x, yy, z); U.push(u + off + ou, y + oy); A.push(mir*(u + off + ou) + age, y + oy); C.push(shade, shade, shade);
     if (j < rows && i < cols) { const k = j*(cols + 1) + i, a = k, b = k + 1, c = k + cols + 1, d = c + 1; if ((hinge > 0 || !hinge && side < 0)) I.push(a, c, b, b, c, d); else I.push(a, b, c, b, d, c); }
   }
   const g = new THREE.BufferGeometry(), n = P.length/3; g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('aAge', new THREE.Float32BufferAttribute(A, 2));
@@ -514,7 +518,7 @@ export function mergeSheets(list) {
 
 /* ------------------------------------------------------------------ 재질과 회차 */
 
-export function createWallpaper({ variant, fiber, age, noise, lite = false }) {
+export function createWallpaper({ variant, fiber, age, noise }) {
   const looks = new Map(), V3 = (a) => new THREE.Vector3(...a), mix = (r, k) => r[0] + (r[1] - r[0])*k;
   // 방 하나의 벽지. set(ruin) 으로 회차에 맞춰 나빠진다. 같은 방의 벽과 종이 조각이 값을 함께 쓴다
   function look(id) {
@@ -538,8 +542,8 @@ export function createWallpaper({ variant, fiber, age, noise, lite = false }) {
       // kind: 'wall' | 'curl'. extra 는 색 단계 뒤에 붙는 GLSL 이고 key 가 다르면 다른 재질이다
       material({ kind = 'wall', key = '', extra = '', head = '', uniforms = {}, patch = null, ...params } = {}) {
         const name = `${kind}|${key}`; if (mats.has(name)) return mats.get(name);
-        const defines = {}; if (kind === 'curl') defines.WALL_FLAP = 1; if (lite) defines.WALL_LITE = 1;
-        const m = variant(L.pattern, { vertexColors: true, cacheKey: `paper-${kind}-${key}-${lite}`, onBeforeCompile: (s) => { inject(s, { ...U, ...uniforms }, extra, head); patch?.(s); }, ...(kind === 'curl' ? { side: THREE.DoubleSide } : {}), ...params });
+        const defines = {}; if (kind === 'curl') defines.WALL_FLAP = 1; if (L.long) defines.WALL_LONG = 1;
+        const m = variant(L.pattern, { vertexColors: true, cacheKey: `paper-${kind}-${key}-${!!L.long}`, onBeforeCompile: (s) => { inject(s, { ...U, ...uniforms }, extra, head); patch?.(s); }, ...(kind === 'curl' ? { side: THREE.DoubleSide } : {}), ...params });
         m.defines = { ...m.defines, ...defines }; m.color.setRGB(...L.paper); m.name = `paper_${id}_${kind}`; mats.set(name, m); return m;
       },
       materials: mats,

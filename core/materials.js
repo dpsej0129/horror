@@ -617,7 +617,7 @@ const TINTS = {
 
 /* ------------------------------------------------------------------ 굽기 */
 
-export function createMaterials(renderer, { textureSize = 1024, anisotropy = 4, lite = false } = {}) {
+export function createMaterials(renderer, { textureSize = 1024, anisotropy = 4 } = {}) {
   const gl = renderer.getContext();
   const scene = new THREE.Scene();
   const camera = new THREE.Camera();
@@ -682,7 +682,7 @@ export function createMaterials(renderer, { textureSize = 1024, anisotropy = 4, 
   }
   function resize(def, targets) {
     const px = sizeOf(def), py = Math.min(maxSize, Math.round(px*(def.tall || 1))); // tall: 세로로 긴 텍스처
-    for (const t of targets) { if (t.width !== px || t.height !== py) t.setSize(px, py); for (const x of t.textures) x.anisotropy = Math.min(aniso, renderer.capabilities.getMaxAnisotropy()); }
+    for (const t of targets) { if (t.width !== px || t.height !== py) t.setSize(px, py); for (const x of t.textures) x.anisotropy = Math.min(aniso, def.aniso || aniso, renderer.capabilities.getMaxAnisotropy()); }
     return [px, py];
   }
 
@@ -783,7 +783,7 @@ export function createMaterials(renderer, { textureSize = 1024, anisotropy = 4, 
     boxUV,
     preload(list = names) { list.forEach((n) => (WALLPAPER_LAYERS[n] ? layer(n) : get(n))); },
     // 낡은 벽지. 벽과 말린 종이 조각은 모두 여기서 받는다 (wallpaper.js)
-    get walls() { return (walls ??= createWallpaper({ variant, fiber: () => layer('wallpaperFiber')[0], age: () => layer('wallpaperAge'), noise: () => api.noise, lite })); },
+    get walls() { return (walls ??= createWallpaper({ variant, fiber: () => layer('wallpaperFiber')[0], age: () => layer('wallpaperAge'), noise: () => api.noise })); },
     // 품질 변경, WebGL 컨텍스트 복구 때 엔진이 부른다. 재질 객체는 그대로 유지된다.
     rebake(opts = {}) {
       base = opts.textureSize ?? base; aniso = opts.anisotropy ?? aniso;
