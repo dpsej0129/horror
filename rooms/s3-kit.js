@@ -307,17 +307,18 @@ export function createKit(ctx, { seed = 1, beyond = '' } = {}) {
         vec2 tg = vTU/${g(size)} + 0.0005, tid = floor(tg), tf = fract(tg), td = min(tf, 1.0 - tf)*${g(size)}; float ed = min(td.x, td.y), fw = max(fwidth(vTU.x), fwidth(vTU.y));
         vec4 th = fract(sin(vec4(dot(tid, vec2(12.99, 78.23)), dot(tid, vec2(39.35, 11.14)), dot(tid, vec2(73.16, 52.24)), dot(tid, vec2(93.99, 67.35))))*43758.55);
         float gr = (1.0 - smoothstep(${g(gap*0.6)}, ${g(gap*1.4)} + fw*1.1, ed))*min(1.0, ${g(gap*2)}/max(fw, ${g(gap*2)}));
-        vec3 body = mix(${v3(a)}, ${v3(b)}, th.x)*(0.72 + 0.34*k3.g + 0.20*k4.b)*(0.90 + 0.20*th.y);
+        vec3 body = mix(${v3(a)}, ${v3(b)}, th.x)*(0.86 + 0.15*k3.g + 0.11*k4.b)*(0.88 + 0.22*th.y);
         float gloom = smoothstep(0.42, 0.68, k1.g*0.35 + k2.b*0.40 + k3.r*0.25), damp = 1.0 - smoothstep(0.0, 0.70, kp.y + (k2.r - 0.5)*0.7);
-        body *= mix(vec3(1.0), vec3(0.52, 0.50, 0.38), gloom*0.55 + damp*${g(dirt)} + uAge*0.22);
+        body *= mix(vec3(1.0), vec3(0.52, 0.50, 0.38), gloom*0.34 + damp*${g(dirt)} + uAge*0.22);
         float tr = texture2D(uKNoise, vec2(ku.x*3.7, ku.y*0.22)).r*0.5 + texture2D(uKNoise, vec2(ku.x*13.0, ku.y*0.55)).g*0.5; body *= mix(vec3(1.0), vec3(0.36, 0.33, 0.22), smoothstep(0.52, 0.76, tr)*(${g(streak)} + uAge*0.4));
         body *= 1.0 - 0.42*exp(-ed/0.005)*(0.4 + k3.a); body *= 1.0 - 0.16*smoothstep(0.70, 0.82, k3.b*0.45 + k4.a*0.55);
+        body *= 1.0 + 0.30*(1.0 - smoothstep(0.0, 0.0022 + fw, abs(ed - 0.0038)));
         float crk = 0.0, chips = 0.0;
         if (th.z > 1.0 - ${g(crack)} - uAge*0.25) { vec2 cp = tf*mix(1.0, 1.9, th.w) + th.xy*37.0 + (k4.rg - 0.5)*0.22 + (k3.rg - 0.5)*0.25; float cd = kCrack(cp)*${g(size)}/mix(1.0, 1.9, th.w), keepC = smoothstep(0.42, 0.58, texture2D(uKNoise, vTU*2.6 + th.yx).g + 0.10*th.w); crk = (1.0 - smoothstep(0.0001, 0.0008 + fw*0.7, cd))*keepC; chips = exp(-cd/0.006)*keepC; }
         float brk = step(1.0 - ${g(gone)} - uAge*${g(gone*4)}, th.y*0.5 + th.w*0.5 + 0.0), rag = (k3.r - 0.5)*0.9 + (k4.g - 0.5)*0.7;
         ${P.length ? `for (int i = 0; i < ${P.length}; i++) { vec2 pq = abs(ku - uPatch[i].xy)/(uPatch[i].zw*(1.0 + 0.35*uAge)); brk = max(brk, 1.0 - smoothstep(0.92, 1.0, max(max(pq.x, pq.y)*0.92, length(pq)*0.86) + rag)); }` : ''}
         vec3 cement = vec3(0.105, 0.098, 0.080)*(0.35 + 1.0*k4.r*k3.g*2.0);
-        body = mix(body, body*1.30 + 0.012, chips*0.25); body *= 1.0 - 0.72*crk;
+        body = mix(body, body*1.40 + 0.016, chips*0.45); body *= 1.0 - 0.78*crk;
         diffuseColor.rgb = mix(mix(body, ${v3(grout)}*(0.5 + 1.0*k3.r), gr), cement, brk);
         kH += -0.0012*gr - 0.0004*exp(-ed/0.004) + dot(tf - 0.5, th.zw - 0.5)*${g(size*0.012)} + (k3.g - 0.5)*0.0005 - 0.0001*crk - brk*(0.0022 - k4.r*0.0020);
         float wetK = ${g(wet)}*smoothstep(0.30, 0.56, k2.g*0.6 + k3.a*0.4);
