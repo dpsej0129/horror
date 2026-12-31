@@ -114,11 +114,11 @@ function headField(x, y0, z) {
   // 두개골, 갸름한 얼굴, 턱
   let d = ell(x, y, z, 0, 0.034, -0.014, 0.0715, 0.080, 0.091);
   d = smin(d, ell(ax, y, z, 0.005, -0.018, 0.027, 0.0520, 0.074, 0.0570), 0.034);
-  d = smin(d, ell(ax, y, z, 0.006, -0.072, 0.040, 0.0250, 0.028, 0.0350), 0.042);
-  d = smin(d, cap(ax, y, z, 0.0475, -0.047, 0.006, 0.0100, -0.0920, 0.055, 0.0085, 0.0075), 0.036);                // 턱선
-  d = smin(d, ell(x, y, z, 0, -0.0965, 0.0640, 0.0100, 0.0095, 0.0105), 0.022);                                    // 턱 끝
-  d = smin(d, ell(ax, y, z, 0.0390, -0.0290, 0.0540, 0.0170, 0.0130, 0.0150), 0.030);                             // 광대
-  d = smax(d, -ell(ax, y, z, 0.0575, -0.0630, 0.0560, 0.0165, 0.0230, 0.0190), 0.036);                            // 볼의 패임
+  d = smin(d, ell(ax, y, z, 0.004, -0.070, 0.042, 0.0215, 0.026, 0.0350), 0.040);
+  d = smin(d, cap(ax, y, z, 0.0470, -0.042, 0.004, 0.0060, -0.0895, 0.057, 0.0085, 0.0062), 0.034);                // 턱선
+  d = smin(d, ell(x, y, z, 0, -0.0935, 0.0650, 0.0085, 0.0085, 0.0100), 0.020);                                    // 턱 끝
+  d = smin(d, ell(ax, y, z, 0.0370, -0.0300, 0.0540, 0.0150, 0.0140, 0.0140), 0.034);                             // 광대
+  d = smax(d, -ell(ax, y, z, 0.0600, -0.0660, 0.0580, 0.0125, 0.0220, 0.0170), 0.040);                            // 볼의 패임
   // 이마 뼈(안쪽이 들린 슬픈 모양), 눈구멍
   d = smin(d, cap(ax, y, z, 0.0100, 0.0185, 0.0785, 0.0400, 0.0145, 0.0630, 0.0060, 0.0056), 0.022);
   d = smax(d, -ell(ax, y, z, EYE.x, 0.0000, 0.0850, 0.0185, 0.0118, 0.0148), 0.015);
@@ -131,21 +131,21 @@ function headField(x, y0, z) {
   d = smin(d, cap(ax, y, z, 0.0180, 0.0072, 0.0755, 0.0420, 0.0060, 0.0660, 0.0012, 0.0012), 0.0050);               // 쌍꺼풀 위의 도톰한 살
   d = smax(d, -Math.max(almond, sph(ax, y, z, EYE.x, EYE.y, EYE.z + 0.006, 0.0150)), 0.0010);
   // 코
-  d = smin(d, cap(x, y, z, 0, 0.0080, 0.0775, 0, -0.0290, 0.0940, 0.0038, 0.0050), 0.0150);
-  d = smin(d, sph(x, y, z, 0, -0.0330, 0.0935, 0.0062), 0.0090);
-  d = smin(d, ell(ax, y, z, 0.0082, -0.0358, 0.0855, 0.0046, 0.0046, 0.0066), 0.0070);
-  d = smax(d, -ell(ax, y, z, 0.0048, -0.0408, 0.0885, 0.0024, 0.0030, 0.0042), 0.0026);
+  d = smin(d, cap(x, y, z, 0, 0.0080, 0.0770, 0, -0.0325, 0.0935, 0.0032, 0.0042), 0.0135);
+  d = smin(d, sph(x, y, z, 0, -0.0362, 0.0930, 0.0054), 0.0085);
+  d = smin(d, ell(ax, y, z, 0.0074, -0.0388, 0.0850, 0.0040, 0.0042, 0.0062), 0.0065);
+  d = smax(d, -ell(ax, y, z, 0.0044, -0.0436, 0.0880, 0.0021, 0.0026, 0.0038), 0.0024);
   // 인중과 입: 살짝 벌어진 입술
-  d = smax(d, -cap(x, y, z, 0, -0.0440, 0.0905, 0, -0.0530, 0.0905, 0.0020), 0.0060);
+  d = smax(d, -cap(x, y, z, 0, -0.0475, 0.0905, 0, -0.0540, 0.0905, 0.0018), 0.0050);
   const droop = ax*ax*2.6, bow = 0.0016*Math.exp(-ax*ax*60000); // 입꼬리가 조금 처진다
-  d = smin(d, ell(ax, y + droop + bow, z, 0.0052, -0.0612, 0.0800, 0.0128, 0.0048, 0.0100), 0.0055);
-  d = smin(d, ell(x, y + droop, z, 0, -0.0702, 0.0790, 0.0126, 0.0062, 0.0106), 0.0060);
+  d = smin(d, ell(ax, y + droop + bow, z, 0.0050, -0.0604, 0.0806, 0.0118, 0.0056, 0.0102), 0.0048);
+  d = smin(d, ell(x, y + droop, z, 0, -0.0704, 0.0796, 0.0112, 0.0064, 0.0106), 0.0055);
   d = smax(d, -ell(x, y + droop, z, 0, -0.0656, 0.0760, 0.0158, 0.0011 + 0.0007*Math.exp(-ax*ax*12000), 0.0300), 0.0018);
   d = smax(d, -ell(x, y, z, 0, -0.0640, 0.0480, 0.0190, 0.0130, 0.0230), 0.0030);                                 // 입 안
   // 귀
   d = smin(d, smax(ell(ax, y, z, 0.0715, -0.0140, -0.0060, 0.0065, 0.0270, 0.0160), -ell(ax, y, z, 0.0795, -0.0130, -0.0030, 0.0070, 0.0160, 0.0085), 0.004), 0.008);
   // 목, 쇄골, 윗가슴
-  d = smin(d, cap(x, y, z, 0, -0.080, -0.018, 0, -0.205, -0.030, 0.0400, 0.0440), 0.028);
+  d = smin(d, cap(x, y, z, 0, -0.080, -0.018, 0, -0.205, -0.030, 0.0365, 0.0425), 0.028);
   d = smin(d, cap(ax, y, z, 0.0470, -0.060, -0.020, 0.0100, -0.206, 0.012, 0.0075, 0.0062), 0.015);
   d = smax(d, -sph(x, y, z, 0, -0.2140, 0.0360, 0.0140), 0.018);
   d = smin(d, ell(x, y, z, 0, -0.300, -0.030, 0.145, 0.108, 0.068), 0.050);
@@ -360,14 +360,14 @@ function buildHair(detail) {
   function lock(root, side, { width, length, gap, stray = 0, over = 0, forward = false }) {
     let p = V(root.x*0.0735, EYE_Y + 0.034 + root.y*0.080, -0.014 + root.z*0.092); push(p, gap*0.6);
     const back = smooth(0.25, -0.55, root.z), dir = V(side*lerp(1, 0.22, back), -0.15 - 0.4*(1 - root.y), forward ? 0.12 : lerp(-0.45, -0.25, back)).normalize();
-    const hang = 0.068 + R()*0.045;
+    const hang = 0.060 + Math.pow(R(), 1.3)*0.085, ragged = 0.80 + R()*0.42; length *= ragged;
     const base = pos.length/3, wave = R()*6.28, wf = 5 + R()*6, wa = 0.0016 + R()*0.0030 + stray*0.005, u0 = Math.floor(R()*4)*0.25 + R()*0.1;
     const pts = [p.clone()];
     for (let k = 1; k <= SEG; k++) {
       const f = k/SEG, step = length*(f*f*0.5 + f*0.5 - ((k - 1)/SEG)**2*0.5 - (k - 1)/SEG*0.5), n = skull(p, gap); // 뿌리 쪽을 촘촘히
       dir.y -= step*(n ? 11 : 26); dir.normalize(); if (n) { const o = dir.dot(n); if (o > -0.2) dir.addScaledVector(n, -o - 0.08); }
       if (p.y < EYE_Y - 0.05 && back < 0.6) dir.x += (Math.sign(p.x)*hang - p.x)*2.2; // 앞머리는 뺨 옆으로 떨어져 가슴 앞에 놓인다
-      if (p.y < EYE_Y - 0.10 && p.y > 1.24) dir.z += forward ? 0.10 : -0.06;
+      if (p.y < EYE_Y - 0.10 && p.y > 1.24) dir.z += forward ? 0.02 : -0.08;
       p = p.clone().addScaledVector(dir.normalize(), step); p.x += Math.sin(f*wf + wave)*wa*f; p.z += Math.cos(f*wf*0.8 + wave)*wa*f;
       if (over && f > 0.12 && f < 0.6) { p.x -= side*over; push(p, 0.009); } else push(p, gap + (stray ? 0.005 : 0));
       pts.push(p);
@@ -389,7 +389,7 @@ function buildHair(detail) {
     const layer = n % 3, side = n & 1 ? 1 : -1, top = R() < 0.62; let root;
     if (top) root = on(lerp(0.62, 2.5, Math.pow(R(), 0.85)), side*(0.02 + R()*0.07));                              // 가르마를 따라 이마에서 뒤통수까지
     else { const a = lerp(1.45, 3.7, Math.pow(R(), 0.8)); root = on(a, side*lerp(a > 2.2 ? 0 : 0.35, 0.95, R())); }
-    const near = root.z > 0.15; lock(root, side*(top ? 1 : 0.30), { width: (0.020 + R()*0.014)*(near ? 0.75 : 1), length: 0.44 + R()*0.17 - (top ? 0 : 0.07), gap: 0.0035 + (top ? layer*0.0040 : 0) + R()*0.002, forward: near && R() < 0.62 });
+    const near = root.z > 0.15; lock(root, side*(top ? 1 : 0.30), { width: (0.020 + R()*0.014)*(near ? 0.75 : 1), length: (0.44 + R()*0.17 - (top ? 0 : 0.07))*(near ? 0.74 : 1), gap: 0.0035 + (top ? layer*0.0040 : 0) + R()*0.002, forward: near && R() < 0.62 });
   }
   for (let n = 0; n < 34; n++) { const x = (n % 17)/8 - 1; lock(on(n < 17 ? 2.75 : 3.25, clamp(x*0.8 + (R() - 0.5)*0.1, -0.9, 0.9)), Math.sign(x || 1), { width: 0.034, length: 0.38 + R()*0.14, gap: 0.003 + R()*0.004 }); } // 목덜미
   for (let n = 0; n < N*0.16; n++) { const side = R() < 0.5 ? 1 : -1; lock(on(lerp(0.65, 2.8, R()), side*R()*0.5), side, { width: 0.0014, length: 0.36 + R()*0.24, gap: 0.011 + R()*0.009, stray: 1, forward: R() < 0.4 }); }
@@ -407,6 +407,26 @@ function buildScalp(detail) { // 가닥 사이로 두피가 비치지 않게 받
   };
   const m = polygonize(f, [-0.09, EYE_Y - 0.165, -0.125], [0.09, EYE_Y + 0.130, 0.095], [0.0075, 0.0055, 0.0045][detail]);
   return skinned(geometry(m), m.pos.length/3, (x, y) => { const h = smooth(1.36, 1.45, y); return [['head', h], ['neck', 1 - h]]; });
+}
+
+/* ------------------------------------------------------------------ 멀리 선 형체 */
+
+// 복도 끝에 어둡게만 보이는 윤곽(목표 이미지 04). 누구인지 알 수 없도록 옷과 머리 모양을 단순하게 둔다
+function buildFigure(detail) {
+  const J = JOINTS, bone = (x, y, z, a, b, ra, rb) => cap(x, y, z, J[a][1], J[a][2], J[a][3], J[b][1], J[b][2], J[b][3], ra, rb);
+  const f = (x0, y, z) => {
+    const x = Math.abs(x0); let d = smin(ell(x, y, z, 0, 1.553, -0.008, 0.074, 0.098, 0.090), ell(x, y, z, 0, 1.492, 0.016, 0.052, 0.062, 0.060), 0.03); d = smin(d, sph(x, y, z, 0.073, 1.520, -0.014, 0.016), 0.012);
+    d = smin(d, cap(x, y, z, 0, 1.36, -0.022, 0, 1.47, -0.012, 0.056, 0.050), 0.03); let t = cap(x, y, z, 0.03, 1.338, -0.018, 0.142, 1.302, -0.016, 0.062, 0.050);
+    t = smin(t, ell(x, y, z, 0, 1.20, -0.014, 0.158, 0.190, 0.108), 0.05); t = smin(t, ell(x, y, z, 0, 0.98, -0.010, 0.150, 0.170, 0.100), 0.06); t = smax(t, 0.868 - y, 0.012); d = smin(d, t, 0.035);
+    d = smin(d, bone(x, y, z, 'armL', 'foreL', 0.052, 0.044), 0.022); d = smin(d, bone(x, y, z, 'foreL', 'handL', 0.043, 0.036), 0.012); d = smin(d, cap(x, y, z, 0.233, 0.820, 0.012, 0.236, 0.735, 0.022, 0.030, 0.020), 0.012);
+    let l = cap(x, y, z, 0.074, 0.885, -0.008, 0.088, 0.47, 0.002, 0.079, 0.060); l = smin(l, cap(x, y, z, 0.088, 0.47, 0.002, 0.092, 0.075, -0.012, 0.058, 0.052), 0.02); l = smin(l, ell(x, y, z, 0.096, 0.036, 0.036, 0.044, 0.038, 0.118), 0.02); return smin(d, l, 0.018);
+  };
+  const m = polygonize(f, [-0.32, -0.02, -0.15], [0.32, 1.68, 0.19], [0.020, 0.016, 0.013][detail]);
+  const parts = [['hips', 'spine'], ['spine', 'chest'], ['chest', 'neck'], ['neck', 'head'], ...['L', 'R'].flatMap((s) => [[`arm${s}`, `fore${s}`], [`fore${s}`, `hand${s}`], [`hand${s}`, `fing${s}`], [`leg${s}`, `shin${s}`], [`shin${s}`, `foot${s}`]])];
+  return skinned(geometry(m), m.pos.length/3, (x, y, z) => {
+    if (y > 1.44) return [['head', 1]]; if (y < 0.075) return [[x > 0 ? 'footL' : 'footR', 1]];
+    return parts.map(([a, b]) => { const p = J[a], q = J[b], dx = q[1] - p[1], dy = q[2] - p[2], dz = q[3] - p[3], t = clamp(((x - p[1])*dx + (y - p[2])*dy + (z - p[3])*dz)/(dx*dx + dy*dy + dz*dz)), arm = a.startsWith('arm') || a.startsWith('fore'); return [a, Math.exp(-Math.hypot(x - p[1] - dx*t, y - p[2] - dy*t, z - p[3] - dz*t)/(arm ? 0.024 : 0.030))]; });
+  });
 }
 
 /* ------------------------------------------------------------------ 재질 */
@@ -460,16 +480,16 @@ function createMaterialsFor(shared, hairMap) {
     float bag = exp(-pow((length((e + vec2(0.0, 0.004))*vec2(1.0, 1.35)) - 0.0205)*230.0, 2.0))*step(e.y, 0.001)*isHead*step(0.03, b.z);
     c *= 1.0 - 0.28*bag;
     float rim = exp(-pow((length(e*vec2(0.72, 1.6) + vec2(0.0, -0.003)) - 0.0098)*620.0, 2.0))*isHead*step(0.05, b.z); c = mix(c, vec3(0.20, 0.095, 0.090), 0.62*rim);
-    float dr = hx*hx*2.6, lip = exp(-pow((hy + 0.0660 + dr)*150.0, 2.0)*0.95)*smoothstep(0.0190, 0.0135, hx)*step(0.055, b.z)*isHead;
-    c = mix(c, vec3(0.270, 0.170, 0.170)*(0.82 + 0.36*gn(vec3(b.x*900.0, b.y*90.0, 0.0))), 0.74*lip);
+    float dr = hx*hx*2.6, lip = exp(-pow((hy + 0.0652 + dr)*132.0, 4.0))*smoothstep(0.0180, 0.0125, hx)*step(0.055, b.z)*isHead;
+    c = mix(c, vec3(0.245, 0.135, 0.138)*(0.82 + 0.36*gn(vec3(b.x*900.0, b.y*90.0, 0.0))), 0.74*lip);
     float gap = exp(-pow((hy + 0.0656 + dr)*1000.0, 2.0))*smoothstep(0.0170, 0.0120, hx)*step(0.055, b.z)*isHead; c *= 1.0 - 0.90*gap;
-    float inside = isHead*smoothstep(0.0185, 0.0155, hx)*smoothstep(0.0705, 0.0660, b.z)*step(0.02, b.z)*smoothstep(-0.052, -0.056, hy)*smoothstep(-0.084, -0.079, hy); c = mix(c, vec3(0.020, 0.008, 0.008), inside); crease *= 1.0 - 0.95*inside;
+    float inside = isHead*smoothstep(0.0185, 0.0165, hx)*smoothstep(0.0800, 0.0765, b.z)*(1.0 - smoothstep(0.0, 0.002, abs(hy + 0.0656 + dr) - mix(0.030, 0.0125, smoothstep(0.060, 0.068, b.z)))); c = mix(c, vec3(0.020, 0.008, 0.008), inside); crease *= 1.0 - 0.95*inside;
     float brow = exp(-pow((hy - 0.0205 + 0.16*(hx - 0.012) + 2.2*(hx - 0.022)*(hx - 0.022))*300.0, 2.0))*smoothstep(0.011, 0.018, hx)*smoothstep(0.052, 0.036, hx)*step(0.045, b.z)*isHead;
     c = mix(c, vec3(0.055, 0.042, 0.038), brow*(0.42 + 0.40*gn(vec3(b.x*1500.0 + b.y*900.0, b.y*260.0, 1.0))));
     float vein = 1.0 - smoothstep(0.0, 0.055, abs(gf(b*vec3(34.0, 22.0, 34.0) + 11.0) - 0.5)); c = mix(c, vec3(0.30, 0.34, 0.42), vein*0.22*(1.0 - socket));
     float nailish = (1.0 - isHead)*smoothstep(0.760, 0.690, b.y)*step(0.55, b.y); c = mix(c, vec3(0.38, 0.32, 0.34), 0.40*nailish);
     c = mix(c, c*vec3(0.55, 0.52, 0.52), (1.0 - isHead)*smoothstep(0.10, 0.0, b.y)*gn(b*60.0));
-    crease *= 1.0 - 0.45*socket; diffuseColor.rgb = c;`, BUMP('0.00010*gn(vBind*700.0) + 0.00035*gf(vBind*120.0)'));
+    crease *= 1.0 - 0.28*socket; diffuseColor.rgb = c;`, BUMP('0.00010*gn(vBind*700.0) + 0.00035*gf(vBind*120.0)'));
   // 오래된 무명 잠옷: 올, 얼룩, 젖은 듯 어두운 밑단
   const cloth = bodyMaterial({ name: 'cloth', color: 0xffffff, roughness: 0.94, metalness: 0, side: THREE.DoubleSide }, shared, /* glsl */`
     vec3 c = vec3(0.600, 0.585, 0.525);
@@ -481,11 +501,11 @@ function createMaterialsFor(shared, hairMap) {
     float placket = exp(-pow((abs(b.x) - 0.0125)*900.0, 2.0))*step(0.05, b.z)*smoothstep(1.105, 1.112, b.y); c *= 1.0 - 0.30*placket;
     float btn = length(vec2(b.x, mod(b.y - 1.128, 0.046) - 0.023)); float on = step(0.05, b.z)*step(1.128, b.y)*step(b.y, 1.358); c = mix(c, vec3(0.66, 0.63, 0.55), on*smoothstep(0.0056, 0.0050, btn)); c *= 1.0 - 0.55*on*exp(-pow((btn - 0.0062)*900.0, 2.0));
     if (!gl_FrontFacing) { c *= 0.30; crease *= 0.35; }
-    diffuseColor.rgb = c;`, BUMP('0.0022*gf(vBind*vec3(42.0, 22.0, 42.0)) + 0.0004*gn(vBind*vec3(150.0, 95.0, 150.0))'));
+    diffuseColor.rgb = c*0.56;`, BUMP('0.0022*gf(vBind*vec3(42.0, 22.0, 42.0)) + 0.0004*gn(vBind*vec3(150.0, 95.0, 150.0))'));
   cloth.defines = { ...cloth.defines, USE_UV: '' };
   const strand = (s) => `vec4 hs = texture2D(map, vMapUv); ${s}`;
   const hair = bodyMaterial({ name: 'hair', color: 0xffffff, roughness: 0.46, metalness: 0, side: THREE.DoubleSide, map: hairMap, alphaTest: 0.40 }, shared,
-    strand('diffuseColor.rgb = mix(vec3(0.0085, 0.0066, 0.0056), vec3(0.070, 0.052, 0.042), hs.r*hs.r); diffuseColor.a = hs.a; crease *= 0.55 + 0.45*hs.b;'), /* glsl */`{ float g = texture2D(map, vMapUv).g*2.0 - 1.0; normal = normalize(normal + 0.75*g*normalize(dFdx(vMapUv.x)*dFdx(-vViewPosition) + dFdy(vMapUv.x)*dFdy(-vViewPosition) + 1e-7)); }`);
+    strand('diffuseColor.rgb = mix(vec3(0.0050, 0.0038, 0.0032), vec3(0.036, 0.026, 0.021), hs.r*hs.r); diffuseColor.a = hs.a; crease *= 0.55 + 0.45*hs.b;'), /* glsl */`{ float g = texture2D(map, vMapUv).g*2.0 - 1.0; normal = normalize(normal + 0.75*g*normalize(dFdx(vMapUv.x)*dFdx(-vViewPosition) + dFdy(vMapUv.x)*dFdy(-vViewPosition) + 1e-7)); }`);
   const scalp = bodyMaterial({ name: 'scalp', color: 0xffffff, roughness: 0.8 }, shared, 'diffuseColor.rgb = vec3(0.0170, 0.0130, 0.0110)*(0.6 + 0.8*gn(vec3(b.x*420.0, b.y*30.0, b.z*90.0)));');
   const eye = bodyMaterial({ name: 'eye', color: 0xffffff, roughness: 0.10, metalness: 0, envMapIntensity: 2.2 }, shared, /* glsl */`
     float r = length(b.xy); vec3 w = mix(vec3(0.215, 0.205, 0.195), vec3(0.15, 0.070, 0.062), smoothstep(0.0066, 0.0118, r)*(0.4 + 0.6*gn(b*900.0)));
@@ -504,7 +524,8 @@ export function createGhostBody({ detail = 1, layer = GHOST_LAYER } = {}) {
   const add = (geo, mat, order = 0) => { geos.push(geo); const m = new THREE.SkinnedMesh(geo, mat); m.bind(skeleton, new THREE.Matrix4()); m.frustumCulled = false; m.castShadow = false; m.receiveShadow = true; m.renderOrder = order; m.layers.set(layer); inner.add(m); return m; };
   inner.updateMatrixWorld(true); skeleton.calculateInverses();
   const steps = [() => add(buildHead(detail), mats.skin), () => add(buildScalp(detail), mats.scalp), () => add(buildHair(detail), mats.hair, 1), () => add(buildGown(detail), mats.cloth),
-    ...[1, -1].flatMap((s) => [() => add(buildHand(detail, s), mats.skin), () => add(buildLeg(detail, s), mats.skin), () => add(buildSleeve(detail, s), mats.cloth)])];
+    ...[1, -1].flatMap((s) => [() => add(buildHand(detail, s), mats.skin), () => add(buildLeg(detail, s), mats.skin), () => add(buildSleeve(detail, s), mats.cloth)]), () => { figure = add(buildFigure(detail), mats.scalp); setForm(form); }];
+  let figure = null, form = 'gown'; const setForm = (f) => { form = f; for (const o of inner.children) if (o.isMesh) o.visible = (o === figure) === (f === 'figure'); eyes.forEach((e) => { e.visible = f !== 'figure'; }); }; // 'gown': 가까이서 본 모습, 'figure': 멀리 선 윤곽
   const eyeGeo = new THREE.SphereGeometry(EYE.r, 28, 20); eyeGeo.setAttribute('sway', new THREE.BufferAttribute(new Float32Array(eyeGeo.attributes.position.count), 1)); geos.push(eyeGeo);
   const eyes = [1, -1].map((s) => { const m = new THREE.Mesh(eyeGeo, mats.eye), [, hx, hy, hz] = JOINTS.head; m.position.set(s*EYE.x - hx, EYE_Y + EYE.y - hy, EYE.z - hz); bones.head.add(m); return m; });
   eyes.forEach((e) => e.layers.set(layer));
@@ -547,6 +568,7 @@ export function createGhostBody({ detail = 1, layer = GHOST_LAYER } = {}) {
   return {
     root, inner, bones, shared, ready, pose: place, get current() { return pose; }, get built() { return !steps.length; }, finish() { while (next()); },
     headPosition(out) { return bones.head.localToWorld(out.set(0, 0.07, 0.05)); },
+    get form() { return form; }, setForm(f) { if (f !== form) setForm(f); },
     setGlow(color, k = 1) { shared.uGlow.value.set(color).multiplyScalar(k); },
     dispose() { disposed = true; geos.forEach((g) => g.dispose()); Object.values(mats).forEach((m) => m.dispose()); hairMap.dispose(); skeleton.dispose(); root.removeFromParent(); },
   };
@@ -559,7 +581,7 @@ const QUAD_VERT = 'out vec2 vUv; void main(){ vUv = vec2((gl_VertexID << 1) & 2,
 export function createGhostVeil(engine, body) {
   const { renderer, scene, camera, events } = engine; void events;
   const LOOK = { high: [640, 1152, 4], medium: [448, 832, 2], low: [288, 544, 0] };
-  const params = { opacity: 0, soft: 1, shade: 0, glitch: 0, double: 0, halo: 0 };                       // 0~1 (soft 는 2까지)
+  const params = { opacity: 0, soft: 1, shade: 0, glitch: 0, double: 0, halo: 0, gloom: 0 };                       // 0~1 (soft 는 2까지)
   const cam = new THREE.PerspectiveCamera(); cam.matrixAutoUpdate = false; cam.layers.set(GHOST_LAYER);
   let level = null, main = null, half = [], W = 1, H = 1, time = 0;
   const tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
@@ -570,13 +592,13 @@ export function createGhostVeil(engine, body) {
   const blurScene = new THREE.Scene(), blurMesh = new THREE.Mesh(tri, blurMat); blurMesh.frustumCulled = false; blurScene.add(blurMesh); const blurCam = new THREE.Camera();
   const u = {
     tSharp: { value: null }, tDepth: { value: null }, tSoft: { value: null }, uRect: { value: new THREE.Vector4() }, uMax: { value: new THREE.Vector2() }, uDepth: { value: 0 }, uTime: { value: 0 }, uSoft: { value: 1 },
-    uOpacity: { value: 0 }, uShade: { value: 0 }, uShadeColor: { value: new THREE.Color(0.0030, 0.0036, 0.0044) }, uGlitch: { value: 0 }, uDouble: { value: 0 }, uHalo: { value: new THREE.Color(0, 0, 0) },
+    uOpacity: { value: 0 }, uShade: { value: 0 }, uShadeColor: { value: new THREE.Color(0.0030, 0.0036, 0.0044) }, uGlitch: { value: 0 }, uDouble: { value: 0 }, uHalo: { value: new THREE.Color(0, 0, 0) }, uGloom: { value: 0 },
   };
   const material = new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3, transparent: true, depthWrite: false, fog: false, uniforms: u, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     vertexShader: 'uniform vec4 uRect; out vec2 vUv; void main(){ vec2 c = position.xy; vUv = c; gl_Position = vec4(mix(uRect.xy, uRect.zw, c), 0.0, 1.0); }',
     fragmentShader: /* glsl */`precision highp float; in vec2 vUv; layout(location = 0) out vec4 o;
-      uniform sampler2D tSharp, tDepth, tSoft; uniform vec2 uMax; uniform float uDepth, uTime, uSoft, uOpacity, uShade, uGlitch, uDouble; uniform vec3 uShadeColor, uHalo;
+      uniform sampler2D tSharp, tDepth, tSoft; uniform vec2 uMax; uniform float uDepth, uTime, uSoft, uOpacity, uShade, uGlitch, uDouble, uGloom; uniform vec3 uShadeColor, uHalo;
       float h1(float n){ return fract(sin(n*127.1)*43758.5453); } float h2(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1)))*45758.5453); }
       float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0 - 2.0*f); return mix(mix(h2(i), h2(i + vec2(1,0)), f.x), mix(h2(i + vec2(0,1)), h2(i + 1.0), f.x), f.y); }
       vec4 grab(vec2 p){ p = clamp(p, vec2(0.0), vec2(1.0)); return mix(texture(tSharp, p*uMax), texture(tSoft, p), clamp(uSoft, 0.0, 1.0)); }
@@ -590,6 +612,8 @@ export function createGhostVeil(engine, body) {
         float a = uOpacity >= 0.999 ? 1.0 : smoothstep(n - 0.25, n + 0.25, k)*smoothstep(0.0, 0.35, uOpacity);
         c *= a; vec4 wide = texture(tSoft, vUv);
         c.rgb = mix(c.rgb, uShadeColor*c.a, uShade) + uHalo*wide.a*(1.0 - c.a)*a;
+        // 귀신 뒤쪽으로 어둠이 고인다. 푸른 기운만 희미하게 남는다
+        vec2 q = (vUv - vec2(0.5, 0.52))*vec2(2.0, 1.92); float dark = uGloom*a*pow(clamp(1.0 - dot(q, q), 0.0, 1.0), 1.4); c.rgb += vec3(0.0011, 0.0021, 0.0034)*dark*(1.0 - c.a); c.a += (1.0 - c.a)*dark;
         if (c.a < 0.003 && dot(c.rgb, vec3(1.0)) < 1e-4) discard;
         float d = texture(tDepth, vUv*uMax).r; gl_FragDepth = d >= 0.99999 ? uDepth : d; o = c;
       }`,
@@ -606,7 +630,7 @@ export function createGhostVeil(engine, body) {
   }
 
   const p4 = new THREE.Vector4(), right = V(0, 0, 0), up = V(0, 0, 0), mid = V(0, 0, 0), clear = new THREE.Color(), crop = new THREE.Matrix4();
-  const size = { w: 0.62, y0: -0.10, y1: 1.86 };
+  const size = { w: 0.74, y0: -0.16, y1: 1.98 };
   // 화면에서 몸이 차지하는 네모
   function rectOf() {
     right.setFromMatrixColumn(camera.matrixWorld, 0); up.set(0, 1, 0); let x0 = 9, x1 = -9, y0 = 9, y1 = -9;
@@ -648,7 +672,7 @@ export function createGhostVeil(engine, body) {
 
     p4.applyMatrix4(camera.projectionMatrix); u.uDepth.value = clamp(p4.z/p4.w*0.5 + 0.5, 0, 0.99998);
     u.tSharp.value = main.texture; u.tDepth.value = main.depthTexture; u.tSoft.value = half[1].texture; u.uRect.value.set(x0, y0, x1, y1); u.uTime.value = time;
-    u.uSoft.value = params.soft; u.uOpacity.value = params.opacity; u.uShade.value = params.shade; u.uGlitch.value = params.glitch; u.uDouble.value = params.double; u.uHalo.value.setRGB(0.030, 0.040, 0.048).multiplyScalar(params.halo);
+    u.uSoft.value = params.soft; u.uOpacity.value = params.opacity; u.uShade.value = params.shade; u.uGlitch.value = params.glitch; u.uDouble.value = params.double; u.uHalo.value.setRGB(0.030, 0.040, 0.048).multiplyScalar(params.halo); u.uGloom.value = params.gloom;
     mesh.visible = true; return true;
   }
 
