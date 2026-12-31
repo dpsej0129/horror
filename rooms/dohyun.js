@@ -24,7 +24,7 @@ export function createRoom(ctx) {
       g.fillStyle = '#e2ded3'; g.fillRect(0, 0, W, H); const n = 8, w = W/n;
       for (let k = 0; k < n; k++) { // 가는 세로줄 사이에 작은 꽃무늬
         const x = k*w; g.fillStyle = 'rgba(160,146,112,.07)'; g.fillRect(x, 0, w*0.50, H); g.fillStyle = 'rgba(140,124,92,.10)'; for (const q of [0, 0.50]) g.fillRect(x + w*q - 0.8, 0, 1.6, H); g.fillStyle = 'rgba(236,230,214,.12)'; g.fillRect(x + w*0.72, 0, 1.4, H);
-        for (let y = 0; y < H; y += 64) { const cy = y + (k % 2 ? 32 : 0) + 16, cx = x + w*0.25; g.fillStyle = 'rgba(168,130,84,.42)'; for (let q = 0; q < 6; q++) { const a = q*1.047; g.beginPath(); g.ellipse(cx + Math.cos(a)*4.6, cy + Math.sin(a)*6.0, 2.5, 3.5, a, 0, 7); g.fill(); } g.beginPath(); g.arc(cx, cy, 2.0, 0, 7); g.fill(); g.fillStyle = 'rgba(150,120,76,.26)'; g.fillRect(cx - 0.8, cy + 9, 1.6, 15); g.beginPath(); g.ellipse(cx + 5, cy + 18, 4.2, 1.8, -0.7, 0, 7); g.ellipse(cx - 5, cy + 21, 4.2, 1.8, 0.7, 0, 7); g.fill(); }
+        for (let y = 0; y < H; y += 64) { const cy = y + (k % 2 ? 32 : 0) + 16, cx = x + w*0.25; g.fillStyle = 'rgba(168,134,92,.30)'; for (let q = 0; q < 6; q++) { const a = q*1.047; g.beginPath(); g.ellipse(cx + Math.cos(a)*4.6, cy + Math.sin(a)*6.0, 2.5, 3.5, a, 0, 7); g.fill(); } g.beginPath(); g.arc(cx, cy, 2.0, 0, 7); g.fill(); g.fillStyle = 'rgba(150,122,82,.20)'; g.fillRect(cx - 0.8, cy + 9, 1.6, 15); g.beginPath(); g.ellipse(cx + 5, cy + 18, 4.2, 1.8, -0.7, 0, 7); g.ellipse(cx - 5, cy + 21, 4.2, 1.8, 0.7, 0, 7); g.fill(); }
       }
       for (let k = 0; k < 900; k++) { g.fillStyle = `rgba(${k % 2 ? '80,62,36' : '240,232,208'},${rnd.in(0.01, 0.06)})`; g.fillRect(rnd()*W, rnd()*H, rnd.in(1, 5), rnd.in(4, 40)); }
     }, { repeat: true });
@@ -110,7 +110,7 @@ export function createRoom(ctx) {
     const s1 = lay({ w: 0.98, h: 1.20, c: [0.06, -10.80], yaw: 0.16, sd: 3, mound: 0.085, sq: 0.80, f: 2.6 }), h1 = heightOf(s1);
     const s2 = lay({ w: 0.92, h: 0.80, c: [-0.20, -10.62], yaw: 0.55, sd: 21, mound: 0.15, sq: 0.62, f: 2.4, under: h1, lift: 0.06, gap: 0.016 }), h2 = heightOf(s2, h1);
     const s3 = lay({ w: 1.12, h: 1.40, c: [0.34, -10.76], yaw: -0.10, sd: 11, mound: 0.080, sq: 0.84, f: 2.2, under: h2, lift: 0.10, out: 0.020, gap: 0.022 });
-    const K = detail ? 5 : 3, cr = kit.crumple(11, { amp: 0.040, yaw: 0.95, f: 1.15, shade: 0.45 }); b.add(kit.clothGeometry(s1, { k: K, ...cr }), 'sheet', { color: 0xa09a8c }); b.add(kit.clothGeometry(s2, { k: K, ...cr }), 'sheet', { color: 0x948e82 }); b.add(kit.clothGeometry(s3, { k: K, ...cr }), 'cloth', { color: 0x86726a });
+    const K = detail ? 5 : 3, cr = kit.crumple(11, { amp: 0.040, yaw: 0.95, f: 1.15, shade: 0.45 }); b.add(kit.clothGeometry(s1, { k: K, ...cr }), 'sheet', { color: 0xa09a8c }); b.add(kit.clothGeometry(s2, { k: K, ...cr }), 'sheet', { color: 0x948e82 }); b.add(kit.clothGeometry(s3, { k: K, ...cr }), 'cloth', { color: 0x7f736a });
     put(b, 'bed'); colliders.push(box([x0, 0, z0], [x1, 0.70, z1]));
   }
 
@@ -187,8 +187,8 @@ page(-0.38, -13.16, 1.2, 1); page(-0.20, -13.24, 1.9, 5); page(-0.06, -13.12, 1.
   /* ------------------------------------------------ 문을 막은 테이프. 1회차에는 들어갈 수 없다 */
   const tape = new THREE.Group(); tape.name = 'police_tape'; group.add(tape);
   {
-    kit.ownMaterial('tapeY', { color: 0xffffff, roughness: 0.42, side: THREE.DoubleSide }, { stain: 0.14, scale: 1.4 });
-    const X = 2.622, zA = -12.130, zB = -13.070, b = kit.batch(), YELLOW = 0x8f7c14;
+    kit.ownMaterial('tapeY', { color: 0xffffff, roughness: 0.62, side: THREE.DoubleSide }, { stain: 0.20, scale: 1.4 });
+    const X = 2.622, zA = -12.130, zB = -13.070, b = kit.batch(), YELLOW = 0x877d08;
     const strip = (bb, y0, y1, x, w, sag, tw, a = zA, c = zB) => bb.add(kit.facing(kit.surface(detail ? 48 : 20, 4, (u, v) => { const t = u, q = (v - 0.5)*w, k = tw*Math.sin(t*3.0 + y0*5) + 0.05*noise3(t*7, y0*3, 2), wr = 0.0035*util.ridge3(t*9 + v*2.0, v*1.5, y0*7); return [x + Math.sin(k)*q + wr + 0.004*Math.sin(t*6.28 + y0), y0 + (y1 - y0)*t - sag*4*t*(1 - t) - Math.cos(k)*q, a + (c - a)*t]; }), 1, 0, 0), 'tapeY', { color: YELLOW });
     strip(b, 1.510, 1.575, X, 0.050, 0.010, 0.22); strip(b, 1.365, 1.175, X + 0.006, 0.048, 0.006, 0.30); strip(b, 0.950, 1.075, X + 0.002, 0.048, 0.008, 0.25);
     tape.add(b.build({ name: 'tape' })); only.push([tape, [1]]);

@@ -12,9 +12,9 @@ export function createRoom(ctx) {
   const put = (b, name, loops) => { const o = b.build({ name }); group.add(o); if (loops) only.push([o, loops]); return o; };
 
   const DUST = 0.42;
-  kit.material('wood', 'woodDark', { ...kit.timber(0x665340), roughness: 0.85, grime: { stain: 0.45, dust: DUST, wear: 0.06 } });
+  kit.material('wood', 'woodDark', { ...kit.timber(0x5e5138), roughness: 0.85, grime: { stain: 0.45, dust: DUST, wear: 0.06 } });
   kit.material('deskTop', 'woodDark', { ...kit.timber(0x7a6853), roughness: 0.80, grime: { stain: 0.40, dust: 0.45, wear: 0.05 } });
-  kit.material('woodRed', 'woodDark', { ...kit.timber(0x5c4230), roughness: 0.55, grime: { stain: 0.45, dust: 0.3, wear: 0.05 } });
+  kit.material('woodRed', 'woodDark', { ...kit.timber(0x553d28), roughness: 0.55, grime: { stain: 0.45, dust: 0.3, wear: 0.05 } });
   kit.material('white', 'fabric', { map: null, normalMap: null, roughnessMap: null, color: kit.rgb(1, 1, 1), roughness: 0.6, grime: { stain: 0.45, dust: 0.2 } });
   kit.material('quilt', 'fabric', { ...kit.linen, side: THREE.DoubleSide, grime: { stain: 0.62, dust: 0.22, scale: 1.4 } });
   kit.material('sheer', 'fabric', { ...kit.linen, side: THREE.DoubleSide, grime: { stain: 0.9, scale: 2.6 }, emissive: 0x9fb6cc, emissiveIntensity: 0.035 });
@@ -44,15 +44,15 @@ export function createRoom(ctx) {
     } });
     cloth.run(detail ? 90 : 56, 6);
     // 칸은 평평하게 부풀고, 바느질 선 둘레에는 당겨진 잔주름이 잡힌다
-    const CU = 7, CV = 5.2, cell = (t, n) => Math.abs((((t*n) % 1) + 1) % 1 - 0.5)*2, puff = (u, v) => {
-      const a = 1 - cell(u, CU), c = 1 - cell(v, CV), e = Math.min(1, 40*Math.min(u, 1 - u, v, 1 - v)), f = (t) => (1 - (1 - Math.min(1, t))**2.4), h = Math.min(f(a*1.15), f(c*1.15)), near = Math.exp(-Math.min(a, c)/0.32)*util.smooth(0, 0.10, Math.min(a, c));
+    const CU = 8, CV = 4.2, cell = (t, n) => Math.abs((((t*n) % 1) + 1) % 1 - 0.5)*2, puff = (u, v) => {
+      const a = 1 - cell(u, CU), c = 1 - cell(v, CV), e = Math.min(1, 40*Math.min(u, 1 - u, v, 1 - v)), f = (t) => (1 - (1 - Math.min(1, t))**4), h = Math.min(f(a*1.15), f(c*1.15)), near = Math.exp(-Math.min(a, c)/0.32)*util.smooth(0, 0.10, Math.min(a, c));
       const t = a < c ? v*CV : u*CU, w = util.ridge3(t*5.5, Math.floor(u*CU)*3.1 + Math.floor(v*CV)*7.7, Math.min(a, c)*1.4) - 0.5;
-      return e*(0.026*h**0.75 + 0.0085*near*w + 0.005*noise3(u*19, v*17, 5)*h); };
-    const seam = (u, v) => { const a = 1 - cell(u, CU), c = 1 - cell(v, CV); return 0.50 + 0.50*util.smooth(0, 0.12, Math.min(a, c)); };
-    const b = kit.batch(); b.add(kit.clothGeometry(cloth, { k: detail ? 5 : 3, puff, color: seam }), 'quilt', { color: 0x99958b });
+      return e*(0.021*h**0.6 + 0.0150*near*w + 0.007*noise3(u*19, v*17, 5)*h + 0.010*(util.ridge3(u*9 + v*5, v*8 - u*4, 12) - 0.5)*h); };
+    const seam = (u, v) => { const a = 1 - cell(u, CU), c = 1 - cell(v, CV); return 0.34 + 0.66*util.smooth(0.01, 0.055, Math.min(a, c)); };
+    const b = kit.batch(); b.add(kit.clothGeometry(cloth, { k: detail ? 5 : 3, puff, color: seam }), 'quilt', { color: 0x8f908d });
     // 머리맡에서 접어 젖힌 자락
     const fold = new Cloth({ nu: kit.cells(16), nv, w: 0.42, h: W*0.93, solids: [...solids.slice(0, 4), SOLID.terrain((x, z) => (z > z0 + 0.05 && z < z1 - 0.07 && x > x0 ? top + 0.052 : -1))], friction: 0.8, bend: 0.30, gap: 0.016, place: (u, v) => [6.94 + u*0.40 + 0.05*v, top + 0.13 + 0.03*noise3(u*3, v*5, 4), z0 + 0.04 + v*W*0.91] });
-    fold.run(detail ? 70 : 44, 6); b.add(kit.clothGeometry(fold, { k: 3, puff: (u, v) => 0.018*Math.min(1, 12*Math.min(u, 1 - u))**0.5 + 0.010*(util.ridge3(v*13, u*3, 6) - 0.5) }), 'quilt', { color: 0x97948b });
+    fold.run(detail ? 70 : 44, 6); b.add(kit.clothGeometry(fold, { k: 3, puff: (u, v) => 0.018*Math.min(1, 12*Math.min(u, 1 - u))**0.5 + 0.010*(util.ridge3(v*13, u*3, 6) - 0.5) }), 'quilt', { color: 0x8d8e8c });
     put(b, 'quilt');
   }
 
@@ -192,20 +192,20 @@ for (const [x, z, r, k, w, h, c] of [[5.70, -13.72, 0.5, 4, 0.21, 0.29, 0.02], [
   interactables.push({ id: 'hide_seoyeon_wardrobe', label: '옷장에 숨기', type: 'hide', radius: 1.4, object: hz });
 
   /* ------------------------------------------------ 낡은 자국, 거미줄 */
-  const wear = kit.wallWear({ level: 0.7, streak: 1, film: 0.86, filmTint: [0.40, 0.37, 0.31], walls: [
+  const wear = kit.wallWear({ level: 0.85, streak: 0.8, film: 0.88, relief: 1.5, chip: 0.85, filmTint: [0.44, 0.405, 0.325], walls: [
     ['z', -14.0, 1, 4.1, 7.9], ['x', 7.9, -1, -14.0, -10.5, [[-13.09, -11.41, 0.76, 2.09]]], ['z', -10.5, -1, 4.1, 7.9], ['x', 4.1, 1, -14.0, -10.5, [[-12.14, -11.06, 0, 2.14]]],
   ] });
   const top = kit.wallWear({ ceiling: [4.1, 7.9, -14.0, -10.5], level: 0.6, streak: 0.15, film: 0.55, filmTint: [0.30, 0.30, 0.28], tint: [0.34, 0.33, 0.30] });
-  const floor = kit.floorWear({ x: [4.1, 7.9], z: [-14.0, -10.5], dust: 0.30, scuff: 0.9 });
-  group.add(kit.floorBoards({ x: [4.1, 7.9], z: [-14.0, -10.5], hex: 0x6a4229, rough: 0.24, vary: 0.10 }), kit.wornWood({ x: [4.1, 7.9], z: [-14.0, -10.5], light: 0x8a7a66, scratches: 70, patches: [[6.05, -11.95, 0.30, 0.16, 0.8], [6.45, -11.45, 0.26, 0.10, 0.5], [6.60, -11.30, 0.20, 0.10, 0.4], [5.30, -12.30, 0.30, 0.10, 0.5]] }), wear.mesh, top.mesh, floor.mesh);
+  const floor = kit.floorWear({ x: [4.1, 7.9], z: [-14.0, -10.5], dust: 0.22, scuff: 0.9, edge: 0.75, shades: [[7.35, -12.25, 0.62, 0.80, 0.85], [7.45, -11.05, 0.95, 0.75, 0.62], [6.75, -13.45, 1.10, 0.55, 0.60]] });
+  group.add(kit.floorBoards({ x: [4.1, 7.9], z: [-14.0, -10.5], hex: 0x614529, rough: 0.24, vary: 0.05 }), kit.wornWood({ x: [4.1, 7.9], z: [-14.0, -10.5], light: 0x8a7a66, scratches: 70, patches: [[6.05, -11.95, 0.30, 0.16, 0.8], [6.45, -11.45, 0.26, 0.10, 0.5], [6.60, -11.30, 0.20, 0.10, 0.4], [5.30, -12.30, 0.30, 0.10, 0.5]] }), wear.mesh, top.mesh, floor.mesh);
   const webs = [
     [[7.88, 2.30, -13.97], [7.88, 2.12, -13.20], [7.18, 2.20, -13.97]], [[7.88, 2.24, -13.97], [7.88, 1.50, -13.90], [7.45, 2.10, -13.97]], [[7.89, 2.36, -10.55], [7.89, 2.05, -11.25], [7.20, 2.33, -10.56]], [[7.89, 2.30, -10.60], [7.66, 2.06, -10.95], [7.89, 1.80, -11.0]],
     [[5.72, 0.10, -13.95], [5.76, 0.72, -13.93], [6.25, 0.62, -13.96]], [[5.78, 0.02, -12.92], [5.86, 0.34, -12.93], [6.28, 0.02, -12.84]], [[7.84, 0.88, -13.90], [7.86, 0.60, -13.95], [7.55, 0.66, -13.96]],
   ];
-  for (const [o, a, c] of webs) group.add(kit.cobweb(o, a.map((v, k) => v - o[k]), c.map((v, k) => v - o[k]), { opacity: 0.75 }));
+  for (const [o, a, c] of webs) group.add(kit.cobweb(o, a.map((v, k) => v - o[k]), c.map((v, k) => v - o[k]), { opacity: 2.4 }));
 
   /* ------------------------------------------------ 빛: 달빛 하나 */
-  const MOON = new THREE.Vector3(9.90, 3.02, -10.78), WIN = { x: 7.9, y: [0.86, 2.00], z: [-13.00, -11.50] };
+  const MOON = new THREE.Vector3(9.90, 3.02, -11.12), WIN = { x: 7.9, y: [0.86, 2.00], z: [-13.00, -11.50] };
   const moon = new THREE.PointLight(0xb0cbe8, 1, 14, 0.6); moon.position.copy(MOON); moon.castShadow = true; moon.name = 'seoyeon_moon';
   const sky = new THREE.PointLight(0xa6bfd8, 1, 4.8, 1.0); sky.position.set(6.6, 1.88, -12.3); sky.name = 'seoyeon_sky';
   const win = new THREE.PointLight(0x9cc0e6, 1, 4.8, 1.1); win.position.set(7.55, 1.42, -12.25); win.name = 'seoyeon_window'; // 유리창 전체에서 들어오는 하늘빛. 마루에 비친다

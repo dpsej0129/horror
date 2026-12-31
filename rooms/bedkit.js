@@ -964,23 +964,27 @@ export function createKit(ctx, seed = 1) {
   }
 
   // 바닥: 먼지와 긁힌 자국
-  function floorWear({ x, z, dust = 0.5, scuff = 1, holes = [] }) {
-    const u = { uNoise: { value: materials.noise }, uDustF: { value: dust }, uScuff: { value: scuff }, uSeed: { value: seed*0.211 } };
+  function floorWear({ x, z, dust = 0.5, scuff = 1, edge = 0, shades = [] }) { // edge: 벽 쪽에 쌓인 먼지, shades: 빛이 닿지 않는 구석 [x, z, 반지름 x, 반지름 z, 세기]
+    const u = { uEdge: { value: edge }, uArea: { value: new THREE.Vector4(x[0], x[1], z[0], z[1]) }, uShade: { value: Array.from({ length: 4 }, (_, k) => new THREE.Vector4(...(shades[k] || [0, 0, 1, 1]).slice(0, 4))) }, uShadeK: { value: Array.from({ length: 4 }, (_, k) => (shades[k] ? shades[k][4] : 0)) }, uNoise: { value: materials.noise }, uDustF: { value: dust }, uScuff: { value: scuff }, uSeed: { value: seed*0.211 } };
     const m = keep(new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false, roughness: 0.96 }));
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, u);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <project_vertex>', '#include <project_vertex>\nvW = (modelMatrix*vec4(transformed, 1.0)).xyz;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; uniform sampler2D uNoise; uniform float uDustF, uScuff, uSeed;').replace('#include <color_fragment>', /* glsl */`#include <color_fragment>
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; uniform sampler2D uNoise; uniform float uDustF, uScuff, uSeed, uEdge, uShadeK[4]; uniform vec4 uArea, uShade[4];').replace('#include <color_fragment>', /* glsl */`#include <color_fragment>
         {
           vec2 p = vW.xz + uSeed; vec4 a = texture2D(uNoise, p*0.41), b = texture2D(uNoise, p*1.9), c = texture2D(uNoise, p*8.3), d = texture2D(uNoise, vec2(p.x*2.2 + p.y*5.6, p.y*0.7 - p.x*0.5)), e = texture2D(uNoise, p*27.0);
           float film = smoothstep(0.30, 0.85, a.r*0.6 + b.g*0.4)*0.30*uDustF;
           float patch_ = smoothstep(0.58, 0.72, a.g*0.42 + b.r*0.33 + c.b*0.25)*(0.35 + 0.65*c.r)*0.75;
           float line_ = smoothstep(0.71, 0.76, d.r*0.6 + c.g*0.4)*0.55, crumb = smoothstep(0.80, 0.86, e.r*0.62 + c.a*0.38)*0.8;
           float al = max(film, max(max(patch_*min(1.0, uDustF*1.4), line_)*0.55, crumb*0.7)*uScuff);
-          diffuseColor = vec4(mix(vec3(0.150, 0.135, 0.115), vec3(0.290, 0.270, 0.235), c.r)*(0.8 + 0.4*e.g), clamp(al, 0.0, 0.9));
+          float wall = min(min(vW.x - uArea.x, uArea.y - vW.x), min(vW.z - uArea.z, uArea.w - vW.z)), drift = smoothstep(0.75, 0.0, wall + (a.b - 0.5)*0.7 + (b.a - 0.5)*0.35), ragged = smoothstep(0.42, 0.62, b.g*0.42 + c.r*0.34 + e.b*0.24);
+          al = max(al, uEdge*max(drift*(0.18 + 0.62*ragged), smoothstep(0.60, 0.68, a.a*0.5 + b.b*0.3 + c.a*0.2)*ragged*0.55));
+          float dim = 0.0; for (int k = 0; k < 4; k++) { vec2 q = (vW.xz - uShade[k].xy)/uShade[k].zw; dim = max(dim, uShadeK[k]*smoothstep(1.0, 0.30, length(q) + (b.r - 0.5)*0.12)); }
+          vec3 dustC = mix(vec3(0.150, 0.135, 0.115), vec3(0.290, 0.270, 0.235), c.r)*(0.8 + 0.4*e.g); al = clamp(al, 0.0, 0.9);
+          float over = dim + al*(1.0 - dim); diffuseColor = vec4(dustC*al*(1.0 - dim)/max(over, 0.001), over);
         }`);
     };
-    m.customProgramCacheKey = () => 'bedkit-floorwear'; void holes;
+    m.customProgramCacheKey = () => 'bedkit-floorwear';
     const g = new THREE.PlaneGeometry(x[1] - x[0], z[1] - z[0]); g.rotateX(-Math.PI/2); g.translate((x[0] + x[1])/2, 0.0018, (z[0] + z[1])/2);
     const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.renderOrder = 1; mesh.name = 'floorWear';
     return { mesh, uniforms: u };
