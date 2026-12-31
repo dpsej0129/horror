@@ -145,7 +145,7 @@ export function createRoom(ctx) {
   /* ------------------------------------------------------------ 대야, 배수구, 슬리퍼 */
   const basin = sub('basin'), slippers = [sub('slipper_l'), sub('slipper_r')];
   {
-    let b = kit.batch(); b.add(tub, lathe([[0.0004, 0.004], [0.095, 0.004], [0.112, 0.002], [0.118, 0.010], [0.146, 0.094], [0.150, 0.112], [0.162, 0.113], [0.168, 0.117], [0.166, 0.124], [0.156, 0.127], [0.146, 0.122], [0.140, 0.100], [0.112, 0.016], [0.100, 0.010], [0.0004, 0.010]], { seg: 48, crease: 0.9 })); b.build(basin, { name: 'basin' });
+    let b = kit.batch(); b.add(tub, lathe([[0.0004, 0.004], [0.095, 0.004], [0.112, 0.002], [0.118, 0.010], [0.146, 0.094], [0.150, 0.112], [0.162, 0.113], [0.168, 0.117], [0.166, 0.124], [0.156, 0.127], [0.146, 0.122], [0.140, 0.100], [0.112, 0.016], [0.100, 0.010], [0.0004, 0.010]], { seg: 48, crease: 0.9 }), { c: [1.62, 1.50, 1.28] }); b.build(basin, { name: 'basin' });
     b = kit.batch(); const D = [5.457, -7.388], m = 0.078;
     b.at({ p: [D[0], 0.004, D[1]], r: [0, -0.17, 0] }, () => { b.add(dark, rbox(m*2, 0.002, m*2, { r: 0.0008, s: 1 }), { p: [0, 0.0012, 0], c: 0.12 }); for (const s of [-1, 1]) { b.add(rusty, rbox(0.013, 0.007, m*2 + 0.012, { r: 0.002 }), { p: [s*m, 0.0035, 0], c: 1.15 }); b.add(rusty, rbox(m*2, 0.007, 0.013, { r: 0.002 }), { p: [0, 0.0035, s*m], c: 1.15 }); } for (let k = -4; k <= 4; k++) b.add(chrome, rbox(0.0052, 0.006, m*2, { r: 0.0015, s: 1 }), { p: [k*0.0156, 0.0032, 0], c: 0.75 }); for (const z of [-0.04, 0, 0.04]) b.add(chrome, rbox(m*2, 0.0065, 0.006, { r: 0.0015, s: 1 }), { p: [0, 0.0034, z], c: 0.6 }); });
     b.build(group, { name: 'floor_drain' });
@@ -181,7 +181,7 @@ export function createRoom(ctx) {
 edge(0, 0, w*0.17, 0, 1); edge(w, 0, w*0.88, 0, 0.75); edge(0, 0, 0, h*0.15, 1); edge(0, h, 0, h*0.84, 1); for (const [x, y, r, v] of [[0.0, 0.0, 0.30, 0.7], [0.0, 1.0, 0.34, 0.7], [1.0, 0.0, 0.26, 0.5], [1.0, 1.0, 0.24, 0.6]]) { const q = g.createRadialGradient(x*w, y*h, 0, x*w, y*h, r*w); q.addColorStop(0, `rgba(255,0,0,${v})`); q.addColorStop(1, 'rgba(255,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, w, h); }
     for (let i = 0; i < 170; i++) { const y = ran(0.01, 0.20)*h*rnd(), x = ran(0.12, 0.88)*w; g.fillStyle = `rgba(0,${Math.round(ran(70, 230))},60,1)`; g.beginPath(); g.ellipse(x, y + 0.02*h, ran(0.5, 1.5)*k, ran(0.7, 2.0)*k, 0, 0, 7); g.fill(); } // 맺힌 물방울
     // 위에서 흘러내린 물줄기
-    for (let i = 0; i < 26; i++) { const x = ran(0.10, 0.75)*w, l = ran(0.03, 0.22)*h; g.strokeStyle = `rgba(0,${Math.round(ran(40, 130))},120,1)`; g.lineWidth = ran(1, 2.6)*k; g.beginPath(); g.moveTo(x, ran(0, 0.10)*h); g.lineTo(x + ran(-3, 3)*k, h*0.08 + l); g.stroke(); }
+    for (let i = 0; i < 17; i++) { const x = ran(0.10, 0.62)*w, l = ran(0.03, 0.17)*h; g.strokeStyle = `rgba(0,${Math.round(ran(40, 130))},120,1)`; g.lineWidth = ran(1, 2.6)*k; g.beginPath(); g.moveTo(x, ran(0, 0.10)*h); g.lineTo(x + ran(-3, 3)*k, h*0.08 + l); g.stroke(); }
     for (const [cx, cy, sc, rot, a] of hands) { // 물기로 찍힌 손: 마디마다 끊긴 하얀 테두리, 속은 닦여 맑고 손바닥 가운데만 뿌옇다
       g.save(); g.translate(cx*w, cy*h); g.rotate(rot); g.scale(sc*k, sc*k); g.lineCap = 'round'; g.lineJoin = 'round';
       const ink = (v, blue = 0) => `rgba(0,${Math.round(255*Math.min(1, v*a))},${Math.round(255*Math.min(1, blue*a))},1)`;
@@ -216,7 +216,7 @@ edge(0, 0, w*0.17, 0, 1); edge(w, 0, w*0.88, 0, 0.75); edge(0, 0, 0, h*0.15, 1);
       float rx = smoothstep(0.40, 0.95, vMU.x)*smoothstep(0.62, 0.95, vMU.y), ry = smoothstep(0.70, 1.0, vMU.x)*smoothstep(0.42, 0.10, vMU.y); mRot = smoothstep(0.46, 0.66, max(rx, ry)*0.80 + (k2.g - 0.5)*0.9 + (k3.r - 0.5)*0.6 + uAge*0.12)*0.85; mRot = max(mRot, smoothstep(0.76, 0.84, k4.r*0.6 + k3.a*0.4)*0.6);
       { float soot = smoothstep(0.10, 0.34, mk.r + (k3.g - 0.5)*0.25)*(1.0 - smoothstep(0.40, 0.75, mk.r + (k4.g - 0.5)*0.3))*smoothstep(0.62, 0.84, vMU.y); soot = max(soot, exp(-dot((vMU - vec2(0.76, 0.21))*vec2(1.0, 1.5), (vMU - vec2(0.76, 0.21))*vec2(1.0, 1.5))/0.012)*(0.5 + k3.r)); soot = max(soot, exp(-dot(vMU - vec2(0.51, 0.265), vMU - vec2(0.51, 0.265))/0.0022)*(0.35 + k4.g)); mRot = max(mRot, clamp(soot, 0.0, 1.0)*0.80); } // 가장자리 안쪽의 그을린 테와 아래쪽 얼룩
       vec2 off = (k4.rg - 0.5)*0.004*mFog; mSee = texture2D(uRefl, vec2(1.0 - vMU.x, vMU.y) + off).rgb*vec3(0.60, 0.66, 0.63)*uShow;
-      float lampFog = 1.0 + 2.4*smoothstep(0.80, 1.0, vMU.y)*exp(-pow((vMU.x - 0.45)/0.30, 2.0)); diffuseColor.rgb = vec3(0.118, 0.134, 0.130)*mFog*(0.48 + 0.62*smoothstep(0.30, 0.70, k2.r*0.30 + k3.g*0.35 + k4.b*0.35) + 1.0*(gn - 0.40))*lampFog*(1.0 - 0.8*mRot*(1.0 - mFog)) + vec3(0.40, 0.46, 0.43)*mWet + vec3(0.012);`,
+      float lampFog = 1.0 + 2.4*smoothstep(0.80, 1.0, vMU.y)*exp(-pow((vMU.x - 0.45)/0.30, 2.0)); diffuseColor.rgb = vec3(0.118, 0.134, 0.130)*mFog*(0.48 + 0.62*smoothstep(0.30, 0.70, k2.r*0.30 + k3.g*0.35 + k4.b*0.35) + 1.0*(gn - 0.40))*lampFog*(1.0 - 0.8*mRot*(1.0 - mFog)) + vec3(0.305, 0.350, 0.328)*mWet + vec3(0.012);`,
     rough: 'roughnessFactor = max(0.12, mix(0.13, 0.95, smoothstep(0.0, 0.6, mFog)) - mWet*0.2);', emissive: 'totalEmissiveRadiance += mSee*(1.0 - mFog*0.90)*(1.0 - mRot*0.93)*(1.0 - 0.4*mWet);',
   });
   const mirror = sub('mirror'); mirror.position.set(MIRROR.x, MIRROR.y, MIRROR.z);
