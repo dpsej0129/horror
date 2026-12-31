@@ -170,9 +170,9 @@ function createModels(stage) {
     const glass = mesh(new THREE.PlaneGeometry(W*0.62, L*0.18), std({ color: 0x1c1712, roughness: 0.12, metalness: 0.2, transparent: true, opacity: 0.38, envMap: env(), envMapIntensity: 1.4 }), [-W*0.06, y + 0.0092, L*0.10], [-Math.PI/2, 0, 0], g); glass.castShadow = false;
     const reels = [-1, 1].map((s) => { const r = group(); for (let k = 0; k < 3; k++) mesh(new THREE.BoxGeometry(0.013, 0.0014, 0.0022), M.flat('#d8caa4', 0.6), [0, 0, 0], [0, k*Math.PI/3, 0], r); r.position.set(-W*0.06 + s*0.0195, y + 0.0078, L*0.097); g.add(r); return r; });
     // 버튼 여섯 개, 첫 번째만 붉은색
-    const keys = []; for (let k = 0; k < 6; k++) { const b = mesh(rounded(W*0.128, 0.044, 0.020, 0.003), k ? M.plastic('#3a352c', 0.5) : M.plastic('#98261d', 0.5), [-W*0.36 + k*W*0.136, y + 0.0010, L*0.385], [-Math.PI/2 + 0.12, 0, 0], g); b.userData.y = b.position.y; keys.push(b); }
+    const keys = []; for (let k = 0; k < 6; k++) { const b = mesh(rounded(W*0.128, 0.040, 0.020, 0.003), k ? M.plastic('#3a352c', 0.5) : M.plastic('#98261d', 0.5), [-W*0.36 + k*W*0.136, y + 0.0010, L*0.395], [-Math.PI/2 + 0.12, 0, 0], g); b.userData.y = b.position.y; keys.push(b); }
     const mark = tex(256, 32, (q, w, h) => { q.fillStyle = '#9c8f72'; q.fillRect(0, 0, w, h); q.fillStyle = '#2a2116'; q.font = `600 15px ${FONT}`; ['녹음', '재생', '되감기', '감기', '멈춤', '꺼내기'].forEach((t, k) => q.fillText(t, 8 + k*42, 21)); });
-    const K = mesh(new THREE.PlaneGeometry(W*0.78, 0.012), std({ map: mark, roughness: 0.7 }), [-W*0.04, y + 0.0009, L*0.270], [-Math.PI/2, 0, 0], g); K.castShadow = false;
+    const K = mesh(new THREE.PlaneGeometry(W*0.78, 0.012), std({ map: mark, roughness: 0.7 }), [-W*0.04, y + 0.0009, L*0.262], [-Math.PI/2, 0, 0], g); K.castShadow = false;
     for (let k = 0; k < 2; k++) mesh(new THREE.CylinderGeometry(0.0055, 0.006, 0.006, 20), M.metal('#8f8877', 0.35), [W*0.36, y + 0.003, L*(0.06 + k*0.08)], [0, 0, 0], g);
     g.userData = { reels, keys, play(on) { keys[1].position.y = keys[1].userData.y - (on ? 0.006 : 0); }, spin(dt) { reels.forEach((r) => { r.rotation.y -= dt*2.6; }); } };
     return g;
@@ -219,11 +219,11 @@ function createModels(stage) {
 
   function trophy({ size = 1, name = '최우수상\n도현', tone = '#b08a3c', plate = true } = {}) {
     const g = group(), gold = M.metal(tone, 0.32);
-    mesh(rounded(0.082, 0.082, 0.050, 0.004), M.flat('#120d0a', 0.28, { metalness: 0.1 }), [0, 0.025, 0], [-Math.PI/2, 0, 0], g); mesh(rounded(0.066, 0.066, 0.014, 0.003), M.wood(), [0, 0.057, 0], [-Math.PI/2, 0, 0], g);
+    mesh(rounded(0.082, 0.082, 0.050, 0.004), M.flat('#3a2416', 0.34, { metalness: 0.05 }), [0, 0.025, 0], [-Math.PI/2, 0, 0], g); mesh(rounded(0.066, 0.066, 0.014, 0.003), M.wood(), [0, 0.057, 0], [-Math.PI/2, 0, 0], g);
     mesh(lathe([[0, 0.063], [0.026, 0.063], [0.027, 0.067], [0.017, 0.073], [0.0075, 0.083], [0.0060, 0.100], [0.0105, 0.107], [0.0110, 0.111], [0.0060, 0.118], [0.0085, 0.126], [0.024, 0.138], [0.036, 0.158], [0.0425, 0.186], [0.0440, 0.214], [0.0465, 0.222], [0.0465, 0.225], [0.0435, 0.225], [0.0415, 0.214], [0.039, 0.186], [0.031, 0.160], [0, 0.146]], 64), gold, [0, 0, 0], [0, 0, 0], g);
     for (const s of [-1, 1]) mesh(tube([V(s*0.0415, 0.206, 0), V(s*0.060, 0.212, 0), V(s*0.071, 0.196, 0), V(s*0.064, 0.170, 0), V(s*0.046, 0.158, 0), V(s*0.034, 0.156, 0)], 0.0036, 40, 10), gold, [0, 0, 0], [0, 0, 0], g);
     const star = new THREE.Shape(); for (let k = 0; k < 10; k++) { const a = k*Math.PI/5 + Math.PI/2, r = k % 2 ? 0.0062 : 0.0140; star[k ? 'lineTo' : 'moveTo'](Math.cos(a)*r, Math.sin(a)*r); }
-    mesh(new THREE.ExtrudeGeometry(star, { depth: 0.002, bevelEnabled: true, bevelSize: 0.0008, bevelThickness: 0.0008, bevelSegments: 2 }), gold, [0, 0.192, 0.0405], [-0.08, 0, 0], g);
+    mesh(new THREE.ExtrudeGeometry(star, { depth: 0.002, bevelEnabled: true, bevelSize: 0.0008, bevelThickness: 0.0008, bevelSegments: 2 }), gold, [0, 0.196, 0.0440], [-0.10, 0, 0], g);
     if (plate) {
       const t = tex(512, 288, (q, W, H) => { paint(q, W, H, 7, { base: '#a58a4a', stain: '#4a3510', wear: 1.2 }); q.strokeStyle = 'rgba(40,26,8,.7)'; q.lineWidth = 6; q.strokeRect(16, 16, W - 32, H - 32); q.fillStyle = '#1f1507'; q.textAlign = 'center'; q.textBaseline = 'middle'; const l = name.split('\n'); l.forEach((s, k) => { q.font = `700 ${k ? 84 : 70}px ${FONT}`; q.fillText(s, W/2, H*(l.length > 1 ? 0.31 + k*0.38 : 0.5)); }); });
       mesh(new THREE.PlaneGeometry(0.060, 0.0338), std({ map: t, roughness: 0.42, metalness: 0.45, envMap: env() }), [0, 0.025, 0.0414], [0, 0, 0], g).castShadow = false;

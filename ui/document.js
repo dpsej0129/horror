@@ -18,7 +18,7 @@ const CSS = `
 .s5-doc .foot p.tip{color:var(--dust);font-size:14px}
 @keyframes s5in{from{opacity:0;transform:translateY(6px)}}
 .s5-doc .acts{display:flex;gap:10px;flex:none}
-.s5-doc .paper{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%) rotate(var(--tilt,-.6deg));max-height:74%;overflow:auto;overscroll-behavior:contain;color:#231a10;background-size:100% 100%;box-shadow:0 2px 3px rgba(0,0,0,.5),0 26px 60px rgba(0,0,0,.62);user-select:text;-webkit-user-select:text;scrollbar-width:thin;scrollbar-color:#8a744a transparent}
+.s5-doc .paper{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%) rotate(var(--tilt,-.6deg));max-height:min(74%,calc(88% - 140px));overflow:auto;overscroll-behavior:contain;color:#231a10;background-size:100% 100%;box-shadow:0 2px 3px rgba(0,0,0,.5),0 26px 60px rgba(0,0,0,.62);user-select:text;-webkit-user-select:text;scrollbar-width:thin;scrollbar-color:#8a744a transparent}
 .s5-doc .paper[hidden]{display:none}
 .s5-doc .paper .in{position:relative}
 .s5-doc .letter{width:min(600px,90%);padding:40px 48px 44px;font:26px/1.62 var(--hand)}
@@ -32,7 +32,7 @@ const CSS = `
 .s5-doc .sub{font-size:14px;opacity:.75;margin-bottom:16px}
 .s5-doc table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 .s5-doc td{padding:7px 8px;border-bottom:1px solid rgba(60,44,20,.32)}
-.s5-doc tr.hit td{font-weight:700;background:linear-gradient(transparent 58%,rgba(168,44,30,.30) 58%)}
+.s5-doc tr.hit td{font-weight:700;background:linear-gradient(transparent 24%,rgba(168,44,30,.24) 24%,rgba(168,44,30,.24) 80%,transparent 80%)}
 .s5-doc .note{margin-top:18px;font:24px/1.4 var(--hand);color:#7c2218}
 .s5-doc .memo{--tilt:.7deg}.s5-doc .memo li{padding:8px 0 8px 20px;position:relative;border-bottom:1px dashed rgba(60,44,20,.28)}
 .s5-doc .memo li::before{content:"";position:absolute;left:2px;top:19px;width:7px;height:7px;background:#3b2a16}
@@ -73,7 +73,7 @@ export function createSystem(ctx, engine) {
     id = which; clue = CLUES[id]; onDone = then || null; backSeen = false; playing = false; heard = state.hasClue(id);
     ui.paper.hidden = ui.script.hidden = ui.view.hidden = ui.veil.hidden = true; L.node.setAttribute('aria-label', clue.title);
     caption(clue.text); ui.acts.replaceChildren();
-    L.open();
+    L.open(); K.root.classList.add('in-doc');
     if (clue.kind === 'paper') showPaper(); else if (clue.kind === 'tape') showTape(); else if (clue.kind === 'object') showObject();
     ui.acts.append(K.button(clue.kind === 'tape' ? '녹음기에서 물러나기' : '내려놓기', () => close(), 'btn', 'E'));
     (ui.acts.querySelector('.main') || ui.acts.lastChild).focus({ preventScroll: true });
@@ -83,7 +83,7 @@ export function createSystem(ctx, engine) {
 
   function close() {
     if (!L?.isOpen) return; if (playing) stopTape(); const done = onDone; onDone = null;
-    L.close({ look: !done }); const u = unmount, v = viewer; unmount = viewer = null; setTimeout(() => { u?.(); v?.dispose(); }, 280); K.sound('paper_down'); done?.();
+    L.close({ look: !done }); K.root.classList.remove('in-doc'); const u = unmount, v = viewer; unmount = viewer = null; setTimeout(() => { u?.(); v?.dispose(); }, 280); K.sound('paper_down'); done?.();
   }
 
   function caption(lines, extra = null) {
@@ -93,6 +93,7 @@ export function createSystem(ctx, engine) {
   /* 문서 */
   function showPaper() {
     const s = clue.sheet, p = ui.paper, box = el('div', 'in'); p.className = `paper ${clue.paper}`; p.hidden = false; p.replaceChildren(box); p.scrollTop = 0;
+    requestAnimationFrame(() => { if (!p.hidden && p.scrollHeight > p.clientHeight + 24 && !ui.txt.querySelector('.tip')) ui.txt.append(el('p', 'tip', K.touch ? '종이를 밀어 끝까지 읽는다.' : '휠이나 위아래 화살표로 끝까지 읽는다.')); });
     const look = { sticky: ['#cfb566', '#87682a'], record: ['#d8ceb8', '#8b7852'], letter: ['#d6c7a2', '#87683a'], memo: ['#cbbfa4', '#7d6a48'] }[clue.paper];
     const [c, g] = canvas2d(600, clue.paper === 'letter' ? 860 : 620); paint(g, c.width, c.height, id.length*3, { base: look[0], stain: look[1], wear: 1.1 }); p.style.backgroundImage = `url(${c.toDataURL('image/jpeg', 0.86)})`;
     box.append(el('h3', '', s.heading)); if (s.sub) box.append(el('p', 'sub', s.sub));

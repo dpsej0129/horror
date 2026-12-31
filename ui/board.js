@@ -34,7 +34,7 @@ const CSS = `
 .s5-board .say p.hint::before{content:"힌트";font-size:12px;padding:2px 7px;margin-right:9px;border:1px solid rgba(217,183,116,.5);border-radius:2px}
 .s5-board .say.ok h2{color:#f3e3b6}.s5-board .say.no h2{color:#e59a86}
 .s5-board .acts{display:flex;gap:10px;flex:none}
-.s5-board .final{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;background:radial-gradient(70% 70% at 50% 50%,rgba(7,5,3,.88),rgba(7,5,3,.70));opacity:0;pointer-events:none;transition:opacity .7s}
+.s5-board .final{position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;background:radial-gradient(70% 70% at 50% 50%,rgba(7,5,3,.88),rgba(7,5,3,.70));opacity:0;pointer-events:none;transition:opacity .7s}
 .s5-board .final.on{opacity:1;pointer-events:auto}
 .s5-board .final h2{font:700 clamp(25px,3.6vw,42px)/1.35 var(--serif);color:var(--linen)}
 .s5-board .final p{font-size:17px;color:var(--dust);margin-bottom:16px;min-height:1.6em}

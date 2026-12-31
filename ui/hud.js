@@ -26,12 +26,13 @@ const CSS = `
 .s5-toast small{display:block;font-size:12px;color:var(--dust)}
 .s5-sub{position:absolute;z-index:60;left:50%;bottom:calc(9% + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(860px,86vw);text-align:center;font-size:calc(19px*var(--sub,1));line-height:1.55;text-shadow:0 0 3px #000,0 1px 4px #000,0 2px 12px #000;opacity:0;transition:opacity .22s}
 .s5-sub.on{opacity:1}
+.in-doc .s5-sub{bottom:calc(148px + env(safe-area-inset-bottom))}
 .s5-sub span{display:inline-block;padding:3px 14px 5px;background:rgba(8,6,4,.46);box-decoration-break:clone;-webkit-box-decoration-break:clone;border-radius:2px}
 .s5-sub b{font-weight:600;color:var(--lamp);margin-right:.7em}
 .s5-sub.me b{color:#f0a48e}
 .s5-turn{position:absolute;left:50%;top:14px;transform:translateX(-50%);padding:8px 16px;background:rgba(20,16,10,.85);font-size:13px;border-radius:2px;display:none}
 @media (orientation:portrait){.s5.touch .s5-turn{display:block}}
-@media (max-height:480px){.s5-goal{top:14px}.s5-goal p{font-size:13px}.s5-sub{font-size:calc(16px*var(--sub,1));bottom:7%}.s5-key{top:14px}}
+@media (max-height:480px){.s5-goal{top:14px}.s5-goal p{font-size:13px}.s5-sub{font-size:calc(16px*var(--sub,1));bottom:7%}.in-doc .s5-sub{bottom:104px}.s5-key{top:14px}}
 `;
 
 export function createSystem(ctx, engine) {

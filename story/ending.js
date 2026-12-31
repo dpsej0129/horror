@@ -32,7 +32,7 @@ const CSS = `
 .s5-state .ask .btn{margin-top:14px;background:#2a2015;color:#efe3c8;border-color:#2a2015}
 .s5-state .ask .btn:hover:not(:disabled){background:#4a3823}
 .s5-state :focus-visible{outline-color:#8a2a1c}
-.s5-talk .box{position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:min(820px,100%);padding:60px 28px calc(30px + env(safe-area-inset-bottom));text-align:center}
+.s5-talk .box{position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:min(820px,100%);padding:40px 28px calc(24px + env(safe-area-inset-bottom));text-align:center}
 .s5-talk::before{content:"";position:absolute;left:0;right:0;bottom:0;height:62%;background:linear-gradient(transparent,rgba(5,4,3,.90) 55%)}
 .s5-talk .who{font-size:14px;font-weight:600;color:var(--lamp)}
 .s5-talk .line{font:600 clamp(20px,2.5vw,29px)/1.5 var(--serif);min-height:1.5em;transition:opacity .35s}
@@ -46,12 +46,13 @@ const CSS = `
 .s5-end .s5-clock .sec{animation:none}
 .s5-end .ep{position:absolute;left:24px;right:24px;top:52%;text-align:center;font:600 clamp(19px,2.4vw,28px)/1.6 var(--serif);opacity:0;transition:opacity .9s}
 .s5-end .ep.on{opacity:1}
-.s5-end .roll{position:absolute;left:0;right:0;top:0;text-align:center;padding:0 24px}
+.s5-end .roll{pointer-events:none;position:absolute;left:0;right:0;top:0;text-align:center;padding:0 24px}
 .s5-end .roll h1{font:700 clamp(38px,5vw,62px)/1.2 var(--serif);margin-bottom:70px}
 .s5-end .roll h2{font:600 15px/1.4 var(--sans);color:#7b6238;margin:0 0 10px}
 .s5-end .roll p{font:19px/1.75 var(--serif)}.s5-end .roll section{margin-bottom:64px}
-.s5-end .btn{position:absolute;right:calc(24px + env(safe-area-inset-right));bottom:calc(20px + env(safe-area-inset-bottom));background:rgba(255,248,232,.5);color:#2b2014;border-color:rgba(60,44,20,.45)}
+.s5-end .btn{z-index:2;position:absolute;right:calc(24px + env(safe-area-inset-right));bottom:calc(20px + env(safe-area-inset-bottom));background:rgba(255,248,232,.5);color:#2b2014;border-color:rgba(60,44,20,.45)}
 .s5-end .btn:hover:not(:disabled){background:#fff8e6;border-color:#2b2014}.s5-end :focus-visible{outline-color:#8a2a1c}
+@media (max-height:620px){.s5-talk .opts{gap:6px}.s5-talk .opts .btn{min-height:44px;padding-top:5px;padding-bottom:5px;font-size:15px}.s5-talk .line{font-size:20px}.s5-talk .nudge{margin-bottom:4px}}
 @media (max-height:520px){.s5-state{padding:8px;align-items:flex-start}.s5-state .form{padding:12px 22px 12px}.s5-state h2{font-size:19px}.s5-state .by{padding-bottom:5px;font-size:12px}.s5-state .part{min-height:44px;padding:4px 8px;font-size:15px}.s5-state .part em{font-size:20px}.s5-state .ask{min-height:120px;padding-top:9px}.s5-state .opt{font-size:14px;min-height:44px;padding:6px 12px}.s5-state .ask p.done{font-size:21px;line-height:1.35}.s5-talk .box{padding-bottom:12px}.s5-talk .opts{gap:6px}.s5-talk .opts .btn{font-size:14px;padding:6px 14px}.s5-talk .nudge{font-size:13px;margin-bottom:6px}}
 @media (max-width:640px){.s5-state .form{padding:22px 20px}.s5-state .part{grid-template-columns:44px 1fr;font-size:17px}.s5-state .part small{grid-column:2}.s5-state .ask .opts.two{grid-template-columns:1fr}}
 `;
@@ -112,7 +113,7 @@ export function createSystem(ctx, engine) {
   /* 2. 사과. 변명을 고르면 서연은 침묵하고, 그 말은 지워진 채 다시 고른다. */
   async function apology(n) {
     try { ghost()?.showSeoyeon?.({ position: GHOST, lookAt: [STAND.x, 1.5, STAND.z] }); } catch (err) { console.warn('[ending]', err); }
-    engine?.player?.teleport?.(STAND.x, STAND.z, STAND.yaw); K.sound('seoyeon_appear');
+    engine?.player?.teleport?.(STAND.x, STAND.z, STAND.yaw, -0.20); K.sound('seoyeon_appear'); // 대사가 얼굴을 가리지 않게 시선을 조금 내린다
     await K.parts.hud?.say(ENDING.appear, { delay: 0.8 }); if (!alive(n)) return;
     talk ??= K.layer('s5-talk', { id: 'apology', label: '서연과의 대화', esc: () => K.parts.menu?.pause() }); let quiet = 0;
     const box = el('div', 'box'), line = el('p', 'line', '', { 'aria-live': 'polite' }), nudge = el('p', 'nudge', '', { 'aria-live': 'polite' }), opts = el('div', 'opts off'), who = el('p', 'who', SEOYEON); box.append(who, line, nudge, opts); talk.node.replaceChildren(box); talk.open();
@@ -144,7 +145,7 @@ export function createSystem(ctx, engine) {
   function tick(n) { const t0 = performance.now(), go = (now) => { if (!alive(n)) return; const k = Math.min(1, (now - t0)/1400*K.speed); clock.set(610 + k*k*(3 - 2*k)); if (k < 1) raf = requestAnimationFrame(go); else K.sound('clock_tick'); }; raf = requestAnimationFrame(go); }
   function roll(n, btn) {
     clock.remove(); const r = el('div', 'roll'); r.append(el('h1', '', '열 시 십 분')); for (const s of CREDITS) { const b = el('section'); b.append(el('h2', '', s.head), ...s.lines.map((t) => el('p', '', t))); r.append(b); } end.node.append(r); btn.textContent = '처음 화면으로';
-    const h = end.node.clientHeight, still = matchMedia('(prefers-reduced-motion: reduce)').matches, last = Math.min(h*0.10, (h - r.offsetHeight)/2 + 32); let y = still ? last : h, t = performance.now();
+    const h = end.node.clientHeight, still = matchMedia('(prefers-reduced-motion: reduce)').matches, last = Math.min(h*0.10, h - r.offsetHeight - 84); let y = still ? last : h, t = performance.now();
     const go = (now) => { if (!alive(n)) return; y = Math.max(last, y - Math.min(60, now - t)/1000*46*K.speed); t = now; r.style.transform = `translateY(${y}px)`; if (y > last) raf = requestAnimationFrame(go); }; raf = requestAnimationFrame(go);
   }
   let rolled = false;
