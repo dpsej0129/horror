@@ -24,22 +24,11 @@ export function createRoom(ctx) {
   const spans = (doors) => { const cuts = doors.slice().sort((a, b) => b - a), out = []; let z = Z[1]; for (const d of cuts) { out.push([z, d + CASE]); z = d - CASE; } out.push([z, Z[0]]); return out.map(([a, b]) => [b, a]).filter(([a, b]) => b - a > 0.05); };
   const west = spans(WEST), east = spans(EAST);
 
-  /* 벽과 천장에 번지는 곰팡이와 뜯긴 자리 */
-  const uRuin = { value: 0 }, ruin = sub('ruin');
+  /* 벽지는 공통 벽지(core/wallpaper.js)가 회차 값에 맞춰 상한다. 천장에 번지는 곰팡이만 여기서 덧씌운다 */
+  const uRuin = { value: 0 }, paper = materials.walls.look('hall');
   {
-    const wm = kit.ruinOverlay(uRuin), fm = kit.ruinOverlay(uRuin, true);
-    const add = (g, m) => { const o = new THREE.Mesh(g, m); o.receiveShadow = true; o.renderOrder = 1; ruin.add(o); };
-    for (const [a, b] of west) add(kit.wallQuad('x', X[0], 1, a, b, 0.115, 2.34), wm);
-    for (const [a, b] of east) add(kit.wallQuad('x', X[1], -1, a, b, 0.115, 2.34), wm);
-    for (const d of WEST) add(kit.wallQuad('x', X[0], 1, d - CASE, d + CASE, 2.16, 2.34), wm);
-    for (const d of EAST) add(kit.wallQuad('x', X[1], -1, d - CASE, d + CASE, 2.16, 2.34), wm);
-    const c = new THREE.PlaneGeometry(X[1] - X[0], Z[1] - Z[0]); c.rotateX(Math.PI/2); c.translate((X[0] + X[1])/2, 2.3975, (Z[0] + Z[1])/2); add(c, fm);
-  }
-
-  /* 바랜 벽지: 무늬가 희미해지도록 누런 막을 얹는다. 현관 쪽으로 갈수록 더 바랬다 */
-  {
-    const old = (opacity) => { const m = kit.track(new THREE.MeshStandardMaterial({ color: 0x857a5e, roughness: 0.95, transparent: true, opacity, depthWrite: false })); m.name = 'fadedPaper'; return m; }, near = old(0.34), far = old(0.60), fade = sub('faded');
-    for (const [list, x, n] of [[west, X[0], 1], [east, X[1], -1]]) { const add = (a, b, y0, y1) => { const o = new THREE.Mesh(kit.wallQuad('x', x, n, a, b, y0, y1, 0.0018), b < -12 ? far : near); o.receiveShadow = true; fade.add(o); }; for (const [a, b] of list) add(a, b, 0.10, 2.35); for (const d of n > 0 ? WEST : EAST) add(d - CASE, d + CASE, 2.145, 2.35); }
+    const c = new THREE.PlaneGeometry(X[1] - X[0], Z[1] - Z[0]); c.rotateX(Math.PI/2); c.translate((X[0] + X[1])/2, 2.3975, (Z[0] + Z[1])/2);
+    const o = new THREE.Mesh(c, kit.ruinOverlay(uRuin, true)); o.receiveShadow = true; o.renderOrder = 1; sub('ruin').add(o);
   }
 
   /* 바닥: 묵은 때, 떨어진 칠 조각, 종이 */
@@ -90,7 +79,7 @@ export function createRoom(ctx) {
   const ajar = () => !state.doors?.door_dohyun; // 문이 닫혀 있을 때만 틈으로 빛이 샌다
   function apply() {
     const e = ending;
-    uRuin.value = e ? 0.05 : L.ruin; clocks.forEach((m) => { m.count = e ? 0 : Math.min(L.clocks, list.length); m.visible = m.count > 0; });
+    uRuin.value = e ? 0.05 : L.ruin; paper.set(uRuin.value); clocks.forEach((m) => { m.count = e ? 0 : Math.min(L.clocks, list.length); m.visible = m.count > 0; });
     planks.forEach((g, k) => { g.visible = !e && k < L.planks; }); mist.visible = !e; mist.material.uniforms.uOpacity.value = L.mist;
     mist.material.uniforms.uColor?.value.setHex(current === 5 ? 0x4a2622 : 0x5d6d76);
   }

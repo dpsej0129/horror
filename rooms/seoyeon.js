@@ -192,12 +192,10 @@ for (const [x, z, r, k, w, h, c] of [[5.70, -13.72, 0.5, 4, 0.21, 0.29, 0.02], [
   interactables.push({ id: 'hide_seoyeon_wardrobe', label: '옷장에 숨기', type: 'hide', radius: 1.4, object: hz });
 
   /* ------------------------------------------------ 낡은 자국, 거미줄 */
-  const wear = kit.wallWear({ level: 0.85, streak: 0.8, film: 0.88, relief: 1.5, chip: 0.85, filmTint: [0.44, 0.405, 0.325], walls: [
-    ['z', -14.0, 1, 4.1, 7.9], ['x', 7.9, -1, -14.0, -10.5, [[-13.09, -11.41, 0.76, 2.09]]], ['z', -10.5, -1, 4.1, 7.9], ['x', 4.1, 1, -14.0, -10.5, [[-12.14, -11.06, 0, 2.14]]],
-  ] });
+  const paper = ctx.materials.walls.look('seoyeon'); // 벽은 공통 벽지(core/wallpaper.js)가 회차 값에 맞춰 상한다
   const top = kit.wallWear({ ceiling: [4.1, 7.9, -14.0, -10.5], level: 0.6, streak: 0.15, film: 0.55, filmTint: [0.30, 0.30, 0.28], tint: [0.34, 0.33, 0.30] });
   const floor = kit.floorWear({ x: [4.1, 7.9], z: [-14.0, -10.5], dust: 0.22, scuff: 0.9, edge: 0.75, shades: [[7.35, -12.25, 0.62, 0.80, 0.85], [7.45, -11.05, 0.95, 0.75, 0.62], [6.75, -13.45, 1.10, 0.55, 0.60]] });
-  group.add(kit.floorBoards({ x: [4.1, 7.9], z: [-14.0, -10.5], hex: 0x614529, rough: 0.24, vary: 0.05 }), kit.wornWood({ x: [4.1, 7.9], z: [-14.0, -10.5], light: 0x8a7a66, scratches: 70, patches: [[6.05, -11.95, 0.30, 0.16, 0.8], [6.45, -11.45, 0.26, 0.10, 0.5], [6.60, -11.30, 0.20, 0.10, 0.4], [5.30, -12.30, 0.30, 0.10, 0.5]] }), wear.mesh, top.mesh, floor.mesh);
+  group.add(kit.floorBoards({ x: [4.1, 7.9], z: [-14.0, -10.5], hex: 0x614529, rough: 0.24, vary: 0.05 }), kit.wornWood({ x: [4.1, 7.9], z: [-14.0, -10.5], light: 0x8a7a66, scratches: 70, patches: [[6.05, -11.95, 0.30, 0.16, 0.8], [6.45, -11.45, 0.26, 0.10, 0.5], [6.60, -11.30, 0.20, 0.10, 0.4], [5.30, -12.30, 0.30, 0.10, 0.5]] }), top.mesh, floor.mesh);
   const webs = [
     [[7.88, 2.30, -13.97], [7.88, 2.12, -13.20], [7.18, 2.20, -13.97]], [[7.88, 2.24, -13.97], [7.88, 1.50, -13.90], [7.45, 2.10, -13.97]], [[7.89, 2.36, -10.55], [7.89, 2.05, -11.25], [7.20, 2.33, -10.56]], [[7.89, 2.30, -10.60], [7.66, 2.06, -10.95], [7.89, 1.80, -11.0]],
     [[5.72, 0.10, -13.95], [5.76, 0.72, -13.93], [6.25, 0.62, -13.96]], [[5.78, 0.02, -12.92], [5.86, 0.34, -12.93], [6.28, 0.02, -12.84]], [[7.84, 0.88, -13.90], [7.86, 0.60, -13.95], [7.55, 0.66, -13.96]],
@@ -241,10 +239,10 @@ for (const [x, z, r, k, w, h, c] of [[5.70, -13.72, 0.5, 4, 0.21, 0.29, 0.02], [
   }
 
   /* ------------------------------------------------ 회차와 움직임 */
-  // [달빛, 되돌아온 빛, 빛줄기, 색, 벽 자국, 곰팡이, 옷장 문]
+  // [달빛, 되돌아온 빛, 빛줄기, 색, 벽의 곰팡이, 옷장 문]
   const STAGE = {
-    1: [1.00, 1.00, 1.00, 0xb0cbe8, 0.70, 0.00, [0.015, 0.03]], 2: [0.90, 0.92, 0.95, 0xb0cbe8, 0.85, 0.10, [0.015, 0.16]], 3: [1.05, 1.00, 1.15, 0xb4cce6, 0.95, 0.25, [0.03, 0.03]],
-    4: [0.80, 0.80, 0.90, 0x93bdf0, 1.25, 0.50, [0.95, 0.28]], 5: [1.35, 0.60, 1.70, 0x8ab8f4, 1.60, 0.85, [0.55, 1.30]],
+    1: [1.00, 1.00, 1.00, 0xb0cbe8, 0.00, [0.015, 0.03]], 2: [0.90, 0.92, 0.95, 0xb0cbe8, 0.10, [0.015, 0.16]], 3: [1.05, 1.00, 1.15, 0xb4cce6, 0.25, [0.03, 0.03]],
+    4: [0.80, 0.80, 0.90, 0x93bdf0, 0.50, [0.95, 0.28]], 5: [1.35, 0.60, 1.70, 0x8ab8f4, 0.85, [0.55, 1.30]],
   };
   const M0 = 24, S0 = 1.32, B0 = 0.095, W0 = 1.05, PATCH = 9.0;
   let stage = STAGE[1], hidden = false, time = 0, casts = true, solo = 1;
@@ -253,8 +251,8 @@ for (const [x, z, r, k, w, h, c] of [[5.70, -13.72, 0.5, 4, 0.21, 0.29, 0.02], [
     const l = Math.min(5, Math.max(1, n)); stage = STAGE[l];
     for (const [o, loops] of only) o.visible = loops.includes(l);
     moon.intensity = Math.max(0.02, M0*stage[0]*solo); moon.color.set(stage[3]); sky.intensity = S0*stage[1]; win.intensity = W0*stage[0]; win.color.set(stage[3]);
-    wear.uniforms.uLevel.value = stage[4]; wear.uniforms.uMold.value = stage[5];
-    motion.idle = stage[6]; if (!hidden) motion.snap(); moon.shadow.needsUpdate = true;
+    paper.set((l - 1)/4, { mold: stage[4] });
+    motion.idle = stage[5]; if (!hidden) motion.snap(); moon.shadow.needsUpdate = true;
   }
   function update(dt) {
     if (!group.visible) return; time += dt; beamU.uT.value = time;

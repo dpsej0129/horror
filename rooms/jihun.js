@@ -242,12 +242,10 @@ export function createRoom(ctx) {
   );
 
   /* ------------------------------------------------ 벽과 바닥의 낡은 자국 */
-  const wear = kit.wallWear({ level: 0.85, relief: 0.75, chip: 0.45, streak: 1.9, layers: 1.35, film: 0.88, tint: [0.415, 0.345, 0.262], walls: [
-    ['z', -5.7, -1, -1.3, 2.5], ['x', -1.3, 1, -9.6, -5.7, [[-8.49, -6.81, 0.76, 2.09]]], ['z', -9.6, 1, -1.3, 2.5], ['x', 2.5, -1, -9.6, -5.7, [[-9.14, -8.06, 0, 2.14]]],
-  ] });
+  const paper = ctx.materials.walls.look('jihun'); // 벽은 공통 벽지(core/wallpaper.js)가 회차 값에 맞춰 상한다
   const top = kit.wallWear({ ceiling: [-1.3, 2.5, -9.6, -5.7], level: 0.6, streak: 0.15, film: 0.62, filmTint: [0.060, 0.039, 0.021], tint: [0.11, 0.080, 0.050] });
   const floor = kit.floorWear({ x: [-1.3, 2.5], z: [-9.6, -5.7], dust: 0.35, scuff: 0.9 });
-  group.add(kit.floorBoards({ x: [-1.3, 2.5], z: [-9.6, -5.7], hex: 0x62452a, rough: 0.25, vary: 0.055 }), kit.wornWood({ x: [-1.3, 2.5], z: [-9.6, -5.7], light: 0x9a7650, scratches: 80, patches: [[0.25, -8.05, 0.26, 0.10, 0.6], [0.80, -7.70, 0.30, 0.09, 0.5], [1.55, -8.05, 0.35, 0.12, 0.6], [0.40, -7.45, 0.18, 0.07, 0.3]] }), wear.mesh, top.mesh, floor.mesh);
+  group.add(kit.floorBoards({ x: [-1.3, 2.5], z: [-9.6, -5.7], hex: 0x62452a, rough: 0.25, vary: 0.055 }), kit.wornWood({ x: [-1.3, 2.5], z: [-9.6, -5.7], light: 0x9a7650, scratches: 80, patches: [[0.25, -8.05, 0.26, 0.10, 0.6], [0.80, -7.70, 0.30, 0.09, 0.5], [1.55, -8.05, 0.35, 0.12, 0.6], [0.40, -7.45, 0.18, 0.07, 0.3]] }), top.mesh, floor.mesh);
 
   /* ------------------------------------------------ 빛: 책상 스탠드 하나 */
   const bulbMat = kit.keep(new THREE.MeshBasicMaterial({ color: 0xffffff })), bulb = new THREE.Mesh(kit.lathe(kit.BULB, 20), bulbMat);
@@ -267,13 +265,13 @@ export function createRoom(ctx) {
   const led = new THREE.Mesh(new THREE.SphereGeometry(0.0034, 10, 8), kit.keep(new THREE.MeshBasicMaterial({ color: 0xff2414 }))); led.position.set(1.270 + 0.018, DK.h + 0.0432, -8.800 - 0.008); group.add(led);
 
   /* ------------------------------------------------ 회차와 움직임 */
-  // [스탠드 세기, 색, 깜빡임, 되돌아온 빛, 벽 자국, 곰팡이, 옷장 문(왼쪽, 오른쪽), 커튼 틈의 빛]
+  // [스탠드 세기, 색, 깜빡임, 되돌아온 빛, 벽의 곰팡이, 옷장 문(왼쪽, 오른쪽), 커튼 틈의 빛]
   const STAGE = {
-    1: [1.00, 0xffe2c0, 0.00, 1.00, 1.00, 0.00, [0.72, 0.02], 0.5],
-    2: [0.92, 0xffddb8, 0.25, 0.90, 1.20, 0.12, [0.34, 0.02], 0.5],
-    3: [0.80, 0xf8d8b0, 0.45, 0.85, 1.50, 0.35, [0.05, 0.05], 0.5],
-    4: [0.72, 0xffcf9e, 0.70, 0.80, 1.80, 0.55, [1.55, 0.62], 0.5],
-    5: [0.46, 0xe0d0bc, 0.90, 0.70, 2.35, 0.90, [1.10, 0.90], 0.75],
+    1: [1.00, 0xffe2c0, 0.00, 1.00, 0.00, [0.72, 0.02], 0.5],
+    2: [0.92, 0xffddb8, 0.25, 0.90, 0.12, [0.34, 0.02], 0.5],
+    3: [0.80, 0xf8d8b0, 0.45, 0.85, 0.35, [0.05, 0.05], 0.5],
+    4: [0.72, 0xffcf9e, 0.70, 0.80, 0.55, [1.55, 0.62], 0.5],
+    5: [0.46, 0xe0d0bc, 0.90, 0.70, 0.90, [1.10, 0.90], 0.75],
   };
   let loop = 1, stage = STAGE[1], time = 0, flick = 1, nextFlick = 4, burst = 0;
   const stops = [
@@ -285,9 +283,9 @@ export function createRoom(ctx) {
   function setLoop(n) {
     loop = Math.min(5, Math.max(1, n)); stage = STAGE[loop];
     for (const [o, loops] of only) o.visible = loops.includes(loop);
-    wear.uniforms.uLevel.value = stage[4]*0.40; wear.uniforms.uMold.value = stage[5]; wear.uniforms.uStreak.value = 0.42 + 0.16*loop; floor.uniforms.uDustF.value = 0.30 + 0.12*loop;
-    lamp.color.set(stage[1]); gap.intensity = stage[7]; gap.color.set(loop === 5 ? 0x9fc0d4 : 0xffe6cc);
-    motion.idle = stage[6]; if (!hidden) motion.snap();
+    paper.set((loop - 1)/4, { mold: stage[4] }); floor.uniforms.uDustF.value = 0.30 + 0.12*loop;
+    lamp.color.set(stage[1]); gap.intensity = stage[6]; gap.color.set(loop === 5 ? 0x9fc0d4 : 0xffe6cc);
+    motion.idle = stage[5]; if (!hidden) motion.snap();
     mirror.setLoop(loop);
     lamp.shadow.needsUpdate = true;
   }
@@ -305,7 +303,7 @@ export function createRoom(ctx) {
     casts = kit.shadowed(lamp, casts); solo += ((casts ? 1 : 0.3) - solo)*Math.min(1, dt*8); inside += ((state.player.room === 'jihun' ? 1 : 0.5) - inside)*Math.min(1, dt*3);
     lamp.intensity = LAMP*v*solo; pool.intensity = POOL*v; fill.intensity = FILL*stage[3]*inside*(0.25 + 0.75*flick)*(hidden ? 0.5 : 1); halo.material.opacity = 0.34*v; bulbMat.color.setRGB(9.0*v, 5.6*v, 2.7*v);
     led.visible = loop < 4 || (time % 1.1) < 0.62;
-    gap.intensity += (stage[7]*(under ? 0.3 : 1) - gap.intensity)*Math.min(1, dt*3); // 침대 밑에서는 마루가 눈앞이라 번들거림을 줄인다
+    gap.intensity += (stage[6]*(under ? 0.3 : 1) - gap.intensity)*Math.min(1, dt*3); // 침대 밑에서는 마루가 눈앞이라 번들거림을 줄인다
     chink.intensity += ((hidden ? 0.055*Math.max(v, 0.6) : 0) - chink.intensity)*Math.min(1, dt*2.5);
     if (motion.update(dt)) lamp.shadow.needsUpdate = true;
     if (mirror.update(dt)) lamp.shadow.needsUpdate = true;

@@ -32,11 +32,10 @@ export function createStretch(ctx, kit) {
   /* 재질: 안개 색이 남쪽은 푸른 잿빛, 북쪽 끝은 붉은색으로 바뀐다 */
   const fog = { uHazeNear: { value: new THREE.Vector4(0.0150, 0.0190, 0.0215, 0.045) }, uHazeFar: { value: new THREE.Vector4(0.036, 0.0072, 0.0074, 0.050) }, uHazeZ: { value: new THREE.Vector2(-5.0, -1.6) } };
   const decayed = (name, level, o = {}, params = {}) => { const m = materials.variant(name, { vertexColors: true, ...params }); m.name = `s2_${name}`; return kit.ruin(m, { level: { value: level }, fog, ...o }); };
-  /* 벽지와 천장은 직접 그린다. 뜯긴 자리는 목표 이미지에서 눈에 띄는 곳에 맞췄다(가로 4.8m 마다 되풀이) */
-  const paper = paintDecay(kit, { size: [2048, 1024], span: [4.8, 2.4], seed: 502, pattern: 0.55, mottle: 0.10, curl: 0.62, rough: 1.25, crease: 0.7, stains: 64, layers: 40, slit: 0.7, drips: 46, seams: 0.53, wrinkles: 700, cracks: 26, chips: 110, moldTop: 44, moldLow: 52,
-    tone: { base: [127, 121, 115], light: [158, 152, 146], dark: [86, 76, 58], plaster: [88, 81, 70], mold: [16, 17, 14], drip: [42, 40, 31] },
-    tears: [[2.46, 2.16, 0.26, 0.66], [2.08, 2.18, 0.20, 0.40], [0.30, 2.15, 0.32, 0.62], [3.02, 0.98, 0.28, 0.42], [4.15, 2.22, 0.24, 0.50], [3.85, 0.42, 0.22, 0.44], [3.42, 0.24, 0.22, 0.28], [1.30, 0.62, 0.24, 0.50]],
-    molds: [[3.42, 2.12, 0.30, 0.50, 0.85], [2.75, 2.02, 0.20, 0.50, 0.8], [4.32, 0.85, 0.14, 0.60, 0.9], [3.95, 0.30, 0.5, 0.3, 0.8], [0.9, 2.2, 0.5, 0.3, 0.7]] });
+  /* 벽지는 공통 벽지(core/wallpaper.js)다. 무늬와 이음매가 실제 치수를 따르므로 거실이 늘어나도 늘어나지 않는다. 안개 색만 여기서 바꾼다 */
+  const { WallSheet } = materials.walls, paper = materials.walls.look('stretch').set(1), sheet = new WallSheet(), haze = { key: 'haze', uniforms: fog, head: 'uniform vec4 uHazeNear, uHazeFar; uniform vec2 uHazeZ;',
+    patch: (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', 'vec4 hc = mix(uHazeFar, uHazeNear, smoothstep(uHazeZ.x, uHazeZ.y, vWp.z)); float hd = length(vWp - cameraPosition); gl_FragColor.rgb = mix(gl_FragColor.rgb, hc.rgb, 1.0 - exp(-hd*hd*hc.a*hc.a));'); } };
+  /* 천장은 직접 그린다 */
   const rc = random(1010), flakes = [], spores = []; // 천장: 겹겹이 떨어진 칠과 번진 곰팡이
   for (let k = 0; k < 34; k++) flakes.push([rc()*4.2, rc()*8.4, 0.10 + rc()**2*0.75, 0.08 + rc()**2*0.34]); for (let k = 0; k < 20; k++) spores.push([rc()*4.2, rc()*8.4, 0.5 + rc()*1.1, 0.2 + rc()*0.5, 0.14 + rc()*0.26]);
   const plaster = paintDecay(kit, { size: [1024, 2048], span: [4.2, 8.4], seed: 77, grain: 0.9, curl: 0.35, rough: 1.7, mottle: 0.20, depth: 0.7, layers: 90, stains: 260, wrinkles: 160, cracks: 60, chips: 90,
@@ -46,9 +45,9 @@ export function createStretch(ctx, kit) {
   const painted = (t, name, level, bump, o = {}, params = {}) => { const m = kit.track(new THREE.MeshStandardMaterial({ map: t.map, bumpMap: t.bump, bumpScale: bump, vertexColors: true, roughness: 0.93, ...params })); m.name = name; return kit.ruin(m, { level: { value: level }, fog, plaster: [0.10, 0.098, 0.086], ...o }); };
   const tint = (r, g, b) => new THREE.Color(r, g, b);
   const M = {
-    wall: painted(paper, 's2_wall', 0.10, 1.6, {}, { color: tint(1.40, 1.38, 1.42) }), ceil: painted(plaster, 's2_ceiling', 0.10, 0.9, { flat: true }, { roughness: 0.78, color: tint(1.54, 1.56, 1.60) }),
+    ceil: painted(plaster, 's2_ceiling', 0.10, 0.9, { flat: true }, { roughness: 0.78, color: tint(1.54, 1.56, 1.60) }),
     floor: decayed('woodFloor', 0.30, { flat: true, cold: 0.30, plaster: [0.10, 0.075, 0.055] }, { color: tint(0.80, 0.60, 0.47) }), trim: decayed('woodDark', 0.1, { cold: 0.2 }, { color: tint(1.5, 1.4, 1.3) }),
-    frame: decayed('frameGrey', 0.20, { cold: 1.0, fade: [0.37, 0.43, 0.475, 0.55], plaster: [0.10, 0.10, 0.10] }, { color: 0xffffff }), flap: painted(paper, 's2_flap', 0, 1.6, {}, { side: THREE.DoubleSide, color: tint(1.36, 1.33, 1.36) }),
+    frame: decayed('frameGrey', 0.20, { cold: 1.0, fade: [0.37, 0.43, 0.475, 0.55], plaster: [0.10, 0.10, 0.10] }, { color: 0xffffff }),
   };
   /* 젖은 마루: 시선을 반사시켜 창에 닿으면 밤하늘 빛을 더한다. 웅덩이는 거울처럼, 젖은 널은 흐리게 비친다 */
   {
@@ -96,10 +95,9 @@ export function createStretch(ctx, kit) {
     let k = 0; p.add(mat, g, { c: () => C[(k++)*3] });
   }
   const edge = (u, a, b, y) => (1 - 0.40*Math.exp(-(u - a)/0.18))*(1 - 0.40*Math.exp(-(b - u)/0.18))*(1 - 0.42*Math.exp(-y/0.16))*(1 - 0.46*Math.exp(-(H - y)/0.17));
-  function wall(axis, at, n, a, b, holes = []) {
-    const cut = (u, y) => holes.some((h) => u > h[0] && u < h[1] && y > h[2] && y < h[3]);
-    surface(M.wall, lines(a, b, holes.flatMap((h) => [h[0], h[1]]), 0.3), lines(0, H, holes.flatMap((h) => [h[2], h[3]]), 0.3), cut,
-      (u, y) => (axis === 'x' ? [at, warpY(at, y, u), u] : [u, warpY(u, y, at), at]), (u, y) => [(u*n + at*1.7)/4.8, y/H], (u, y) => edge(u, a, b, y), axis === 'x' ? [n, 0, 0] : [0, 0, n]);
+  let seed = 60;
+  function wall(axis, at, n, a, b, holes = [], rips = []) {
+    sheet.wall({ axis, at, n, u: [a, b], holes, rips, seed, off: seed++*0.23, step: 0.3, stepY: 0.3, map: (u, y) => (axis === 'x' ? [at, warpY(at, y, u), u] : [u, warpY(u, y, at), at]), ao: (u, y) => edge(u, a, b, y) });
     // 몰딩은 구멍을 피해 벽을 따라간다
     const strip = (prof, skip) => {
       let s = a; for (const h of [...holes.filter(skip).sort((q, w) => q[0] - w[0]), [b, b]]) {
@@ -111,16 +109,20 @@ export function createStretch(ctx, kit) {
     strip([[0.044, H], [0.041, H - 0.015], [0.024, H - 0.034], [0.012, H - 0.052], [0, H - 0.060]], (h) => h[3] > H - 0.05);
   }
   const full = (a, b) => [a, b, -1, H + 1];
-  wall('x', X0, 1, Z0, Z1, [[...ARCH, -1, 2.05], [...NICHE, -1, 2.05], full(...ALCOVE.z)]);
-  wall('x', X1, -1, Z0, Z1, WINDOWS.map((w) => [...w, ...WY]));
-  wall('z', Z1, -1, X0, X1);
+  // 크게 찢긴 자리는 목표 이미지에서 눈에 띄는 곳에 맞췄다
+  const down = (u, y, w, h, taper = 0.75) => ({ u, y, w, h, taper, hinge: -1 }), up = (u, y, w, h) => ({ u, y, w, h, hinge: 1 }), bare = (u, y, w, h) => ({ u, y, w, h, hinge: 2 }), side_ = (u, y, w, h, side) => ({ u, y, w, h, side, hinge: 0 });
+  wall('x', X0, 1, Z0, Z1, [[...ARCH, -1, 2.05], [...NICHE, -1, 2.05], full(...ALCOVE.z)], [bare(11.92, 2.04, 0.34, 0.56), down(11.42, 2.24, 0.17, 0.20), bare(10.08, 2.10, 0.34, 0.36), down(9.72, 1.57, 0.24, 0.50), up(12.57, 0.88, 0.24, 0.52), bare(13.05, 0.55, 0.46, 0.50), bare(13.75, 2.12, 0.42, 0.40), down(14.55, 1.75, 0.27, 0.46), up(15.80, 0.90, 0.28, 0.62), bare(5.62, 2.24, 0.22, 0.20), down(4.20, 1.12, 0.30, 0.76), down(-2.90, 1.90, 0.28, 0.70)]);
+  wall('x', X1, -1, Z0, Z1, WINDOWS.map((w) => [...w, ...WY]), [down(8.62, 1.22, 0.30, 0.52, 0.9), down(9.30, 1.16, 0.26, 0.62), side_(12.47, 0.92, 0.06, 0.70, 1), bare(13.20, 0.46, 0.50, 0.56), up(13.72, 1.02, 0.28, 0.62), bare(12.62, 0.62, 0.24, 0.40), down(12.52, 2.17, 0.17, 0.25), bare(7.95, 2.22, 0.24, 0.20), up(6.75, 0.45, 0.26, 0.60), down(3.30, 1.32, 0.30, 0.70), down(1.40, 1.12, 0.26, 0.66), down(15.40, 1.26, 0.33, 0.77)]);
+  wall('z', Z1, -1, X0, X1, [], [down(1.40, 1.10, 0.25, 0.46), down(2.90, 1.88, 0.24, 0.42)]);
   // 북쪽 끝은 복도 폭까지 비스듬히 좁아져 복도가 더 길어 보인다
   const TAPER = [-3.09, 0.74, 3.41], taper = (side, z) => { const t = (TAPER[0] - z)/(TAPER[0] - Z0); return side ? TAPER[2] + (GAP[1] - TAPER[2])*t : TAPER[1] + (GAP[0] - TAPER[1])*t; };
   for (const side of [0, 1]) {
-    const n = side ? -1 : 1, us = lines(Z0, TAPER[0], [], 0.3); surface(M.wall, us, lines(0, H, [], 0.3), () => false, (z, y) => [taper(side, z), warpY(X0, y, z), z], (z, y) => [z*n/4.8 + 0.37, y/H], (z, y) => edge(z, Z0, TAPER[0], y), [n, 0, 0]);
+    const n = side ? -1 : 1, us = lines(Z0, TAPER[0], [], 0.3); 
+    const lean = (taper(side, Z0) - taper(side, TAPER[0]))/(Z0 - TAPER[0]), run = Math.hypot(1, lean); // 비스듬한 벽: 실제 길이로 무늬를 잡는다
+    sheet.wall({ axis: 'x', at: 0, n, u: [Z0, TAPER[0]], seed, off: seed++*0.23, run, step: 0.3, stepY: 0.3, normal: [n/run, 0, -n*lean/run], map: (z, y) => [taper(side, z), warpY(X0, y, z), z], ao: (z, y) => edge(z, Z0, TAPER[0], y) });
     for (const prof of [[[0, 0.085], [0.016, 0.076], [0.016, 0]], [[0.044, H], [0.024, H - 0.034], [0, H - 0.060]]]) for (let k = 0; k < 2; k++) surface(M.trim, us, [0, 1], () => false, (z, t) => [taper(side, z) + n*(prof[k][0] + (prof[k + 1][0] - prof[k][0])*t), prof[k][1] + (prof[k + 1][1] - prof[k][1])*t, z], (z, t) => [z, (k + t)*0.02], () => 0.85, [n, prof[k][1] > 1 ? -0.4 : 0.4, 0]);
   }
-  wall('x', ALCOVE.x, 1, ...ALCOVE.z); wall('z', ALCOVE.z[0], 1, ALCOVE.x, X0); wall('z', ALCOVE.z[1], -1, ALCOVE.x, X0);
+  wall('x', ALCOVE.x, 1, ...ALCOVE.z); wall('z', ALCOVE.z[0], 1, ALCOVE.x, X0, [], [down(-0.62, 1.78, 0.42, 1.0), up(-1.25, 0.95, 0.26, 0.60)]); wall('z', ALCOVE.z[1], -1, ALCOVE.x, X0);
   wall('z', ARCH[0], 1, -SHIFT, X0); wall('z', ARCH[1], -1, -SHIFT, X0); // 주방 입구까지의 통로
   for (const [a, b, c, d] of [[X0, X1, Z0, Z1], [ALCOVE.x, X0, ...ALCOVE.z], [-SHIFT, X0, ...ARCH]]) {
     const ao = (x, z) => { let v = 1; const main = a === X0; if (main) { v *= 1 - 0.42*Math.exp(-(x - X0)/0.2)*(z > ALCOVE.z[0] && z < ALCOVE.z[1] ? 0 : 1); v *= 1 - 0.42*Math.exp(-(X1 - x)/0.2)*(1 - 0.7*(WINDOWS.some((w) => z > w[0] && z < w[1]) ? 1 : 0)); } else v = 0.75 + 0.25*smooth(ALCOVE.x, ALCOVE.x + 0.4, x); return v; };
@@ -198,16 +200,11 @@ export function createStretch(ctx, kit) {
   // 웅덩이 둘레와 널 틈에 모인 하얀 회벽 가루
   for (const [cx, cz, w, n] of [[3.16, 13.30, 0.34, 90], [2.95, 13.65, 0.22, 40], [3.30, 12.25, 0.24, 46], [3.72, 10.7, 0.22, 34], [2.22, 12.95, 0.20, 40], [3.6, 13.6, 0.3, 26], [2.7, 11.0, 0.3, 24], [1.9, 9.0, 0.6, 34]]) for (let k = 0; k < (kit.low ? n/2 : n); k++) { const g = () => (r() + r() - 1), x = cx + g()*w, z = cz + g()*w*1.3, t = 0.0018 + r()**6*0.022; p.add('plaster', new THREE.IcosahedronGeometry(t, 0), { p: [x, 0.002 + Math.max(0, heave(x, z)), z], r: [r()*6, r()*6, 0], s: [1.2, 0.35, 1], c: 0.8 + r()*0.8 }); }
 
-  /* 뜯겨 늘어진 벽지 */
-  const flap = (axis, at, n, u, y, w, h, curl, seed) => p.add(M.flap, kit.flap(w, h, { curl, seed }), { p: axis === 'x' ? [at + n*0.002, warpY(at, y, u), u] : [u, warpY(u, y, at), at + n*0.002], r: [0, axis === 'x' ? n*Math.PI/2 : n > 0 ? 0 : Math.PI, 0], c: 0.9 });
-  [[0, 1, 11.72, 2.33, 0.30, 0.52, 1.7], [0, 1, 11.36, 2.33, 0.20, 0.34, 1.9], [0, 1, 9.62, 2.32, 0.22, 0.40, 1.8], [0, 1, 12.02, 1.10, 0.10, 0.24, 1.8], [0, 1, 5.7, 2.30, 0.24, 0.50, 1.7], [0, 1, 3.4, 2.28, 0.26, 0.80, 1.4], [0, 1, 14.6, 2.32, 0.30, 0.7, 1.5],
-    [X1, -1, 9.95, 2.32, 0.30, 0.42, 1.9], [X1, -1, 9.0, 2.30, 0.24, 0.55, 1.6], [X1, -1, 12.42, 2.33, 0.18, 0.30, 1.9], [X1, -1, 7.6, 2.28, 0.24, 0.40, 1.9], [X1, -1, 13.7, 0.75, 0.24, 0.55, 1.5], [X1, -1, 3.3, 2.26, 0.28, 0.70, 1.4], [X1, -1, 1.4, 2.26, 0.24, 0.6, 1.6], [X1, -1, 15.4, 2.32, 0.34, 0.9, 1.3]]
-    .forEach(([at, n, u, y, w, h, c], k) => flap('x', at, n, u, y, w, h, c, k + 40));
-  flap('z', ALCOVE.z[0], 1, -0.62, 2.30, 0.42, 1.0, 0.8, 71); flap('z', ALCOVE.z[0], 1, -1.25, 1.0, 0.24, 0.55, 1.4, 72); flap('z', Z1, -1, 1.2, 2.32, 0.3, 0.8, 1.4, 73); flap('z', Z1, -1, 3.1, 2.32, 0.28, 0.6, 1.6, 74);
   p.add('plastic', rbox(0.078, 0.122, 0.009, 0.003), { p: [-0.20, 1.15, ALCOVE.z[0] + 0.005], c: 0.8 }); // 알코브 벽의 스위치
   // 멀리 버려진 서랍장
   p.add('woodDark', rbox(0.42, 0.80, 0.62, 0.008), { p: [X1 - 0.22, 0.42, 2.9], r: [0, 0.04, 0.02], c: 0.9 }); for (const y of [0.24, 0.62]) { p.add('woodDark', rbox(0.02, 0.33, 0.54, 0.006), { p: [X1 - 0.44, y, 2.9], r: [0, 0.04, 0.02], c: 1.15 }); p.add('brass', new THREE.SphereGeometry(0.012, 8, 6), { p: [X1 - 0.458, y, 2.9], c: 0.7 }); }
   p.build(group); W.build(group);
+  const papers = sheet.meshes(paper, { name: 'stretch_paper', coarse: kit.low, material: haze }); papers.forEach((o) => { o.castShadow = true; }); group.add(...papers);
   for (const o of group.children) if (o.isMesh && [M.floor, M.ceil].includes(o.material)) o.castShadow = false;
   for (const o of group.children) if (o.isMesh && [rail, slab, stone].includes(o.material)) o.castShadow = false;
 

@@ -1,7 +1,6 @@
 // 현관. 평소에는 docs/target/03.png, 엔딩은 12.png.
 // setEnding(true) 를 부르면 현관문이 열리고 새벽빛이 들어온다. 신발장은 두 상태 모두 03 의 키 큰 형태다.
 import { createKit, random, noise, fbm, smooth, clamp, shared } from './_s2-kit.js';
-import { paintDecay } from './_s2-decay.js';
 
 const X = [2.3, 4.3], Z = [-16.2, -14.2], DOOR = [2.85, 3.75], OUT = -16.4;
 const CAB = { x: 2.3, z0: -14.31, z1: -16.03, w: 0.36, h: 2.27 };
@@ -172,28 +171,11 @@ export function createRoom(ctx) {
   }
 
   /* ---------------------------------------------------------------- 회차에 따라 상하는 벽, 시계 */
-  const uRuin = { value: 0 }, ruin = sub('ruin', normal);
+  const uRuin = { value: 0 }, ruin = sub('ruin', normal), paper = materials.walls.look('entry');
   {
-    const wm = kit.ruinOverlay(uRuin), fm = kit.ruinOverlay(uRuin, true), add = (g, m) => { const o = new THREE.Mesh(g, m); o.receiveShadow = true; o.renderOrder = 1; ruin.add(o); };
-    add(kit.wallQuad('x', X[0], 1, Z[0], Z[1], 0.13, 2.325), wm); add(kit.wallQuad('x', X[1], -1, Z[0], Z[1], 0.13, 2.325), wm); add(kit.wallQuad('z', Z[0], 1, X[0], DOOR[0] - 0.10, 0.13, 2.325), wm); add(kit.wallQuad('z', Z[0], 1, DOOR[1] + 0.10, X[1], 0.13, 2.325), wm); add(kit.wallQuad('z', Z[0], 1, DOOR[0] - 0.10, DOOR[1] + 0.10, 2.15, 2.325), wm);
-    const c = new THREE.PlaneGeometry(2, 2); c.rotateX(Math.PI/2); c.translate(3.3, 2.3975, -15.2); add(c, fm);
-  }
-  { // 바랜 벽지: 무늬가 거의 남지 않게 누런 막을 얹는다
-    const m = kit.track(new THREE.MeshStandardMaterial({ color: 0x6f6756, roughness: 0.95, transparent: true, opacity: 0.55, depthWrite: false })); m.name = 'fadedPaper';
-    for (const g of [kit.wallQuad('x', X[0], 1, Z[0], Z[1], 0.10, 2.33, 0.0018), kit.wallQuad('x', X[1], -1, Z[0], Z[1], 0.10, 2.33, 0.0018), kit.wallQuad('z', Z[0], 1, X[0], DOOR[0] - 0.09, 0.10, 2.33, 0.0018), kit.wallQuad('z', Z[0], 1, DOOR[1] + 0.09, X[1], 0.10, 2.33, 0.0018), kit.wallQuad('z', Z[0], 1, DOOR[0] - 0.09, DOOR[1] + 0.09, 2.14, 2.33, 0.0018)]) { const o = new THREE.Mesh(g, m); o.receiveShadow = true; normal.add(o); }
-    const c = new THREE.PlaneGeometry(2, 2); c.rotateX(Math.PI/2); c.translate(3.3, 2.3982, -15.2); const dim = kit.track(m.clone()); dim.color.setHex(0x2a2519); dim.opacity = 0.66; const o = new THREE.Mesh(c, dim); o.receiveShadow = true; normal.add(o);
-  }
-  { // 벽지가 뜯겨 회벽이 드러난 자리. 가장자리의 흰 종이와 그늘까지 한 장에 그린다
-    const torn = (seed) => canvas(256, 512, (g, w, h) => {
-      const r = random(seed), N = 90, out = []; g.clearRect(0, 0, w, h);
-      for (let i = 0; i < N; i++) { const a = i/N*Math.PI*2, u = Math.cos(a), v = Math.sin(a), k = 0.60 + 0.34*noise(u*1.6 + seed, v*1.6, 1) + 0.16*noise(u*5 + seed, v*5, 2) + 0.07*noise(u*17, v*17 + seed, 3); out.push([w/2 + u*w*0.44*k*1.15, h/2 + v*h*0.44*k*1.15]); }
-      const path = (dx, dy, m = 1) => { g.beginPath(); out.forEach(([x, y]) => g.lineTo(w/2 + (x - w/2)*m + dx, h/2 + (y - h/2)*m + dy)); g.closePath(); };
-      g.filter = 'blur(5px)'; g.fillStyle = 'rgba(24,18,10,.55)'; path(3, 7, 1.03); g.fill(); g.filter = 'none'; g.fillStyle = '#b9ae92'; path(1, 5, 1.03); g.fill(); g.fillStyle = '#8b7f69'; path(0, 0); g.fill(); g.save(); path(0, 0); g.clip();
-      kit.blots(g, w, h, r, 34, 'rgba(58,46,32,.34)', 46); kit.blots(g, w, h, r, 26, 'rgba(176,164,138,.30)', 34); g.strokeStyle = 'rgba(28,20,12,.62)'; g.lineWidth = 7; path(-1, -1); g.filter = 'blur(3px)'; g.stroke(); g.restore();
-    });
-    for (const [x, y, z, ry, w, h, seed, roll] of [[2.755, 1.12, Z[0] + 0.0052, 0, 0.17, 0.66, 3, 0.1], [2.745, 0.50, Z[0] + 0.0052, 0, 0.19, 0.60, 11, -0.1], [3.97, 0.60, Z[0] + 0.0052, 0, 0.20, 0.50, 19, 0.2], [X[1] - 0.0052, 1.86, -15.38, -Math.PI/2, 0.10, 0.92, 27, 0.05], [X[1] - 0.0052, 0.52, -15.18, -Math.PI/2, 0.13, 0.60, 35, -0.16], [X[1] - 0.0052, 1.10, -15.72, -Math.PI/2, 0.22, 0.62, 41, 0.1]]) {
-      const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), kit.track(new THREE.MeshStandardMaterial({ map: torn(seed), transparent: true, depthWrite: false, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }))); o.material.name = 'torn'; o.position.set(x, y, z); o.rotation.set(0, ry, roll, 'YXZ'); o.receiveShadow = true; o.renderOrder = 2; normal.add(o);
-    }
+    // 벽지는 공통 벽지(core/wallpaper.js)가 회차 값에 맞춰 상한다. 천장에 번지는 곰팡이와 묵은 때만 여기서 덧씌운다
+    const c = new THREE.PlaneGeometry(2, 2); c.rotateX(Math.PI/2); c.translate(3.3, 2.3975, -15.2); const o = new THREE.Mesh(c, kit.ruinOverlay(uRuin, true)); o.receiveShadow = true; o.renderOrder = 1; ruin.add(o);
+    const g = new THREE.PlaneGeometry(2, 2); g.rotateX(Math.PI/2); g.translate(3.3, 2.3982, -15.2); const dim = kit.track(new THREE.MeshStandardMaterial({ color: 0x2a2519, roughness: 0.95, transparent: true, opacity: 0.66, depthWrite: false })); dim.name = 'soot'; const s = new THREE.Mesh(g, dim); s.receiveShadow = true; normal.add(s);
   }
   const clockList = [...kit.scatter({ u: [-16.1, -14.3], y: [0.95, 2.25], count: 13, r: [0.10, 0.155], seed: 91 }).map((c) => ({ p: [X[1] - 0.004, c.y, c.u], n: [-1, 0], r: c.r, tilt: c.tilt })), { p: [4.06, 1.72, Z[0] + 0.004], n: [0, 1], r: 0.13 }, { p: [4.10, 0.78, Z[0] + 0.004], n: [0, 1], r: 0.12 }, { p: [4.02, 2.10, Z[0] + 0.004], n: [0, 1], r: 0.11 }];
   const clocks = kit.clocks(clockList, sub('clocks', normal));
@@ -205,21 +187,16 @@ export function createRoom(ctx) {
   const roomFill = new THREE.PointLight(0xffe4cc, 0, 9, 0.9); roomFill.position.set(3.45, 1.75, -12.9); roomFill.name = 'dawnRoom'; group.add(roomFill); lights.push(roomFill);
   function buildDawn() {
     if (built) return; built = true;
-    /* 새벽빛을 받는 벽: 벽지가 바래 회벽처럼 보인다 */
-    const p = new Parts(), paper = paintDecay(kit, { size: [2048, 1024], span: [4.8, 2.4], seed: 1201, grain: 0.8, mottle: 0.12, depth: 0.40, curl: 0.55, rough: 1.7, crease: 0.42, stains: 110, layers: 130, slit: 0.85, drips: 22, seams: 0.93, wrinkles: 1300, chips: 60, moldLow: 9,
-      tone: { base: [178, 162, 138], light: [198, 183, 158], dark: [136, 111, 80], plaster: [178, 161, 135], mold: [66, 48, 30], drip: [118, 92, 60] },
-      // 이음매(0.29, 1.22, 2.15, 3.08, 4.01m)를 따라 길게 일어난 벽지와, 그 사이의 넓게 벗겨진 자리
-      tears: [[0.31, 0.62, 0.05, 0.30], [0.28, 1.62, 0.03, 0.26], [1.25, 0.86, 0.05, 0.26], [1.20, 1.95, 0.03, 0.34], [2.18, 0.50, 0.07, 0.30], [2.13, 1.48, 0.03, 0.30], [3.11, 1.86, 0.05, 0.26], [3.06, 0.92, 0.03, 0.30], [4.04, 0.66, 0.06, 0.32], [3.99, 1.72, 0.03, 0.24],
-        [0.78, 1.78, 0.18, 0.16], [1.72, 0.40, 0.12, 0.14], [2.62, 1.95, 0.20, 0.13], [3.52, 1.22, 0.11, 0.15], [4.46, 1.16, 0.10, 0.14], [1.66, 1.42, 0.09, 0.11]] });
-    for (const t of [paper.map, paper.bump]) t.repeat.set(1/4.8, 1/2.4);
-    const old = (name, o = {}) => { const m = kit.track(new THREE.MeshStandardMaterial({ map: paper.map, bumpMap: paper.bump, bumpScale: 0.55, vertexColors: true, roughness: 0.66, ...o })); m.name = name; return kit.ruin(m, { level: { value: -1 } }); };
-    const wall = old('dawnWall'), wood = kit.ruin(tinted('woodDark', 1.38, 1.46, 1.16), { level: { value: -1 }, matte: true }), Q = (axis, at, n, a, b, y0, y1, lift = 0.004) => { // 양쪽 벽의 얼룩이 거울처럼 같아지지 않게 한쪽은 그림을 밀어 쓴다
-       const g = kit.wallQuad(axis, at, n, a, b, y0, y1, lift); if (n < 0) { const U = g.attributes.uv; for (let i = 0; i < U.count; i++) U.setX(i, U.getX(i) + 1.87); } return p.add(wall, g, { c: (x, y, z) => (0.90 + 0.20*fbm(x*2 + z*2, y*2, 4, 4))*(0.80 + 0.20*smooth(0.1, 0.6, y)) }); };
+    /* 새벽빛을 받는 벽: 공통 벽지가 바래 회벽처럼 보인다 */
+    const p = new Parts(), dawnPaper = materials.walls.look('dawn'), sheet = new materials.walls.WallSheet(); let seed = 50;
+    const wall = tinted('plaster', 1.30, 1.10, 0.86), wood = kit.ruin(tinted('woodDark', 1.38, 1.46, 1.16), { level: { value: -1 }, matte: true }); wall.name = 'dawnPlaster';
+    const Q = (axis, at, n, a, b, y0, y1, lift = 0.004, rips = []) => sheet.wall({ axis, at: at + n*lift, n, u: [a, b], y: [y0, y1], off: 0.19*seed, seed: seed++, step: 0.3, stepY: 0.3, rips, ao: (u, y) => 0.80 + 0.20*smooth(0.1, 0.6, y) });
     const FZ = Z[0] + 0.050, HEAD = 2.050; // 문 둘레의 벽을 5cm 앞으로 내어 얇은 문틀만 남긴다
-    Q('x', X[0], 1, Z[0], Z[1], 0.12, 2.33); Q('x', X[1], -1, Z[0], Z[1], 0.12, 2.33); Q('z', FZ, 1, X[0], DOOR[0], 0.10, 2.33); Q('z', FZ, 1, DOOR[1], X[1], 0.10, 2.33); Q('z', FZ, 1, DOOR[0], DOOR[1], HEAD, 2.33);
+    Q('x', X[0], 1, Z[0], Z[1], 0.12, 2.33); Q('x', X[1], -1, Z[0], Z[1], 0.12, 2.33, 0.004, [{ u: -15.45, y: 1.62, w: 0.04, h: 0.55, hinge: 0, side: 1 }]); Q('z', FZ, 1, X[0], DOOR[0], 0.10, 2.33); Q('z', FZ, 1, DOOR[1], X[1], 0.10, 2.33); Q('z', FZ, 1, DOOR[0], DOOR[1], HEAD, 2.33);
     Q('x', DOOR[0], 1, Z[0] - 0.01, FZ + 0.004, 0.10, HEAD, 0); Q('x', DOOR[1], -1, Z[0] - 0.01, FZ + 0.004, 0.10, HEAD, 0); { const g = new THREE.PlaneGeometry(DOOR[1] - DOOR[0], 0.064); g.rotateX(Math.PI/2); g.translate(3.3, HEAD, Z[0] + 0.022); p.add(wall, g, { c: 0.7 }); }
     p.add(wall, rbox(0.070, 0.115, 0.010, 0.003), { p: [4.02, 1.10, FZ + 0.006], c: 0.86 }); // 벽과 같은 색으로 칠해진 스위치
-    Q('x', 2.6, 1, Z[1], -13.145, 0.09, 2.34); Q('x', 4.0, -1, Z[1], -12.145, 0.09, 2.34);
+    Q('x', 2.6, 1, Z[1], -13.145, 0.09, 2.34, 0.004, [{ u: -13.55, y: 1.75, w: 0.04, h: 0.6, hinge: 0, side: -1 }]); Q('x', 4.0, -1, Z[1], -12.145, 0.09, 2.34, 0.004, [{ u: -13.35, y: 1.05, w: 0.045, h: 0.62, hinge: 0, side: 1 }, { u: -12.75, y: 1.9, w: 0.04, h: 0.40, hinge: 0, side: -1 }]);
+    dawn.add(...sheet.meshes(dawnPaper, { name: 'dawn_paper', coarse: kit.low, front: true }));
     for (const [x, n, a, b] of [[2.6, 1, Z[1], -13.145], [4.0, -1, Z[1], -12.145]]) p.add(wood, rbox(0.044, 0.152, b - a, 0.005), { p: [x + n*0.022, 0.076, (a + b)/2], c: (q, y) => 0.62 + 0.35*smooth(-0.06, 0.06, y) });
     p.add(wood, rbox(1.40, 0.020, 0.135, 0.006), { p: [3.3, 0.031, -14.215], c: (x, y, z) => 0.70 + 0.30*fbm(x*6, y*9, z*22, 3) }); // 문턱
     { // 타일 걸레받이: 잿빛 타일을 한 줄로 두른다
@@ -229,7 +206,7 @@ export function createRoom(ctx) {
       row(X[0] + CAB.w, DOOR[0], (u, w, k) => p.add(t, kit.wallQuad('z', FZ, 1, u - w/2, u + w/2, 0, H2, 0.010), { c: k })); row(DOOR[1], X[1], (u, w, k) => p.add(t, kit.wallQuad('z', FZ, 1, u - w/2, u + w/2, 0, H2, 0.010), { c: k })); row(Z[0] + 0.05, Z[1], (u, w, k) => p.add(t, kit.wallQuad('x', X[1], -1, u - w/2, u + w/2, 0, H2, 0.026), { c: k }));
       p.add(t, rbox(0.052, 0.034, CAB.z0 - CAB.z1 + 0.10, 0.004), { p: [CAB.x + CAB.w + 0.011, 0.017, (CAB.z0 + CAB.z1)/2], c: 0.7 });
     }
-    const c = new THREE.PlaneGeometry(2, 2); c.rotateX(Math.PI/2); c.translate(3.3, 2.396, -15.2); p.add(wall, c, { c: 0.40 });
+    const c = new THREE.PlaneGeometry(2, 2); c.rotateX(Math.PI/2); c.translate(3.3, 2.396, -15.2); p.add(wall, c, { c: 1.30 });
     p.build(dawn, { cast: false });
     { // 햇빛의 윤곽을 만드는, 보이지 않는 가림판. 엔진의 점광원 그림자는 멀수록 오차가 커서(8m 에서 2m) 벽이 바로 뒤 바닥을 가리지 못한다.
       // 문 구멍을 해 쪽으로 1.4m 당겨 투영한 자리에 둔다
@@ -288,7 +265,7 @@ export function createRoom(ctx) {
     }
     /* 바깥 복도 */
     const railMat = phys({ color: 0xe2dacb, roughness: 0.4, metalness: 0.2, emissive: 0x4a4338 }), o = new Parts(), far = -18.75, TOP = 0.80;
-    const con = old('dawnParapet', { color: new THREE.Color(0.80, 0.86, 0.96), emissive: 0xa09a94, emissiveMap: paper.map }), ceil = phys({ color: 0xb9b0a4, roughness: 0.9, emissive: 0x8a8074 }), walk = kit.ruin(phys({ color: 0x5f5e63, roughness: 0.75, emissive: 0x16161a }), { level: { value: 0.45 }, flat: true, matte: true, plaster: [0.20, 0.20, 0.21] }), stone = (x, y, z) => 0.80 + 0.34*fbm(x*1.7, y*3, z*2.3, 4); walk.name = 'dawnWalk';
+    const con = tinted('plaster', 1.05, 1.08, 1.14, { emissive: 0x6e645a }), ceil = phys({ color: 0xb9b0a4, roughness: 0.9, emissive: 0x8a8074 }), walk = kit.ruin(phys({ color: 0x5f5e63, roughness: 0.75, emissive: 0x16161a }), { level: { value: 0.45 }, flat: true, matte: true, plaster: [0.20, 0.20, 0.21] }), stone = (x, y, z) => 0.80 + 0.34*fbm(x*1.7, y*3, z*2.3, 4); walk.name = 'dawnWalk';
     o.add(walk, new THREE.PlaneGeometry(9, 2.5, 60, 16).rotateX(-Math.PI/2), { p: [3.6, -0.005, OUT - 1.25], c: (x, y, z) => 0.42 + 0.80*fbm(x*2.3, 3, z*3.1, 4) }); o.add(ceil, rbox(9, 0.10, 1.9, 0.004, { seg: 1 }), { p: [3.6, 2.36, OUT - 0.95], c: stone });
     { const g = new THREE.PlaneGeometry(9, TOP); g.translate(3.6, TOP/2, far + 0.06); o.add(con, materials.boxUV(g) ?? g, { c: 1 }); o.add(ceil, rbox(9, 0.03, 0.15, 0.004, { seg: 1 }), { p: [3.6, TOP, far], c: 1.05 }); } o.add(phys({ color: 0x6b675f, roughness: 0.8, emissive: 0x4a463f }), rbox(9, 0.11, 0.014, 0.002), { p: [3.6, 0.055, far + 0.068], c: 0.8 });
     o.add(railMat, new THREE.CylinderGeometry(0.024, 0.024, 9, 14), { p: [3.6, 0.985, far], r: [0, 0, Math.PI/2] }); for (let k = -3; k < 6; k++) o.add(railMat, new THREE.CylinderGeometry(0.018, 0.018, 0.18, 12), { p: [3.71 + k*0.98, 0.89, far], c: 0.95 });
@@ -324,7 +301,7 @@ export function createRoom(ctx) {
   }
   function setLoop(n) {
     current = clamp(Math.round(n) || 1, 1, 5); L = LOOPS[current]; if (ending) setEnding(false);
-    uRuin.value = L.ruin; clocks.forEach((m) => { m.count = Math.min(L.clocks, clockList.length); m.visible = m.count > 0; }); lamp.color.setHex(L.color); halo.material.color.setHex(L.color); lamp.shadow.needsUpdate = true; on = near = hold = 0; hookDoor(); applyColliders();
+    uRuin.value = L.ruin; paper.set(L.ruin); clocks.forEach((m) => { m.count = Math.min(L.clocks, clockList.length); m.visible = m.count > 0; }); lamp.color.setHex(L.color); halo.material.color.setHex(L.color); lamp.shadow.needsUpdate = true; on = near = hold = 0; hookDoor(); applyColliders();
   }
   // 새벽빛과 열린 현관문. instant 이면 움직임 없이 바로 끝 상태가 된다
   function setEnding(value = true, { instant = false } = {}) {
@@ -333,7 +310,7 @@ export function createRoom(ctx) {
     if (value) { buildDawn(); relock = !!state.locks.door_front; state.locks.door_front = false; open = instant ? 1 : 0; } else { state.locks.door_front = relock; open = 0; }
     dawn.visible = value; normal.visible = !value; sun.shadow.needsUpdate = true;
     if (shellDoor) { shellDoor.pivot.visible = !value; shellDoor.landing?.children.forEach((c) => { c.visible = !value; }); }
-    group.parent?.getObjectByName('shell_entry')?.children.forEach((c) => { if (c.name.endsWith('|peel')) c.visible = !value; });
+    paper.show(!value); // 새벽 벽 앞으로 낡은 종이 조각이 나오지 않게 한다
     events.emit('door:toggle', { id: 'door_front', open: value }); applyColliders(); drawDawn();
   }
   function drawDawn() {

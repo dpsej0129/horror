@@ -16,7 +16,7 @@ const CHAIRS = {
 };
 
 export function createRoom(ctx) {
-  const { THREE, materials, events, state } = ctx;
+  const { THREE, materials, events, state } = ctx, { WallSheet, cornerShade } = materials.walls, paper = materials.walls.look('kitchen');
   const kit = createKit(ctx, { seed: 5, beyond: 'lw.x < -3.4 || (lw.x < -2.3 && lw.y < 1.0 && (kp.z < -2.45 || (kp.y < 0.05 && kp.x > -2.60 && (kp.x + 2.58)*0.89 - (kp.z + 2.39)*0.454 > 0.0)))' }), { rbox, lathe, cyl, ball, bend, curve, pipe, sheet, loft, oval, rnd, ran } = kit;
   const group = new THREE.Group(); group.name = 'room_kitchen';
   const colliders = [], interactables = [], lights = [], hideSpots = [];
@@ -49,17 +49,6 @@ export function createRoom(ctx) {
   const stew = kit.patch(kit.keep(new THREE.MeshStandardMaterial({ color: 0x744a20, roughness: 0.16 })), { color: `float oil = smoothstep(0.5, 0.62, k4.b*0.6 + k3.g*0.4); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.44, 0.215, 0.050), oil*0.6)*(0.6 + 0.8*k4.r); kH += k4.r*0.0016; ${rot}` });
 
   /* ------------------------------------------------------------ 벽지와 타일 */
-  const wall = kit.wallMaterial({ tint: 0xb5b3a9, torn: 0.62, mold: 0.62, stain: 0.45, flake: 0.6, flakeK: 0.62, flakeLess: 'kn.z < -0.5 ? 0.070 : (kn.x > 0.5 ? -0.010 : 0.012)',
-    // 남쪽 벽 위쪽의 우툴두툴한 칠에 등불이 번들거린다
-    emissive: `if (kn.z < -0.5) { vec3 wn = normalize((vec4(normal, 0.0)*viewMatrix).xyz + (texture2D(uKNoise, mat2(0.809, 0.588, -0.588, 0.809)*ku*29.0).rgb - 0.5)*0.13 + (k4.gbr - 0.5)*0.20 + (k3.brg - 0.5)*0.14), rw = reflect(normalize(kp - cameraPosition), wn); float hl = pow(max(dot(rw, normalize(vec3(-1.80, 2.10, -1.22) - kp)), 0.0), 60.0); totalEmissiveRadiance += vec3(0.150, 0.156, 0.132)*hl*(0.45 + 0.75*smoothstep(0.38, 0.62, k3.g*0.6 + k4.b*0.4))*uGlow; }`, extra: /* glsl */`
-    { // 위에서 흘러내린 누런 물자국과 그 사이의 밝은 줄, 창 쪽 벽은 그을어 어둡고 식탁 쪽은 말갛다
-      float vs = texture2D(uKNoise, vec2(ku.x*1.30 + 0.2, ku.y*0.17)).g*0.55 + texture2D(uKNoise, vec2(ku.x*4.3, ku.y*0.36)).b*0.30 + k3.r*0.15; diffuseColor.rgb *= mix(vec3(1.0), vec3(0.80, 0.735, 0.48), smoothstep(0.50, 0.64, vs)*0.70); { float fs = texture2D(uKNoise, vec2(ku.x*13.0 + 0.4, ku.y*0.55)).r*0.6 + texture2D(uKNoise, vec2(ku.x*31.0, ku.y*1.3)).g*0.4; diffuseColor.rgb *= 0.88 + 0.24*fs; } diffuseColor.rgb *= vec3(1.0, 1.05, 1.08)*(1.0 + 0.08*(1.0 - smoothstep(0.34, 0.48, vs)));
-      if (kn.x > 0.5) { // 창 쪽 벽: 누렇게 뜨고 겉 칠이 넓게 벗겨져 밝은 속이 드러난다
-        diffuseColor.rgb *= mix(0.62, 0.23, smoothstep(1.05, 1.95, kp.y + (k2.g - 0.5)*0.5))*mix(vec3(1.10, 1.0, 0.92), vec3(1.42, 1.18, 0.84), smoothstep(0.9, 1.7, kp.y));
-        float pf = texture2D(uKNoise, ku*vec2(1.05, 0.62) + 0.77).g*0.50 + k2.r*0.24 + k3.b*0.16 + k4.r*0.10, ps = smoothstep(0.535, 0.541, pf), pe = exp(-abs(pf - 0.538)/0.006); diffuseColor.rgb *= mix(vec3(0.93, 0.92, 0.90), vec3(1.24, 1.18, 1.08), ps); diffuseColor.rgb *= 1.0 - 0.30*pe*(1.0 - ps) + 0.10*pe*ps; }
-      if (kn.z < -0.5) diffuseColor.rgb *= 1.0 - 0.50*smoothstep(0.42, 0.70, k4.r*0.25 + k3.g*0.35 + k2.b*0.40)*(1.0 - smoothstep(1.56, 1.78, kp.y + (k2.r - 0.5)*0.3))*smoothstep(-1.55, -1.15, kp.x);
-      if (kn.z > 0.5) { diffuseColor.rgb *= 1.12 + 0.45*(1.0 - smoothstep(0.3, 1.3, kp.y)); diffuseColor.rgb *= 1.0 - 0.92*(1.0 - smoothstep(-2.72, -2.68, kp.x))*(1.0 - smoothstep(1.50, 1.56, kp.y)); }
-    }` });
   // 노란 타일. 공용 tileYellow 는 세로 녹물 자국이 구워져 있어 목표 이미지의 말간 노란색이 나오지 않는다.
   const tile = kit.patch(kit.keep(new THREE.MeshStandardMaterial({ roughness: 0.17 })), {
     color: /* glsl */`
@@ -85,10 +74,13 @@ export function createRoom(ctx) {
     b.add(tile, kit.wallPanel({ axis: 'z', at: S - 0.008, n: -1, u: [W, E], y: [0, T], uv: (u, y) => [u - W, y], ao: { top: 0, hi: 0.2 } }));
     b.add(tile, kit.wallPanel({ axis: 'x', at: W + 0.008, n: 1, u: [TE, S], y: [0, T], uv: (u, y) => [S - u, y], ao: { top: 0, lo: 0 } }));
     const cap = kit.aged(null, { color: 0x8f8158, roughness: 0.5, grime: 0.8 }); b.add(cap, rbox(E - W, 0.008, 0.010, { r: 0.003, s: 1 }), { p: [(E + W)/2, T, S - 0.005] }); b.add(cap, rbox(0.010, 0.008, S - TE, { r: 0.003, s: 1 }), { p: [W + 0.005, T, (S + TE)/2] }); b.add(cap, rbox(0.010, T, 0.006, { r: 0.002, s: 1 }), { p: [W + 0.005, T/2, TE] });
-    b.add(wall, kit.wallPanel({ axis: 'z', at: S - e, n: -1, u: [W, E], y: [T, y1], ao: { bottom: 0 } }));
-    b.add(wall, kit.wallPanel({ axis: 'x', at: W + e, n: 1, u: [N, S], y: [0, 2.4], holes: [[TE, 0, S, T]] }));
-    b.add(wall, kit.wallPanel({ axis: 'z', at: N + e, n: 1, u: [W, E], y: [0.07, y1] }));
-    b.add(wall, kit.wallPanel({ axis: 'x', at: E - e, n: -1, u: [N, S], y: [0.07, y1], holes: [[-1.36, 0, -0.44, 2.06]] }));
+    // 벽지는 공통 벽지(core/wallpaper.js)를 쓴다. 창 쪽 벽은 그을어 어둡고, 냉장고 뒤의 벽은 말갛다
+    const sheet_ = new WallSheet(), soot = (u, y) => { const t = Math.min(1, Math.max(0, (y - 1.05)/0.9)), k = t*t*(3 - 2*t); return [0.70 - 0.34*k, 0.665 - 0.34*k, 0.58 - 0.31*k]; }, tidy = (u, y) => { const k = 1.06 + 0.16*(1 - Math.min(1, Math.max(0, (y - 0.3)/1.0))); return [k, k, k*0.98]; };
+    sheet_.wall({ axis: 'z', at: S - e, n: -1, u: [W, E], y: [T, y1], seed: 31, off: 0.17, ao: cornerShade(W, E, { bottom: 0, y1: H }), rips: [{ u: -1.62, y: 1.80, w: 0.05, h: 0.30, hinge: 0, side: -1 }, { u: -0.62, y: 1.92, w: 0.14, h: 0.26, hinge: 2 }] });
+    sheet_.wall({ axis: 'x', at: W + e, n: 1, u: [N, S], holes: [[TE, S, 0, T]], seed: 32, off: 0.11, tint: soot, ao: cornerShade(N, S, { y1: H }), rips: [{ u: -2.03, y: 2.06, w: 0.22, h: 0.20, hinge: 2 }, { u: -1.04, y: 0.96, w: 0.16, h: 0.34, hinge: 2 }, { u: -1.50, y: 0.50, w: 0.20, h: 0.42, hinge: 2, from: 0.4 }] });
+    sheet_.wall({ axis: 'z', at: N + e, n: 1, u: [W, E], y: [0.07, y1], seed: 33, off: 0.37, tint: tidy, ao: cornerShade(W, E, { y1: H }), hands: [{ u: -0.62, y: 1.10, w: 0.20, h: 0.40, k: 0.8 }], rips: [{ u: -2.60, y: 1.72, w: 0.05, h: 0.46, hinge: 0, side: 1 }, { u: -0.48, y: 1.62, w: 0.05, h: 0.40, hinge: 0, side: -1 }, { u: -2.10, y: 0.62, w: 0.20, h: 0.50, hinge: 2, from: 0.4 }, { u: -1.88, y: 1.98, w: 0.22, h: 0.50, hinge: -1, from: 0.7 }] });
+    sheet_.wall({ axis: 'x', at: E - e, n: -1, u: [N, S], y: [0.07, y1], holes: [[-1.36, -0.44, 0, 2.06]], seed: 34, off: 0.23, ao: cornerShade(N, S, { y1: H }), hands: [{ u: -1.50, y: 1.08, w: 0.18, h: 0.42, k: 1 }], rips: [{ u: -1.95, y: 1.86, w: 0.22, h: 0.54, hinge: -1, from: 0.45 }] });
+    group.add(...sheet_.meshes(paper, { name: 'kitchen_paper', coarse: kit.low }));
     // 칸막이벽의 몰딩은 골격의 단면을 따른다
     const crownWood = kit.wood(0x40352b, { along: 'y', roughness: 0.6, grime: 0.4, streak: 0.0 }), trim = kit.wood(0x5e3f2b, { along: 'y', roughness: 0.6, grime: 0.4, streak: 0.0 });
     const base = [[0.016, 0], [0.016, 0.066], [0.010, 0.076], [0, 0.078]], crown = [[0, H - 0.042], [0.010, H - 0.042], [0.013, H - 0.036], [0.020, H - 0.026], [0.028, H - 0.012], [0.032, H - 0.009], [0.034, H]];
@@ -120,11 +112,6 @@ export function createRoom(ctx) {
       w.add(chrome, lathe([[0.0004, 0], [0.026, 0], [0.026, 0.004], [0.010, 0.010], [0.010, 0.026], [0.022, 0.034], [0.025, 0.045], [0.019, 0.056], [0.0004, 0.058]], { seg: 22 }), { p: [x0 - c - 0.055, 0.95, N + 0.038], r: [HP, 0, 0], c: 0.7 });
       w.build(group, { name: 'posts' }); colliders.push(kit.box3(x1, 0, N, x0, 2.2, N + 0.075));
     }
-    const strip = kit.aged(null, { color: 0xaca48c, roughness: 0.92, side: THREE.DoubleSide, grime: 0.7 }), q = kit.batch();
-    for (const [z, y, w, h, dir, turn] of [[-2.03, 2.13, 0.12, 0.17, -1, 1.7], [-1.04, 0.90, 0.10, 0.22, 1, 2.0], [-0.86, 1.92, 0.07, 0.16, 1, 2.0]]) q.add(strip, kit.peel(w, h, { dir, curl: turn }), { p: [W + 0.006, y, z], r: [0, HP, 0] });
-    for (const [x, y, w, h, dir] of [[-2.64, 1.86, 0.032, 0.26, 1], [-1.25, 2.12, 0.07, 0.20, -1]]) q.add(strip, kit.peel(w, h, { dir }), { p: [x, y, N + 0.006] });
-    for (const [x, y, w, h, dir] of [[-1.50, 1.66, 0.045, 0.24, -1], [-0.55, 1.80, 0.07, 0.24, 1]]) q.add(strip, kit.peel(w, h, { dir }), { p: [x, y, S - 0.006], r: [0, Math.PI, 0] });
-    q.build(group, { name: 'peels' });
   }
 
   /* 창: 골격의 창 앞에 회색 덧틀과 비에 젖은 검은 유리를 댄다 */
@@ -434,7 +421,7 @@ export function createRoom(ctx) {
   return {
     id: 'kitchen', group, colliders, interactables, lights, hideSpots,
     setLoop(n) {
-      n = Math.max(1, Math.min(5, n)); loop = n; kit.age.value = (n - 1)*0.24; placeChairs(n);
+      n = Math.max(1, Math.min(5, n)); loop = n; kit.age.value = (n - 1)*0.24; paper.set(kit.age.value); placeChairs(n);
       for (const [k, g] of Object.entries(stages)) g.visible = n >= Number(k); memo.visible = n === 2;
       openFridge([0, 33, 30, 46, 18, 74][n]); lower.updateMatrixWorld();
       const [a, b, c, d] = doorsUp; a.rotation.y = -[0, 0, 0, 16, 34, 30][n]*deg; c.rotation.y = [0, 0, 0, 0, 14, 32][n]*deg; b.rotation.x = [0, 0, 0, 0, 0, 48][n]*deg; d.rotation.x = [0, 0, 0, 0, 0, 20][n]*deg;
