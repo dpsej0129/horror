@@ -565,13 +565,14 @@ export function createKit(ctx, seed = 1) {
         const m = 40*S;
         if (k === 1) for (let y = m*1.6; y < ch - m; y += 13*S) { if (r() < 0.12) continue; let x = m; const e = cw - m - (r() < 0.2 ? r()*cw*0.5 : 0); g.fillStyle = ink(0.55); while (x < e) { const l = r.in(5, 24)*S; g.fillRect(x, y, Math.min(l, e - x), 4.2*S); x += l + 4*S; } }
         if (k === 2) for (let y = m*1.4; y < ch - m; y += 27*S) if (r() > 0.1) scribble(m*0.8, y, cw - m*1.8 - r()*cw*0.3, 11*S, 0.72);
-        if (k === 3) { // 근무 기록표
-          g.fillStyle = ink(0.8); g.fillRect(m*2.4, m*0.7, cw - m*4.8, 9*S); g.fillStyle = ink(0.4); g.fillRect(m, m*1.25, cw*0.32, 4*S);
-          const T = m*1.7, rows = 15, rh = (ch - T - m*0.8)/rows, cx = [m*0.7, cw*0.30, cw*0.52, cw*0.74, cw - m*0.7]; g.strokeStyle = ink(0.55); g.lineWidth = 1.3*S; g.beginPath();
-          for (let y = 0; y <= rows; y++) { g.moveTo(cx[0], T + y*rh); g.lineTo(cx[4], T + y*rh); } for (const x of cx) { g.moveTo(x, T); g.lineTo(x, T + rows*rh); } g.stroke();
-          g.fillStyle = ink(0.75); g.font = `${Math.round(rh*0.55)}px ui-monospace, Menlo, Consolas, monospace`; g.textBaseline = 'middle';
-          for (let y = 1; y < rows; y++) { const hot = y === 9; g.fillStyle = ink(hot ? 0.95 : 0.62); const Y = T + (y + 0.52)*rh; g.fillText(`12/${String(8 + y).padStart(2, '0')}`, cx[0] + 6*S, Y); g.fillText(hot ? '22:10' : ['18:00', '17:55', '22:02', '21:58'][y % 4], cx[1] + 8*S, Y); g.fillText(['06:00', '05:58', '06:10', '02:00'][(y*3) % 4], cx[2] + 8*S, Y); scribble(cx[3] + 8*S, Y + rh*0.2, rh*1.6, rh*0.42, 0.7); }
-          g.strokeStyle = 'rgba(150,36,26,.75)'; g.lineWidth = 2.4*S; g.beginPath(); g.ellipse(cx[1] + rh*0.95, T + 9.5*rh, rh*1.25, rh*0.58, -0.05, 0, 7); g.stroke();
+        if (k === 3) { // 근무 기록표. 내용은 story/clues.js 의 work_record 와 같다
+          const sans = '"Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", "Noto Sans CJK KR", sans-serif', rows = [['시각', '내용', '이름'], ['20:52', '출근', '서연'], ['21:34', '계산대 판매', '서연'], ['22:10', '계산대 판매', '서연'], ['22:12', '영수증 다시 출력', '서연'], ['23:05', '물건 들어옴 확인', '서연'], ['06:03', '퇴근', '서연']];
+          g.textBaseline = 'middle'; g.textAlign = 'center'; g.fillStyle = ink(0.88); g.font = `600 ${Math.round(cw*0.075)}px ${sans}`; g.fillText('근무 기록표', cw/2, ch*0.085); g.fillStyle = ink(0.6); g.font = `${Math.round(cw*0.036)}px ${sans}`; g.fillText('새벽길 편의점 · 야간', cw/2, ch*0.140);
+          const T = ch*0.185, n = 10, rh = (ch*0.80 - T)/n, cx = [cw*0.07, cw*0.29, cw*0.72, cw*0.93]; g.strokeStyle = ink(0.55); g.lineWidth = 1.3*S; g.beginPath();
+          for (let y = 0; y <= n; y++) { g.moveTo(cx[0], T + y*rh); g.lineTo(cx[3], T + y*rh); } for (const x of cx) { g.moveTo(x, T); g.lineTo(x, T + n*rh); } g.stroke();
+          rows.forEach((row, y) => row.forEach((t, x) => { const hot = row[0] === '22:10'; g.fillStyle = ink(y === 0 ? 0.55 : hot ? 0.98 : 0.72); g.font = `${hot ? 700 : 400} ${Math.round(cw*(y === 0 ? 0.036 : 0.044))}px ${sans}`; g.fillText(t, (cx[x] + cx[x + 1])/2, T + (y + 0.53)*rh); })); g.textAlign = 'start';
+          g.strokeStyle = 'rgba(150,36,26,.75)'; g.lineWidth = 2.4*S; g.beginPath(); g.ellipse((cx[0] + cx[1])/2, T + 3.5*rh, cw*0.105, rh*0.56, -0.05, 0, 7); g.stroke(); // 22:10
+          for (let y = 0; y < 2; y++) scribble(cx[0], ch*(0.865 + y*0.045), cw*(0.62 - y*0.2), rh*0.36, 0.6);
         }
         if (k === 4) { for (let y = m*2; y < ch*0.66; y += 24*S) scribble(m, y, cw - m*2 - (r() < 0.3 ? r()*cw*0.3 : 0), 10*S, 0.66); for (let q = 0; q < 5; q++) { const x = r.in(m, cw - m), y = r.in(m*2, ch*0.6), R = r.in(8, 20)*S, gr = g.createRadialGradient(x, y, R*0.4, x, y, R); gr.addColorStop(0, 'rgba(60,54,48,.16)'); gr.addColorStop(0.9, 'rgba(60,54,48,.26)'); gr.addColorStop(1, 'rgba(60,54,48,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, R, 0, 7); g.fill(); } }
         if (k === 5) { g.strokeStyle = 'rgba(70,90,120,.32)'; g.lineWidth = S; g.beginPath(); for (let y = m; y < ch - m*0.4; y += 17*S) { g.moveTo(m*0.5, y); g.lineTo(cw - m*0.5, y); } g.stroke(); for (let y = m; y < ch*0.55; y += 17*S) if (r() > 0.15) scribble(m*0.7, y - 2*S, (cw - m*1.4)*r.in(0.5, 0.95), 8*S, 0.62); }
@@ -698,7 +699,7 @@ export function createKit(ctx, seed = 1) {
 
   // 살이 달린 옷장. 원점은 바닥 뒤 가운데, 폭 x, 앞은 +z.
   // 문은 따로 움직이는 두 개의 그룹으로 돌려준다: doors[k].set(각도 0~1)
-  function wardrobe(b, { w = 1.1, h = 2.12, d = 0.60, wood = 'woodRed', color = null, slat = 7, brass = true, visible = [-1, 1] }) {
+  function wardrobe(b, { w = 1.1, h = 2.12, d = 0.60, wood = 'woodRed', color = null, slat = 8, brass = true, visible = [-1, 1] }) {
     const T = 0.024, base = 0.285, y1 = h - 0.085, st = 0.065, W = w - 0.03;
     // 옆판: 틀 + 안으로 들어간 판
     for (const s of [-1, 1]) {

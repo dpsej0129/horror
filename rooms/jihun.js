@@ -277,10 +277,10 @@ export function createRoom(ctx) {
   };
   let loop = 1, stage = STAGE[1], time = 0, flick = 1, nextFlick = 4, burst = 0;
   const stops = [
-    events.on('player:hide', ({ id }) => { hidden = id === 'hide_jihun_wardrobe'; if (hidden) motion.enter(); }),
-    events.on('player:unhide', () => { if (hidden) { hidden = false; motion.leave(); } }),
+    events.on('player:hide', ({ id }) => { under = id === 'hide_jihun_bed'; hidden = id === 'hide_jihun_wardrobe'; if (hidden) motion.enter(); }),
+    events.on('player:unhide', () => { under = false; if (hidden) { hidden = false; motion.leave(); } }),
   ];
-  let hidden = false, casts = true, solo = 1, inside = 1;
+  let hidden = false, under = false, casts = true, solo = 1, inside = 1;
 
   function setLoop(n) {
     loop = Math.min(5, Math.max(1, n)); stage = STAGE[loop];
@@ -305,6 +305,7 @@ export function createRoom(ctx) {
     casts = kit.shadowed(lamp, casts); solo += ((casts ? 1 : 0.3) - solo)*Math.min(1, dt*8); inside += ((state.player.room === 'jihun' ? 1 : 0.5) - inside)*Math.min(1, dt*3);
     lamp.intensity = LAMP*v*solo; pool.intensity = POOL*v; fill.intensity = FILL*stage[3]*inside*(0.25 + 0.75*flick); halo.material.opacity = 0.34*v; bulbMat.color.setRGB(9.0*v, 5.6*v, 2.7*v);
     led.visible = loop < 4 || (time % 1.1) < 0.62;
+    gap.intensity += (stage[7]*(under ? 0.3 : 1) - gap.intensity)*Math.min(1, dt*3); // 침대 밑에서는 마루가 눈앞이라 번들거림을 줄인다
     chink.intensity += ((hidden ? 0.040*v : 0) - chink.intensity)*Math.min(1, dt*2.5);
     if (motion.update(dt)) lamp.shadow.needsUpdate = true;
     if (mirror.update(dt)) lamp.shadow.needsUpdate = true;
