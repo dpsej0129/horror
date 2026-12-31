@@ -887,10 +887,10 @@ export function createKit(ctx, seed = 1) {
           float al = rb + film*(1.0 - rb); vec3 c = mix(base, vec3(0.115, 0.085, 0.050), rb/max(al, 0.001));
           c = mix(c, vec3(0.012, 0.012, 0.010), step(0.001, mold)*mold); al = max(al, mold*0.88);
           if (uChip > 0.0) { // 잔 들뜸과 세로로 갈라진 금: 어두운 틈과 그 옆의 밝은 모서리
-            vec2 cp = p*vec2(4.6, 1.7) + 0.23 + uSeed; float cn = (n3.b - 0.5)*0.34 + (n2.r - 0.5)*0.22, ca = texture2D(uNoise, cp).r + cn, cb = texture2D(uNoise, cp + vec2(0.020, -0.010)).r + cn, cw = fwidth(ca) + 0.012;
-            float where = smoothstep(0.40, 0.62, big.r*0.5 + n1.b*0.5), hole = smoothstep(0.70 - cw, 0.70 + cw, ca)*where, edge = smoothstep(0.70 - cw, 0.70 + cw, cb)*where*(1.0 - hole);
-            float crack = smoothstep(0.022, 0.0, abs(texture2D(uNoise, p*vec2(2.1, 0.46) + 0.61).g - 0.5 + (n3.r - 0.5)*0.05))*smoothstep(0.52, 0.66, n1.r*0.5 + big.b*0.5);
-            c *= 1.0 - uChip*(0.42*hole + 0.40*crack); c = mix(c, c*1.28 + 0.012, uChip*edge*0.75); c *= 1.0 + uChip*(n3.g - 0.5)*0.34;
+            vec2 cp = p*vec2(2.7, 0.95) + 0.23 + uSeed; float cn = (n2.r - 0.5)*0.30 + (n3.b - 0.5)*0.24, ca = texture2D(uNoise, cp).r + cn, cb = texture2D(uNoise, cp + vec2(0.014, -0.006)).r + cn, cw = fwidth(ca) + 0.010;
+            float where = smoothstep(0.50, 0.70, big.r*0.65 + n1.b*0.35), hole = smoothstep(0.735 - cw, 0.735 + cw, ca)*where, edge = smoothstep(0.735 - cw, 0.735 + cw, cb)*where*(1.0 - hole);
+            float crack = smoothstep(0.016, 0.0, abs(texture2D(uNoise, p*vec2(2.4, 0.40) + 0.61).g - 0.5 + (n3.r - 0.5)*0.06 + (n2.a - 0.5)*0.05))*smoothstep(0.50, 0.64, n1.r*0.45 + big.b*0.55);
+            c *= 1.0 - uChip*(0.30*hole + 0.55*crack); c = mix(c, c*1.28 + 0.012, uChip*edge*0.75); c *= 1.0 + uChip*(n3.g - 0.5)*0.34;
           }
           c = mix(c, c*1.35 + 0.02, lip*0.8*uRelief);
           c = mix(c, mix(plaster, vec3(0.09, 0.075, 0.055), shadow*0.55*uRelief), torn); al = mix(al, 0.93, torn);
@@ -994,11 +994,12 @@ export function createKit(ctx, seed = 1) {
   const owned = (id, min, max) => Object.assign(box(min, max), { hideSpot: id });
 
   // 엔진은 그림자 조명의 개수를 정해 두고 가까운 것부터 자리를 준다. 자리를 못 얻은 조명은 그림자 없이 켜져 벽을 뚫고 옆방까지 비춘다.
-  // 지금 이 조명이 그림자 자리를 얻었는지 본다. 못 얻었으면 방에서 세기를 낮춘다
+  // 그림자 자리를 얻었으면 true, 그림자 없는 자리에 놓였으면 false, 아직 어느 자리도 아니면 앞의 판단을 그대로 돌려준다
   const lightAt = new THREE.Vector3();
-  function shadowed(light) {
+  function shadowed(light, before = true) {
     light.getWorldPosition(lightAt); let root = light; while (root.parent) root = root.parent;
-    return root.children.some((o) => o !== light && o.isPointLight && o.castShadow && o.intensity > 0 && o.position.distanceToSquared(lightAt) < 1e-6);
+    for (const o of root.children) if (o !== light && o.isPointLight && o.intensity > 0 && o.position.distanceToSquared(lightAt) < 1e-6) return o.castShadow;
+    return before;
   }
 
   /* ---------------- 옷장 문 움직임: 숨을 때 닫히고 나오면 원래대로 */

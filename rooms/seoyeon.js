@@ -247,7 +247,7 @@ for (const [x, z, r, k, w, h, c] of [[5.70, -13.72, 0.5, 4, 0.21, 0.29, 0.02], [
     4: [0.80, 0.80, 0.90, 0x93bdf0, 1.25, 0.50, [0.95, 0.28]], 5: [1.35, 0.60, 1.70, 0x8ab8f4, 1.60, 0.85, [0.55, 1.30]],
   };
   const M0 = 19, S0 = 0.62, B0 = 0.090, W0 = 0.75, PATCH = 9.0;
-  let stage = STAGE[1], hidden = false, time = 0, solo = 1;
+  let stage = STAGE[1], hidden = false, time = 0, casts = true, solo = 1;
   const stops = [events.on('player:hide', ({ id }) => { hidden = id === 'hide_seoyeon_wardrobe'; if (hidden) motion.enter(); }), events.on('player:unhide', () => { if (hidden) { hidden = false; motion.leave(); } })];
   function setLoop(n) {
     const l = Math.min(5, Math.max(1, n)); stage = STAGE[l];
@@ -259,7 +259,7 @@ for (const [x, z, r, k, w, h, c] of [[5.70, -13.72, 0.5, 4, 0.21, 0.29, 0.02], [
   function update(dt) {
     if (!group.visible) return; time += dt; beamU.uT.value = time;
     // 구름이 지나가듯 아주 느리게 밝기가 변한다
-    const c = 0.90 + 0.10*Math.sin(time*0.11) + 0.05*Math.sin(time*0.27 + 1); solo += ((kit.shadowed(moon) ? 1 : 0) - solo)*Math.min(1, dt*8);
+    const c = 0.90 + 0.10*Math.sin(time*0.11) + 0.05*Math.sin(time*0.27 + 1); casts = kit.shadowed(moon, casts); solo += ((casts ? 1 : 0) - solo)*Math.min(1, dt*8);
     moon.intensity = Math.max(0.02, M0*stage[0]*c*solo); patch.intensity = PATCH*stage[0]*c*(1 - solo); patch.color.copy(moon.color); beamU.uK.value = B0*stage[2]*c*(beamU.each*8);
     chink.intensity += ((hidden ? 0.045*stage[1] : 0) - chink.intensity)*Math.min(1, dt*2.5);
     if (motion.update(dt)) moon.shadow.needsUpdate = true;
