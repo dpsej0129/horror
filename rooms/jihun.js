@@ -254,7 +254,7 @@ export function createRoom(ctx) {
   bulb.position.set(...lampHead); bulb.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), new THREE.Vector3(...lampAim).normalize()); group.add(bulb);
   const lamp = new THREE.PointLight(0xffe2c0, 2.6, 7.5, 1.2); lamp.castShadow = true; lamp.position.set(0.78, 1.06, -8.76); lamp.name = 'jihun_lamp';
   const fill = new THREE.PointLight(0xffe8d0, 0.55, 4.6, 1.0); fill.position.set(1.05, 1.02, -7.55); fill.name = 'jihun_fill'; // 벽과 천에서 되돌아온 빛
-  const gap = new THREE.PointLight(0xffe6cc, 0, 4.6, 1.0); gap.position.set(-1.95, 1.27, -7.81); gap.name = 'jihun_gap'; gap.userData.sheen = true; // 창 쪽에서 마루에 비치는 번들거림
+  const gap = new THREE.PointLight(0xffe6cc, 0, 4.6, 1.0); gap.position.set(-1.95, 1.27, -7.81); gap.name = 'jihun_gap'; gap.userData.sheen = 5; // 창 쪽에서 마루에 비치는 번들거림
   const chink = new THREE.PointLight(0xb9c8d4, 0, 0.95, 1.5); chink.position.set(WR.x + 0.06, 1.70, WR.z + WR.d - 0.10); chink.name = 'jihun_chink'; // 숨어 있을 때 살 틈으로 들어온 빛이 옷에 닿는다
   const pool = new THREE.PointLight(0xffead0, 0, 1.0, 1.4); pool.position.set(0.80, 1.05, -8.93); pool.name = 'jihun_pool'; // 갓 아래 책상에 고인 빛
   lights.push(lamp, fill, gap, pool, chink); group.add(lamp, fill, gap, pool, chink);

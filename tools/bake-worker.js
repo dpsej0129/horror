@@ -75,7 +75,7 @@ const reach = (d) => { const t = Math.min(1, d/S.reach); return Math.sqrt(t)*(0.
 
 // 점에서 조명이 보이는 정도(0~1)
 function visible(l, x, y, z, n, k0) {
-  let ok = 0; const r = l.radius, own = l.outside ? S.rooms[l.room] : null;
+  if (l.loose) return 1; let ok = 0; const r = l.radius, own = l.outside ? S.rooms[l.room] : null;
   for (let i = 0; i < n; i++) {
     const u = (i + 0.5)/n, v = (radical(i) + k0) % 1, cy = 1 - 2*u, s = Math.sqrt(1 - cy*cy), f = v*6.2831853; let dx = l.pos[0] + r*s*Math.cos(f) - x, dy = l.pos[1] + r*cy - y, dz = l.pos[2] + r*s*Math.sin(f) - z; const d = Math.hypot(dx, dy, dz) || 1e-6; dx /= d; dy /= d; dz /= d;
     let t = d - l.near;

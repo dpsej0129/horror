@@ -99,63 +99,55 @@ function install(at0) {
 
 const bytes = (b64) => { const s = atob(b64), a = new Uint8Array(s.length); for (let i = 0; i < a.length; i++) a[i] = s.charCodeAt(i); return a; };
 const picture = async (b64) => createImageBitmap(new Blob([bytes(b64)], { type: 'image/webp' }), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
-// three 는 재질을 만들 때 유니폼을 복사한다. 재질마다 텍스처를 복제하지 않고 하나를 함께 쓰게 하고, 회차가 바뀌면 안의 자료만 바꾼다
-function shared(t) { t.format = THREE.RGBAFormat; t.type = THREE.HalfFloatType; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.unpackAlignment = 1; t.clone = () => t; return t; }
-function fill(t, image) { t.dispose(); t.image = image; t.needsUpdate = true; }
 
-// 두 그림(빛의 색, 주광원이 닿는 정도)을 half float RGBA 로 합쳐 읽어 온다
-function decode(renderer, color, mask, gamma) {
-  const w = color.width, h = color.height, tex = [color, mask].map((im) => { const t = new THREE.Texture(im); t.flipY = false; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.NoColorSpace; t.needsUpdate = true; return t; });
-  const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
-  const mat = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, uniforms: { a: { value: tex[0] }, b: { value: tex[1] } },
+// 회차에 맞는 자료를 GPU 안에서 풀어 담는 그릇. 두 자료 가운데 큰 쪽에 맞춰 한 번만 만든다
+function target(renderer, sets) {
+  const most = (f) => Math.max(...sets.map(f)), opt = { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter };
+  const W = most((s) => s.wB.width), H = most((s) => s.wB.height), N = [0, 1, 2].map((k) => most((s) => s.size[k])), wall = new THREE.WebGLRenderTarget(W, H, opt), vol = new THREE.WebGL3DRenderTarget(...N, opt), dir = new THREE.WebGL3DRenderTarget(...N, opt);
+  // three 는 재질을 만들 때 유니폼을 복사하는데, 렌더 타깃의 텍스처는 복사하지 못한다. 하나를 모든 재질이 함께 쓰게 한다
+  for (const t of [wall, vol, dir]) { renderer.initRenderTarget(t); t.texture.isRenderTargetTexture = false; t.texture.clone = () => t.texture; }
+  const mat = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, uniforms: { a: { value: null }, b: { value: null }, uTile: { value: new THREE.Vector4() }, uGamma: { value: 1 } },
     vertexShader: 'in vec3 position; void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }',
-    fragmentShader: `precision highp float; uniform sampler2D a, b; out vec4 o; void main(){ ivec2 c = ivec2(gl_FragCoord.xy); o = vec4(pow(texelFetch(a, c, 0).rgb, vec3(${gamma.toFixed(2)})), texelFetch(b, c, 0).r); }` });
-  const mesh = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)), mat); mesh.frustumCulled = false;
-  const scene = new THREE.Scene(); scene.add(mesh); const was = renderer.getRenderTarget(), out = new Uint16Array(w*h*4);
-  renderer.setRenderTarget(rt); renderer.render(scene, new THREE.Camera()); renderer.readRenderTargetPixels(rt, 0, 0, w, h, out); renderer.setRenderTarget(was);
-  tex.forEach((t) => t.dispose()); rt.dispose(); mat.dispose(); mesh.geometry.dispose();
-  return out;
+    fragmentShader: 'precision highp float; uniform sampler2D a, b; uniform vec4 uTile; uniform float uGamma; out vec4 o; void main(){ ivec2 c = ivec2(gl_FragCoord.xy), t = ivec2(uTile.xy); if (t.x > 0) { int n = int(uTile.w); c = ivec2((c.y % n)*t.x + c.x, (c.y/n)*t.y + int(uTile.z)); } o = vec4(pow(texelFetch(a, c, 0).rgb, vec3(uGamma)), texelFetch(b, c, 0).r); }' });
+  const mesh = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)), mat), scene = new THREE.Scene(), cam = new THREE.Camera(); mesh.frustumCulled = false; scene.add(mesh);
+  const U1 = mat.uniforms, source = (im) => { const t = new THREE.Texture(im); t.flipY = false; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.NoColorSpace; t.needsUpdate = true; return t; };
+  return {
+    wall, vol, dir, size: [W, H, ...N],
+    load({ wB, wV, vB, vV, vD, size: [nx, ny, nz], cols }) {
+      const was = renderer.getRenderTarget(), tex = [wB, wV, vB, vV, vD].map(source), draw = (rt, w, h, layer) => { rt.viewport.set(0, 0, w, h); renderer.setRenderTarget(rt, layer); renderer.render(scene, cam); };
+      U1.uTile.value.set(0, 0, 0, 0); U1.uGamma.value = GAMMA; U1.a.value = tex[0]; U1.b.value = tex[1]; draw(wall, wB.width, wB.height);
+      // y 층을 바둑판으로 늘어놓은 그림을 3차원으로 되돌린다. uTile: 한 칸의 너비와 높이, 지금 그릴 z 겹, 한 줄의 칸 수
+      const strip = (rt, a, b, gamma) => { U1.a.value = a; U1.b.value = b; U1.uGamma.value = gamma; for (let z = 0; z < nz; z++) { U1.uTile.value.set(nx, nz, z, cols); draw(rt, nx, ny, z); } };
+      strip(vol, tex[2], tex[3], GAMMA); strip(dir, tex[4], tex[4], 1);
+      renderer.setRenderTarget(was); tex.forEach((t) => t.dispose()); U1.a.value = U1.b.value = null;
+    },
+    dispose() { for (const t of [wall, vol, dir]) t.dispose(); mat.dispose(); mesh.geometry.dispose(); },
+  };
 }
 
-// y 층을 바둑판으로 늘어놓은 그림을 3차원으로 되돌린다
-function stack(flat, width, [nx, ny, nz], cols) {
-  const out = new Uint16Array(nx*ny*nz*4);
-  for (let y = 0; y < ny; y++) { const ox = (y % cols)*nx, oy = Math.floor(y/cols)*nz; for (let z = 0; z < nz; z++) { const s = ((oy + z)*width + ox)*4; out.set(flat.subarray(s, s + nx*4), (z*ny + y)*nx*4); } }
-  return out;
-}
-
-async function unpack(renderer, set) {
-  const [wB, wV, vB, vV, vD] = await Promise.all([set.wall.B, set.wall.V, set.vol.B, set.vol.V, set.vol.D].map(picture)), { size, cols } = set.vol;
-  const [width, height, depth] = size, wall = { data: decode(renderer, wB, wV, GAMMA), width: wB.width, height: wB.height };
-  const vol = { data: stack(decode(renderer, vB, vV, GAMMA), vB.width, size, cols), width, height, depth }, dir = { data: stack(decode(renderer, vD, vD, 1), vD.width, size, cols), width, height, depth };
-  [wB, wV, vB, vV, vD].forEach((b) => b.close());
-  return { wall, vol, dir };
-}
+const unpack = async (set) => { const [wB, wV, vB, vV, vD] = await Promise.all([set.wall.B, set.wall.V, set.vol.B, set.vol.V, set.vol.D].map(picture)); return { wB, wV, vB, vV, vD, size: set.vol.size, cols: set.vol.cols }; };
 
 /* ------------------------------------------------------------------ 실행 */
 
 // 자료가 없으면 null. 그때는 예전처럼 실시간 조명만 쓴다
 export async function createBakedLight(renderer, data) {
   if (!data?.sets?.[1]) return null;
-  install(split(data.rooms, data.sets[1]));
-  const made = new Map(), served = new Map(), T = { wall: shared(new THREE.DataTexture(null, 1, 1)), vol: shared(new THREE.Data3DTexture(null, 1, 1, 1)), dir: shared(new THREE.Data3DTexture(null, 1, 1, 1)) };
-  U.uHbWall.value = T.wall; U.uHbVol.value = T.vol; U.uHbDir.value = T.dir;
-  const get = async (n) => { if (!made.has(n)) made.set(n, await unpack(renderer, data.sets[n])); return made.get(n); };
-  await get(1); if (data.sets[5]) await get(5);
+  const made = new Map(), served = new Map(); let T;
+  try { for (const n in data.sets) made.set(Number(n), await unpack(data.sets[n])); T = target(renderer, [...made.values()]); } catch (err) { console.warn('[lightbake] 구운 자료를 풀지 못해 실시간 조명만 씁니다', err); return null; }
+  install(split(data.rooms, data.sets[1])); U.uHbWall.value = T.wall.texture; U.uHbVol.value = T.vol.texture; U.uHbDir.value = T.dir.texture;
   let key = 0, set = null, loop = 1; const index = new Map(data.rooms.map((id, i) => [id, i])), missing = new Set();
 
   function use(n) {
-    loop = n; const k = n === 5 && data.sets[5] ? 5 : 1; if (k === key) return; key = k; set = data.sets[k]; const t = made.get(k), G = U.uHbGrid.value, { origin, size, cell } = set.vol;
-    for (const name in T) fill(T[name], t[name]);
-    G.set(origin, 0); G.set([1/(size[0]*cell[0]), 1/(size[1]*cell[1]), 1/(size[2]*cell[2]), cell[0]*0.6], 4);
-    data.rooms.forEach((id, i) => { const r = set.rooms[id], cut = data.rooms.map((k) => set.rooms[k]).find((q, j) => j !== i && q.home === id), away = r.home && r.home !== id ? 1e5 : 0; const wide = cut ? 0.09 : 0; U.uHbBox.value.set([r.lo[0] + away - wide, 0, cut ? cut.lo[2] : r.lo[2], r.near ?? NEAR, r.hi[0] + away + wide, 0, r.hi[2], 0, ...r.planes], i*12); U.uHbRect.value.set(r.rects.flat(), i*24); U.uHb.value.set(r.clampLo, i*20 + 12); U.uHb.value.set(r.clampHi, i*20 + 16); });
+    loop = n; const k = n === 5 && data.sets[5] ? 5 : 1; if (k === key) return; key = k; set = data.sets[k]; const t = made.get(k), G = U.uHbGrid.value, { origin, cell } = set.vol, [W, H, ...N] = T.size, fw = t.wB.width/W, fh = t.wB.height/H; T.load(t);
+    G.set(origin, 0); G.set([1/(N[0]*cell[0]), 1/(N[1]*cell[1]), 1/(N[2]*cell[2]), cell[0]*0.6], 4);
+    data.rooms.forEach((id, i) => { const r = set.rooms[id], cut = data.rooms.map((k) => set.rooms[k]).find((q, j) => j !== i && q.home === id), away = r.home && r.home !== id ? 1e5 : 0; const wide = cut ? 0.09 : 0; U.uHbBox.value.set([r.lo[0] + away - wide, 0, cut ? cut.lo[2] : r.lo[2], r.near ?? NEAR, r.hi[0] + away + wide, 0, r.hi[2], 0, ...r.planes], i*12); U.uHbRect.value.set(r.rects.flatMap(([a, b, c, d]) => [a*fw, b*fh, c*fw, d*fh]), i*24); U.uHb.value.set(r.clampLo, i*20 + 12); U.uHb.value.set(r.clampHi, i*20 + 16); });
     served.clear();
   }
   // wide: 문이 선 벽 두께는 복도로 본다. 방으로 보면 닫힌 문의 틈이 방 빛으로 반짝인다
   use(1);
 
   return {
-    use, get set() { return set; }, get loop() { return loop; },
+    use, restore() { key = 0; use(loop); }, get set() { return set; }, get loop() { return loop; },
     /** 이 조명을 어떻게 다룰지: 'main' 실시간 자리도 쓰는 주광원, 'baked' 이미 구움, null 굽지 않음 */
     kind(source) { const r = set.rooms[source.room]; if (!r) return null; return r.main === source.key ? 'main' : set.loops[loop]?.[source.room]?.lights[source.key] ? 'baked' : null; },
     served: (source) => served.get(source.key) ?? 0,
@@ -175,6 +167,6 @@ export async function createBakedLight(renderer, data) {
       });
       U.uHbGrid.value[3] = slots.point?.baked ? 0 : 1;
     },
-    dispose() { for (const name in T) T[name].dispose(); },
+    dispose() { T.dispose(); made.forEach((t) => [t.wB, t.wV, t.vB, t.vV, t.vD].forEach((b) => b.close())); },
   };
 }

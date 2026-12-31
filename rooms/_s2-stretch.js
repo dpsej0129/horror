@@ -237,7 +237,7 @@ export function createStretch(ctx, kit) {
   add(0xbed4e0, 36.0, 16, 1.5, [6.9, 1.98, 10.3], 'moon', true).shadow.radius = 5;
   add(0xa2c4d6, 5.5, 8, 1.6, [3.0, 1.5, 5.6], 'window2');
   add(0xbfd2dc, 3.6, 10, 1.2, [3.0, 1.55, 14.4], 'fill');
-  const red = add(0xff2a1a, RED, 9.5, 1.35, [2.35, 1.95, -2.9], 'red');
+  const red = add(0xff2a1a, RED, 9.5, 1.35, [2.35, 1.95, -2.9], 'red'); red.userData.sheen = 16; // 젖은 마루에 비치는 붉은 빛
 
   /* 충돌: 새 벽, 알코브, 통로, 남쪽 끝. 북쪽 벽은 골격의 것을 쓴다 */
   const T = 0.2;

@@ -84,7 +84,7 @@ function createHallScene(ctx, engine) {
       gl_FragColor = vec4(vec3(0.62, 0.74, 0.88)*(f*f*1.8)*(side*body*hole + low)*${(0.0060 + 0.0008*k).toFixed(4)}*uLevel, 1.0);`), 2); m.position.set(3.3, 1.2, z - 0.55 - k*0.42); mist.push(m);
   }
   const front = add(new THREE.PlaneGeometry(1.42, 1.0), glow('float f = n(vec3(vW.x*2.2 + uTime*0.10, vW.y*3.0, uTime*0.07)); gl_FragColor = vec4(vec3(0.55, 0.66, 0.80)*f*f*exp(-vUv.y*3.5)*0.016*uLevel, 1.0);'), 6); front.position.set(3.3, 0.5, z + 0.9);
-  const light = new THREE.PointLight(0x9cc0ee, 0, 5.5, 1.7); light.position.set(2.78, 1.75, z + 0.30); group.add(light);
+  const light = new THREE.PointLight(0x9cc0ee, 0, 5.5, 1.7); light.position.set(3.12, 1.45, z + 0.62); group.add(light);
   void materials; let want = 0, fade = 1;
   return {
     group, light, show(k, seconds = 1.2) { want = k; fade = seconds; }, get level() { return level.value; }, get door() { return door; },

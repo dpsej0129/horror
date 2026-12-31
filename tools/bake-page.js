@@ -21,11 +21,13 @@ const RADIUS = { lampBeam: 0.06, moon: 0.10, seoyeon_moon: 0.018, entryLamp: 0.0
 // 예전 엔진이 방마다 다르게 주던 주변광의 비율 [벽과 천장, 바닥, 가구]
 const AMBIENT = { hall: [0.32, 0.32, 0.32], hallEnd: [0.32, 0.32, 0.32], entry: [0.32, 0.32, 0.32], dohyun: [0.42, 0.28, 0.28], seoyeon: [0.72, 0.60, 0.60] };
 // 목표 이미지에 맞춘 값
-const GAIN = { hall: 1.12, hallEnd: 1.05, jihun: 0.90, kitchen: 0.90, bath: 0.78 }; // 구운 빛(B)의 방별 배율
-const BOUNCE = { hall: 1, hallEnd: 0.6, entry: 0.2 };                 // 되튄 빛의 몫. 없으면 예전 화면의 평균에 맞춘 값
-const SOFT = { seoyeon: 0.30, living: 0.85 };                         // 가구가 받는 되튄 빛은 이만큼만. 창을 등진 옷장이 붉게 뜨지 않게
-const CLOSET = 0.85;                                                  // 옷장 속에 남기는 주변광
-const CLOSETS = [[[-0.71, 1.1, -9.28], [0.55, 1.1, 0.285]], [[7.05, 1.1, -10.79], [0.62, 1.1, 0.285]]]; // 옷장 속. 문은 움직이므로 굽지 않는 대신 어둡게 둔다
+const GAIN = { hall: 1.10, hallEnd: 0.95, entry: 0.85, jihun: 0.90, kitchen: 0.90, bath: 0.78 }; // 구운 빛(B)의 방별 배율
+const BOUNCE = { hall: 0.7, hallEnd: 0.25, entry: 0.2 };              // 되튄 빛의 몫. 없으면 예전 화면의 평균에 맞춘 값
+const SOFT = { seoyeon: 0.30, living: 1.30 };                         // 가구가 받는 되튄 빛은 이만큼만. 창을 등진 옷장이 붉게 뜨지 않게
+const CLOSET = 1.2;                                                   // 옷장 속에 남기는 주변광
+const DIM = [[[6.18, 0, -11.2], [6.50, 2.4, -10.5], 0.45]];           // 어둡게 둘 자리 [낮은 쪽, 높은 쪽, 배율]: 서연 방 옷장의 옆면
+const LOOSE = /^living:red$/;                                         // 벽에 가리지 않는 조명. 5회차 통로 끝의 붉은 빛은 거실까지 번져야 한다
+const CLOSETS = [[[-0.71, 1.1, -9.28], [0.55, 1.1, 0.285]], [[7.05, 1.1, -10.79], [0.50, 1.1, 0.285]]]; // 옷장 속. 문은 움직이므로 굽지 않는 대신 어둡게 둔다
 const LUM = [0.2126, 0.7152, 0.0722], lum = (a, o = 0) => a[o]*LUM[0] + a[o + 1]*LUM[1] + a[o + 2]*LUM[2];
 const NORMAL = [[0, 1, 0], [0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]];
 
@@ -116,7 +118,7 @@ async function bakeSet(key, engine, crew, shots, nominal, average) {
   const still = [...ref.still.entries()].filter(([id, a]) => (key === 5 && a.extra) || [1, 2, 3, 4].every((n) => same(shots[n].still.get(id), key === 5 ? shots[n].still.get(id) : a, 0.08)) && (key !== 5 || same(shots[1].still.get(id), a, 0.08)) || key === 5 && /^shell/.test(a.mesh.parent?.name ?? '')).map((e) => e[1]);
   const tri = triangles(still, average); say2(`고정된 물체 ${still.length}개(움직이거나 회차마다 달라지는 ${ref.still.size - still.length}개는 뺌), 삼각형 ${tri.flag.length.toLocaleString()}개, 벽 그림 ${W}×${H}, 3차원 그림 ${grid.size.join('×')}`);
   // 조명: 이 자료를 쓰는 모든 회차에서 켜지는 것
-  const loops = key === 5 ? [5] : [1, 2, 3, 4], lights = []; for (const n of loops) for (const [k, l] of Object.entries(nominal[n])) if (!lights.some((q) => q.key === k) && l.intensity > 1e-3) { const [room, name] = k.split(':'), box = rooms[room], main = MAIN[key][room] === k; lights.push({ ...l, key: k, name, main, room: ids.indexOf(room), roomId: room, radius: main ? RADIUS[name] ?? 0.045 : 0.22, near: main ? 0.08 : 0.24, outside: !/_glow$/.test(name) && !main && (l.pos[0] < box.inner[0] || l.pos[0] > box.inner[1] || l.pos[2] < box.lo[2] || l.pos[2] > box.hi[2]) }); }
+  const loops = key === 5 ? [5] : [1, 2, 3, 4], lights = []; for (const n of loops) for (const [k, l] of Object.entries(nominal[n])) if (!lights.some((q) => q.key === k) && l.intensity > 1e-3) { const [room, name] = k.split(':'), box = rooms[room], main = MAIN[key][room] === k; lights.push({ ...l, key: k, name, main, room: ids.indexOf(room), roomId: room, radius: main ? RADIUS[name] ?? 0.045 : 0.22, near: main ? 0.08 : 0.24, loose: LOOSE.test(k), outside: !/_glow$/.test(name) && !main && (l.pos[0] < box.inner[0] || l.pos[0] > box.inner[1] || l.pos[2] < box.lo[2] || l.pos[2] > box.hi[2]) }); }
   const K = lights.length, mainOf = ids.map((id) => lights.findIndex((l) => l.key === MAIN[key][id])), meta = ids.map((id, i) => ({ main: mainOf[i], lo: rooms[id].lo, hi: rooms[id].hi, planes: rooms[id].planes, near: rooms[id].near, rects: rooms[id].rects }));
   await crew.each('scene', { ...tri, lights, rooms: meta, atlas, grid, env: 0.19, reach: REACH }); say2(`준비 끝, 조명 ${K}개`);
 
@@ -183,7 +185,7 @@ async function bakeSet(key, engine, crew, shots, nominal, average) {
   for (const i of wi) { const a = amb(roomAt(i), pts[i*5 + 3] === 0 ? 1 : 0), o = where[i]; for (let q = 0; q < 3; q++) B[o*3 + q] = env[i*3 + q]*a + fill[i*3 + q] + bounce[i*3 + q]; mask[o] = V[i] < 0 ? 2 : 1; Vm[o] = Math.max(0, V[i]); }
   soften(B, mask, owner, W, H); grow2(B, Vm, mask, W, H, 40);
   const [nx, ny, nz] = grid.size, vb = new Float32Array(cells*3), vv = new Float32Array(cells), vd = new Float32Array(cells*3), vm = new Uint8Array(cells);
-  for (const i of wj) { const a = amb(vp[i*4 + 3], 2), o = vi[i], e = [0, 0, 0]; for (let q = 0; q < 3; q++) vb[o*3 + q] = e[q] = vEnv[i*3 + q]*a + vFill[i*3 + q] + vBounce[i*3 + q]; const L = lum(e) || 1; for (let q = 0; q < 3; q++) vd[o*3 + q] = (vEnvD[i*3 + q]*a + vFillD[i*3 + q] + vBounceD[i*3 + q])/L; vv[o] = vV[i]; vm[o] = 1;
+  for (const i of wj) { const a = amb(vp[i*4 + 3], 2), o = vi[i], e = [0, 0, 0]; for (let q = 0; q < 3; q++) vb[o*3 + q] = e[q] = vEnv[i*3 + q]*a + vFill[i*3 + q] + vBounce[i*3 + q]; const L = lum(e) || 1; for (let q = 0; q < 3; q++) vd[o*3 + q] = (vEnvD[i*3 + q]*a + vFillD[i*3 + q] + vBounceD[i*3 + q])/L; vv[o] = vV[i]; vm[o] = 1; for (const [a, b, k] of DIM) if (a.every((v, q) => vp[i*4 + q] >= v && vp[i*4 + q] <= b[q])) for (let q = 0; q < 3; q++) vb[o*3 + q] *= k;
     if (CLOSETS.some(([c, h]) => c.every((v, q) => Math.abs(vp[i*4 + q] - v) < h[q]))) { const s = stat[vp[i*4 + 3]]; vv[o] = 0; for (let q = 0; q < 3; q++) { vb[o*3 + q] = s.open[q]/s.n*CLOSET; vd[o*3 + q] = 0; } } }
   const roomCell = new Int16Array(cells).fill(-1); for (let i = 0; i < vn; i++) roomCell[vi[i]] = vp[i*4 + 3]; grow3(vb, vv, vd, vm, roomCell, grid.size);
   // 방마다 가장 밝은 값
