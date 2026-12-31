@@ -552,7 +552,7 @@ export function createShell(ctx, { surfaces = {}, hallFixtures = true, detail = 
         float az = atan(d.z, abs(d.x)), el = d.y/max(length(d.xz), 1e-3);
         vec4 n = texture2D(uNoise, vec2(az*0.55 + uTime*0.0015, el*0.8));
         float haze = exp(-abs(el - 0.03)*4.2);
-        vec3 c = mix(vec3(0.020, 0.027, 0.030), vec3(0.085, 0.112, 0.114), haze)*(0.55 + 0.9*n.r);
+        vec3 c = mix(vec3(0.011, 0.015, 0.017), vec3(0.048, 0.064, 0.066), haze)*(0.55 + 0.9*n.r);
         // 안개 속 건너편 건물 실루엣과 드문 불빛
         float cell = floor(az*6.0); float top = 0.10 + 0.26*texture2D(uNoise, vec2(cell*0.137, 0.31)).g;
         float b = smoothstep(top + 0.03, top - 0.03, el);
@@ -605,7 +605,7 @@ export function createShell(ctx, { surfaces = {}, hallFixtures = true, detail = 
     // 창에서 스며드는 푸른 밤빛
     const L = new THREE.PointLight(0x9fc4d8, 1, 1, 2);
     const p = P(w.center, y0 + w.height*0.70, 0.75); L.position.set(...p); // 창 바깥에 두어 창틀 안쪽 면과 방바닥에 닿게 한다
-    L.intensity = 1.25*Math.sqrt(w.width*w.height); L.distance = 3.8 + w.width*0.8; L.name = `${w.id}_glow`;
+    L.intensity = 0.70*Math.sqrt(w.width*w.height); L.distance = 3.8 + w.width*0.8; L.name = `${w.id}_glow`;
     lights.push(L); roomGroups[id].add(L);
   }
 

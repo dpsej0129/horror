@@ -189,7 +189,7 @@ export function createPlayer(ctx, { scene, camera, container, world, floorOf }) 
   beam.shadow.bias = -0.0009; beam.shadow.normalBias = 0.012; beam.shadow.radius = 2.2; beam.shadow.mapSize.set(1024, 1024);
   const bounce = new THREE.PointLight(0xf2d6ae, 0, 4.2, 1.7);
   scene.add(beam, beam.target, bounce);
-  const FLASH = { intensity: 19, bounce: 0.80 };
+  const FLASH = { intensity: 15, bounce: 0.42 };
   const hand = buildHand(ctx.materials), HAND_SCALE = 0.30; // 카메라에 바짝 붙여 작게 그리면 벽에 파묻히지 않는다
   hand.root.scale.setScalar(HAND_SCALE); camera.add(hand.root); scene.add(camera);
   const aim = new THREE.Vector3(0, 0, -1), aimYaw = { v: 0 }, aimPitch = { v: 0 };

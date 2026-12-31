@@ -183,9 +183,9 @@ export async function createEngine({
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x020202);
-  scene.fog = new THREE.FogExp2(0x070808, 0.072);
+  scene.fog = new THREE.FogExp2(0x030404, 0.105);
   let env = bakeEnvironment(renderer);
-  scene.environment = env.texture; scene.environmentIntensity = 0.30;
+  scene.environment = env.texture; scene.environmentIntensity = 0.11;
   const camera = new THREE.PerspectiveCamera(66, 1, 0.02, 60);
 
   const shell = createShell(ctx, { surfaces, hallFixtures, detail: Q.detail });
