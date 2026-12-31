@@ -208,7 +208,7 @@ page(-0.38, -13.16, 1.2, 1); page(-0.20, -13.24, 1.9, 5); page(-0.06, -13.12, 1.
   /* ------------------------------------------------ 낡은 자국 */
   const wear = kit.wallWear({ level: 0.7, streak: 1.1, film: 0.80, filmTint: [0.38, 0.335, 0.25], walls: [['z', -9.8, -1, WALL, 2.5], ['z', -13.7, 1, WALL, 2.5, [[-0.56, 0.60, 0.99, 1.67]]], ['x', 2.5, -1, -13.7, -9.8, [[-13.14, -12.06, 0, 2.14]]]] });
   const west = kit.wallWear({ level: 0.5, streak: 1.0, film: 0.0, walls: [['x', WALL + 0.0035, 1, -13.7, -9.8]] });
-  const top = kit.wallWear({ ceiling: [-1.3, 2.5, -13.7, -9.8], level: 0.8, streak: 1, film: 0.45, filmTint: [0.20, 0.17, 0.13], tint: [0.22, 0.19, 0.15] });
+  const top = kit.wallWear({ ceiling: [-1.3, 2.5, -13.7, -9.8], level: 0.8, streak: 0.15, film: 0.45, filmTint: [0.20, 0.17, 0.13], tint: [0.22, 0.19, 0.15] });
   const floor = kit.floorWear({ x: [WALL, 2.5], z: [-13.7, -9.8], dust: 0.10, scuff: 0.55 });
   group.add(kit.floorBoards({ x: [WALL, 2.5], z: [-13.7, -9.8], along: 'z', hex: 0x6b4226, rough: 0.50, width: 0.095, vary: 0.24 }), kit.wornWood({ x: [WALL, 2.5], z: [-13.7, -9.8], along: 'z', width: 0.095, scratches: 90, patches: [[1.84, -12.72, 0.40, 0.13, 1.6], [0.86, -12.22, 0.30, 0.09, 0.9], [-0.05, -12.86, 0.16, 0.10, 0.5], [1.45, -12.66, 0.14, 0.07, 0.35], [0.55, -11.70, 0.22, 0.08, 0.4], [2.15, -12.20, 0.35, 0.14, 0.8], [1.50, -10.60, 0.30, 0.10, 0.5]] }), wear.mesh, west.mesh, top.mesh, floor.mesh);
 

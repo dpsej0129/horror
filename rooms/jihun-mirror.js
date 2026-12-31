@@ -78,18 +78,19 @@ export function createMirror(ctx, kit, { at, group }) {
 
   /* ---------------- 거울을 덮은 천 */
   const over = SOLID.arch([X, Z], HW + 0.028, 0.0, Y1 + 0.008, 0.046), floor = SOLID.floor(0.002); over.friction = 0.35; floor.friction = 0.85;
-  const nu = kit.cells(42), nv = kit.cells(48), W = 1.30, H = 1.62, front = 0.560, SK = 0.16;
+  const RA = HW + 0.036, crown = (z) => RA - Math.sqrt(Math.max(0.004, RA*RA - Math.min(z*z, RA*RA*0.9))) + Math.max(0, Math.abs(z) - RA*0.95)*0.4; // 둥근 꼭대기를 따라 놓는다
+  const nu = kit.cells(42), nv = kit.cells(48), W = 1.20, H = 1.54, front = 0.560, SK = 0.16;
   const cloth = new Cloth({ nu, nv, w: W, h: H, solids: [over, floor, SOLID.wall('x', -1.10, 1)], friction: 0.5, bend: 0.06, damping: 0.98, gap: 0.006, place: (u, v) => {
     // 살짝 비스듬히 걸쳐서 한쪽 귀퉁이가 더 내려온다
     const z = (u - 0.5)*W, s = (front - v)*H + z*SK, x = Math.sign(s)*Math.min(Math.abs(s), 0.03 + 0.20*Math.abs(s)), drop = Math.max(0, Math.abs(s) - Math.abs(x)*0.8);
-    return [X + x + (0.034*Math.sin(u*31 + 1.5*noise3(u*3, v, 5)) + 0.02*noise3(u*5, v*5, 2))*Math.min(1, Math.abs(s)*3), Y1 + 0.02 - drop*0.96 - Math.max(0, Math.abs(z) - 0.12)*0.30, Z + z*(1 - 0.16*Math.min(1, Math.abs(s)*2.2)) - (front - v)*H*SK*0.7 + 0.02*noise3(u*3, v*4, 8)];
+    return [X + x + (0.034*Math.sin(u*31 + 1.5*noise3(u*3, v, 5)) + 0.02*noise3(u*5, v*5, 2))*Math.min(1, Math.abs(s)*3), Y1 + 0.016 - drop*0.96 - crown(z), Z + z*(1 - 0.16*Math.min(1, Math.abs(s)*2.2)) - (front - v)*H*SK*0.7 + 0.02*noise3(u*3, v*4, 8)];
   } });
   { // 덮여 있는 동안에는 꼭대기를 붙들어 둔다
     const pins = []; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const z = (i/nu - 0.5)*W, s = (front - j/nv)*H + z*SK; if (Math.abs(s) < 0.03 && Math.abs(z) < 0.12) pins.push(j*(nu + 1) + i); }
     pins.forEach((k) => { cloth.pin[k] = 1; }); cloth.run(detail ? 170 : 100, 7);
   }
   const draped = cloth.p.slice(), held = cloth.pin.slice();
-  const geo = kit.clothGeometry(cloth, { k: 3 }), sheet = new THREE.Mesh(kit.batch().add(geo, 'cover', { color: 0xa89c88 }) && geo, kit.material('cover', 'fabric', { ...kit.linen, side: THREE.DoubleSide, grime: { stain: 0.60, scale: 1.3 } }));
+  const geo = kit.clothGeometry(cloth, { k: 3 }), sheet = new THREE.Mesh(kit.batch().add(geo, 'cover', { color: 0xa89c88 }) && geo, kit.material('cover', 'fabric', { ...kit.linen, side: THREE.DoubleSide, grime: { stain: 0.85, scale: 1.7 } }));
   sheet.castShadow = sheet.receiveShadow = true; sheet.frustumCulled = false; sheet.name = 'mirror_cloth'; root.add(sheet);
 
   const zone = kit.zone([X - 0.05, 0.45, Z - 0.24], [X + 0.06, 1.45, Z + 0.24]); root.add(zone);

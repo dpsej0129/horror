@@ -13,7 +13,7 @@ const START = { jihun: [2.05, -8.25, 1.75], dohyun: [3.35, -12.6, 1.62], seoyeon
 // 목표 이미지에서 되짚어 구한 카메라: 위치, 방향, 기울기, 화각
 export const VIEWS = {
   jihun: { image: '06', eye: [2.459, 1.22, -8.102], yaw: 1.691, pitch: -0.163, fov: 66, flash: false },
-  seoyeon: { image: '07', eye: [3.90, 1.51, -11.6], yaw: -1.266, pitch: -0.177, fov: 54, flash: false },
+  seoyeon: { image: '07', eye: [3.77, 1.51, -11.6], yaw: -1.266, pitch: -0.177, fov: 52.2, flash: false },
   dohyun: { image: '08', eye: [3.561, 1.483, -12.768], yaw: 1.715, pitch: -0.254, fov: 56.68, flash: true },
 };
 const query = new URLSearchParams(location.search);

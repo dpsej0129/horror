@@ -477,7 +477,7 @@ export function createKit(ctx, seed = 1) {
       const q = z + y, a = (x*c + q*s)*f, b = (q*c - x*s)*f, wa = 0.55*noise3(a*2.1, b*2.1, seedNo), wb = 0.55*noise3(a*2.1, b*2.1, seedNo + 4);
       const r1 = ridge3(a*5.2 + wa*2.6, b*1.7 + wb, seedNo + 7), r2 = ridge3(a*3.1 - b*4.4 + wb*2.2, b*2.2 + a + wa, seedNo + 15), r3 = ridge3(a*13 + wa*5, b*6 + wb*3, seedNo + 23), m = clamp(0.62 + 0.9*noise3(a*1.5, b*1.5, seedNo + 31), 0.12, 1.15);
       return m*(0.62*Math.max(0, r1 - 0.45)**1.5*2.4 + 0.50*Math.max(0, r2 - 0.5)**1.5*2.6) + 0.10*r3; };
-    return { puff: (u, v, x, y, z) => amp*field(x, y, z), shade: (x, y, z) => 1 - shade*(1 - clamp(field(x, y, z)*1.9, 0, 1)) };
+    return { field, puff: (u, v, x, y, z) => amp*field(x, y, z), shade: (x, y, z) => 1 - shade*(1 - clamp(field(x, y, z)*1.9, 0, 1)) };
   }
   const cells = (n) => Math.max(6, Math.round(n*(detail ? 1 : 0.62)));
 
@@ -492,7 +492,7 @@ export function createKit(ctx, seed = 1) {
   };
 
   // 바닥이나 가구 위에 아무렇게나 떨어진 옷/천. squeeze 가 작을수록 뭉치고 mound 가 클수록 높다
-  function heap({ w, h, at, yaw = 0, squeeze = 0.6, lift = 0.10, mound = 0.075, solids = [SOLID.floor(0.004)], seedNo = rnd.in(0, 90), n = 22, steps = 80, k = 2, friction = 0.8, bend = 0.10 }) {
+  function heap({ w, h, at, yaw = 0, squeeze = 0.6, lift = 0.10, mound = 0.075, solids = [SOLID.floor(0.004)], seedNo = rnd.in(0, 90), n = 22, steps = 80, k = 3, friction = 0.8, bend = 0.10, amp = 0.020 }) {
     const c = Math.cos(yaw), s = Math.sin(yaw), nu = cells(n*Math.sqrt(w/h)), nv = cells(n*Math.sqrt(h/w));
     const under = mound > 0 ? [SOLID.terrain(folds({ at: [at[0], at[1] - 0.02, at[2]], rx: w*squeeze*0.58, rz: h*squeeze*0.58, h: mound*1.35, yaw, seedNo, f: 1.45 }))] : [];
     const cloth = new Cloth({ nu, nv, w, h, solids: [...solids, ...under], friction, bend, gap: 0.006, place: (u, v) => {
@@ -500,19 +500,19 @@ export function createKit(ctx, seed = 1) {
       return [at[0] + x*c + z*s, at[1] + mound + 0.03 + lift*(0.5 + 0.5*noise3(u*5.2, v*5.2, seedNo + 3)) + 0.04*noise3(u*11, v*11, seedNo + 5), at[2] - x*s + z*c];
     } });
     cloth.run(detail ? steps : Math.round(steps*0.6), 5);
-    return clothGeometry(cloth, { k });
+    return clothGeometry(cloth, { k, ...crumple(seedNo, { amp, yaw: yaw + 0.8, f: 1.7, shade: 0.42 }) });
   }
 
   // 주름 잡힌 커튼. 원점은 위 가운데, 폭은 z, 앞은 +x
-  function curtain({ w, h, folds, depth = 0.045, seedNo = 0, pinch = true, bottom = 0.02, spread = 1, deep = 0.42 }) {
+  function curtain({ w, h, folds, depth = 0.045, seedNo = 0, pinch = true, bottom = 0.02, spread = 1, deep = 0.42, dirt = 1 }) {
     const nu = Math.round(folds*(detail ? 12 : 7)), nv = detail ? 34 : 18;
     return facing(surface(nu, nv, (u, v) => {
       const drop = v*h, wob = 0.32*noise3(u*folds*0.8, v*1.3, seedNo) + 0.14*noise3(u*folds*1.7, v*3.0, seedNo + 4), ph = (u*folds + wob*smooth(0.02, 0.35, v))*Math.PI*2;
-      const top = pinch ? smooth(0, 0.10, v) : 1, amp = depth*(0.40 + 0.60*top)*(0.75 + 0.45*noise3(u*folds*0.5, 0.3, seedNo + 9))*(1 - 0.18*v);
+      const top = pinch ? smooth(0, 0.07, v) : 1, amp = depth*(0.40 + 0.60*top)*(0.75 + 0.45*noise3(u*folds*0.5, 0.3, seedNo + 9))*(1 - 0.18*v);
       const sharp = Math.sin(ph), x = amp*(sharp + 0.22*Math.sin(ph*2 + 0.6)) + 0.012*noise3(u*5, v*4, seedNo + 2)*v;
       const z = (u - 0.5)*w*lerp(1, spread, v) + 0.012*Math.cos(ph)*top + 0.018*noise3(u*3, v*2.2, seedNo + 6)*v;
       return [x, -drop - bottom*Math.sin(u*9 + seedNo)*v*0.5 - (pinch ? 0.012*(1 - top)*(0.5 + 0.5*sharp) : 0), z];
-    }, { uv: (u, v) => [u*w*1.7, v*h], color: (u, v) => { const s = Math.sin((u*folds + 0.32*noise3(u*folds*0.8, v*1.3, seedNo)*smooth(0.02, 0.35, v))*Math.PI*2); return deep + (1 - deep)*smooth(-1, 0.4, s); } }), 1, 0, 0);
+    }, { uv: (u, v) => [u*w*1.7, v*h], color: (u, v) => { const s = Math.sin((u*folds + 0.32*noise3(u*folds*0.8, v*1.3, seedNo)*smooth(0.02, 0.35, v))*Math.PI*2); const blot = smooth(0.05, 0.55, noise3(u*w*3.2 + seedNo, v*h*1.3, 5)*0.7 + noise3(u*w*11, v*h*2.4 + seedNo, 8)*0.5), run = smooth(0.15, 0.7, noise3(u*w*17, v*0.9, seedNo + 11)); return (deep + (1 - deep)*smooth(-1, 0.4, s))*(1 - 0.34*blot*dirt)*(1 - 0.22*run*dirt); } }), 1, 0, 0);
   }
 
   // 베개. 원점은 바닥 가운데, 길이는 z
@@ -605,7 +605,7 @@ export function createKit(ctx, seed = 1) {
     o.add(rbox(w, k, d, 0.0008), 'matte', { at: [0, k/2, 0], color: c }); o.add(rbox(w, k, d, 0.0008), 'matte', { at: [0, t - k/2, 0], color: c });
     o.add(rbox(k*1.4, t, d, 0.0008), 'matte', { at: [-w/2 + k*0.7, t/2, 0], color: c.clone().multiplyScalar(0.8) });
     o.add(rbox(w - 0.008, t - k*2, d - 0.008, 0.0005), 'paper', { at: [-0.001, t/2, 0], color: 0xb9ac8e });
-    if (t > 0.018) o.add(rbox(k*1.5, t*0.55, d*0.34, 0.0003), 'matte', { at: [-w/2 + k*0.55, t/2, d*rnd.in(-0.2, 0.2)], color: c.clone().lerp(tone(0xcab98f), 0.55) });
+    if (t > 0.018) o.add(rbox(k*1.5, t*0.55, d*0.34, 0.0003), 'matte', { at: [-w/2 + k*0.55, t/2, d*rnd.in(-0.2, 0.2)], color: c.clone().lerp(tone(0xa8946c), 0.40) });
   }
   const BOOKS = [0x4a4336, 0x5c4a35, 0x38423f, 0x5b2a23, 0x6b5a42, 0x2e3a48, 0x7a6b50, 0x44281f, 0x3d4a3a, 0x857a63];
   function bookPile(b, n, place, { w = 0.17, d = 0.235, colors = BOOKS } = {}) {
@@ -664,7 +664,7 @@ export function createKit(ctx, seed = 1) {
   const BULB = [[0, -0.030], [0.012, -0.0285], [0.0215, -0.020], [0.0255, -0.006], [0.0235, 0.008], [0.015, 0.024], [0.012, 0.034]];
 
   // 서랍장 딸린 책상. 원점은 바닥, x 폭 w(가운데 0), z 깊이 d, 앞은 +z. 서랍은 drawer 쪽(-1/1)
-  function desk(b, { w, d, h = 0.74, drawer = 1, drawers = 3, unit = 0.36, top = 'wood', body = 'wood', leg = 0.055, back = true, color = null, apron = 0.10, panel = false, handle = 'brass', unitBody = body, unitColor = color }) {
+  function desk(b, { w, d, h = 0.74, drawer = 1, drawers = 3, unit = 0.36, top = 'wood', body = 'wood', leg = 0.055, back = true, color = null, apron = 0.10, panel = false, handle = 'brass', unitBody = body, unitColor = color, backH = 0.34 }) {
     const T = 0.030, ux = drawer*(w/2 - unit/2 - 0.012), y1 = h - T;
     b.add(rbox(w, T, d, 0.005), top, { at: [0, h - T/2, 0], color });
     // 서랍 몸통
@@ -685,7 +685,7 @@ export function createKit(ctx, seed = 1) {
     if (!panel) b.add(rbox(0.024, 0.045, d - 0.13, 0.003), body, { at: [lx, 0.16, 0], color });
     b.add(rbox(open, apron, 0.02, 0.003), body, { at: [ox, y1 - apron/2, d/2 - 0.045], color });
     if (handle === 'brass') b.add(new THREE.SphereGeometry(0.011, 12, 8), 'brass', { at: [ox, y1 - apron/2, d/2 - 0.024] });
-    if (back) b.add(rbox(open, 0.34, 0.014, 0.002), body, { at: [ox, y1 - 0.17, -d/2 + 0.04], color });
+    if (back) b.add(rbox(open, backH, 0.014, 0.002), body, { at: [ox, y1 - backH/2, -d/2 + 0.04], color });
   }
 
   // 살이 달린 옷장. 원점은 바닥 뒤 가운데, 폭 x, 앞은 +z.
@@ -848,14 +848,14 @@ export function createKit(ctx, seed = 1) {
   /* ---------------- 벽과 바닥에 덧입히는 낡은 자국 (골격의 벽은 건드리지 않는다) */
 
   // 벽: 뜯긴 벽지와 회벽, 흘러내린 물 자국. level 로 회차마다 심해진다
-  function wallWear({ walls, level = 1, streak = 1, tint = [0.42, 0.385, 0.315], film = 0, filmTint = [0.42, 0.352, 0.272], ceiling = null }) {
-    const u = { uNoise: { value: materials.noise }, uLevel: { value: level }, uStreak: { value: streak }, uSeed: { value: seed*0.137 }, uTone: { value: V3(...tint) }, uFilm: { value: film }, uFlat: { value: ceiling ? 1 : 0 }, uFilmTone: { value: V3(...filmTint) }, uMold: { value: 0 } };
+  function wallWear({ walls, level = 1, streak = 1, tint = [0.42, 0.385, 0.315], film = 0, filmTint = [0.42, 0.352, 0.272], ceiling = null, relief = 1 }) {
+    const u = { uNoise: { value: materials.noise }, uLevel: { value: level }, uStreak: { value: streak }, uSeed: { value: seed*0.137 }, uTone: { value: V3(...tint) }, uFilm: { value: film }, uFlat: { value: ceiling ? 1 : 0 }, uFilmTone: { value: V3(...filmTint) }, uMold: { value: 0 }, uRelief: { value: relief } };
     const m = keep(new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false, roughness: 0.95 }));
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, u);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <project_vertex>', '#include <project_vertex>\nvW = (modelMatrix*vec4(transformed, 1.0)).xyz;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', /* glsl */`#include <common>
-        varying vec3 vW; uniform sampler2D uNoise; uniform float uLevel, uStreak, uSeed, uMold, uFilm, uFlat; uniform vec3 uTone, uFilmTone;
+        varying vec3 vW; uniform sampler2D uNoise; uniform float uLevel, uStreak, uSeed, uMold, uFilm, uFlat, uRelief; uniform vec3 uTone, uFilmTone;
         float peelField(vec2 p){
           float a = texture2D(uNoise, p*vec2(0.33, 0.21) + uSeed).r, b = texture2D(uNoise, p*vec2(1.10, 0.62) + uSeed*2.0).g, c = texture2D(uNoise, p*vec2(3.9, 2.6)).b, d = texture2D(uNoise, p*vec2(12.0, 9.0)).r;
           return a*0.50 + b*0.27 + c*0.15 + d*0.08;
@@ -878,8 +878,8 @@ export function createKit(ctx, seed = 1) {
           float layer = max(dk, lt)*0.30*uStreak, film = clamp(uFilm + layer, 0.0, 0.92), rb = clamp(max(run*0.50, blot*0.45), 0.0, 1.0);
           float al = rb + film*(1.0 - rb); vec3 c = mix(base, vec3(0.115, 0.085, 0.050), rb/max(al, 0.001));
           c = mix(c, vec3(0.012, 0.012, 0.010), step(0.001, mold)*mold); al = max(al, mold*0.88);
-          c = mix(c, c*1.35 + 0.02, lip*0.8);
-          c = mix(c, mix(plaster, vec3(0.09, 0.075, 0.055), shadow*0.55), torn); al = mix(al, 0.93, torn);
+          c = mix(c, c*1.35 + 0.02, lip*0.8*uRelief);
+          c = mix(c, mix(plaster, vec3(0.09, 0.075, 0.055), shadow*0.55*uRelief), torn); al = mix(al, 0.93, torn);
           diffuseColor = vec4(c, al);
         }`);
     };
