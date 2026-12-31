@@ -298,34 +298,39 @@ export function createKit(ctx, { seed = 1, beyond = '' } = {}) {
   }
 
   /* 깨지고 때 낀 타일. uv 는 m 단위.
-     size 한 변, a·b 타일 색 두 가지(선형 RGB), gap 줄눈 반폭, crack 금 간 타일 비율, gone 빠진 타일 비율, wet 물기, patches 떨어져 나간 자리 [u, y, 반폭, 반높이] */
-  function tile({ size = 0.15, a = [0.17, 0.33, 0.22], b = a, grout = [0.05, 0.048, 0.036], gap = 0.0016, crack = 0.3, gone = 0.004, wet = 0, roughness = 0.2, streak = 0.3, low: dirt = 0.5, patches = [], extra = '', extraRough = '', emissive = '', uniforms = {}, head = '' } = {}) {
+     size 한 변, a·b 타일 색 두 가지(선형 RGB), gap 줄눈 반폭, crack 금 간 타일 비율, gone 빠진 타일 비율, wet 물기, patches 떨어져 나간 자리 [u, y, 반폭, 반높이],
+     jag 금의 들쭉날쭉함, cloud 얼룩진 정도, crack 은 GLSL 식도 된다, coarse 금 조각의 성김,
+     bevel 면 위에서 빛이 오는 쪽(GLSL vec2), edge 그 세기. 주면 타일 모서리와 금의 한쪽은 밝고 반대쪽은 그늘진다 */
+  function tile({ size = 0.15, a = [0.17, 0.33, 0.22], b = a, grout = [0.05, 0.048, 0.036], gap = 0.0016, crack = 0.3, gone = 0.004, wet = 0, roughness = 0.2, streak = 0.3, low: dirt = 0.5, patches = [], extra = '', extraRough = '', emissive = '', uniforms = {}, head = '', jag = 1, cloud = 1, bevel = '', edge: bevelK = 1, coarse = 1 } = {}) {
     const m = keep(new THREE.MeshStandardMaterial({ roughness })), P = patches.slice(0, 8), g = (k) => k.toFixed(5), v3 = (q) => `vec3(${q.map(g).join(', ')})`;
     return patch(m, {
       head: /* glsl */`varying vec2 vTU; ${head} ${P.length ? `uniform vec4 uPatch[${P.length}];` : ''}
         vec2 kHash2(vec2 p){ return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3))))*43758.5453); }
-        float kCrack(vec2 p){ vec2 n = floor(p), f = fract(p), mr = vec2(0.0); float md = 8.0;
+        vec3 kCrack(vec2 p){ vec2 n = floor(p), f = fract(p), mr = vec2(0.0), cn = vec2(0.0); float md = 8.0;
           for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 g = vec2(float(i), float(j)), r = g + kHash2(n + g) - f; float d = dot(r, r); if (d < md) { md = d; mr = r; } }
-          md = 8.0; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 g = vec2(float(i), float(j)), r = g + kHash2(n + g) - f, q = r - mr; if (dot(q, q) > 1e-5) md = min(md, dot(0.5*(mr + r), normalize(q))); } return md; }`,
+          md = 8.0; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 g = vec2(float(i), float(j)), r = g + kHash2(n + g) - f, q = r - mr; if (dot(q, q) > 1e-5) { q = normalize(q); float e = dot(0.5*(mr + r), q); if (e < md) { md = e; cn = q; } } } return vec3(md, cn); }`,
       vhead: 'varying vec2 vTU;', vbody: 'vTU = uv;', uniforms: { ...uniforms, ...(P.length ? { uPatch: { value: P.map((q) => new THREE.Vector4(...q)) } } : {}) },
       color: /* glsl */`
         vec2 tg = vTU/${g(size)} + 0.0005, tid = floor(tg), tf = fract(tg), td = min(tf, 1.0 - tf)*${g(size)}; float ed = min(td.x, td.y), fw = max(fwidth(vTU.x), fwidth(vTU.y));
         vec4 th = fract(sin(vec4(dot(tid, vec2(12.99, 78.23)), dot(tid, vec2(39.35, 11.14)), dot(tid, vec2(73.16, 52.24)), dot(tid, vec2(93.99, 67.35))))*43758.55);
         float gr = (1.0 - smoothstep(${g(gap*0.6)}, ${g(gap*1.4)} + fw*1.1, ed))*min(1.0, ${g(gap*2)}/max(fw, ${g(gap*2)}));
-        vec3 body = mix(${v3(a)}, ${v3(b)}, th.x)*(0.86 + 0.15*k3.g + 0.11*k4.b)*(0.88 + 0.22*th.y);
+        vec3 body = mix(${v3(a)}, ${v3(b)}, th.x)*(1.0 + ${g(cloud)}*(0.15*k3.g + 0.11*k4.b - 0.14))*(0.88 + 0.22*th.y);
         float gloom = smoothstep(0.42, 0.68, k1.g*0.35 + k2.b*0.40 + k3.r*0.25), damp = 1.0 - smoothstep(0.0, 0.70, kp.y + (k2.r - 0.5)*0.7);
-        body *= mix(vec3(1.0), vec3(0.52, 0.50, 0.38), gloom*0.34 + damp*${g(dirt)} + uAge*0.22);
+        body *= mix(vec3(1.0), vec3(0.52, 0.50, 0.38), gloom*${g(0.34*cloud)} + damp*${g(dirt)} + uAge*0.22);
         float tr = texture2D(uKNoise, vec2(ku.x*3.7, ku.y*0.22)).r*0.5 + texture2D(uKNoise, vec2(ku.x*13.0, ku.y*0.55)).g*0.5; body *= mix(vec3(1.0), vec3(0.36, 0.33, 0.22), smoothstep(0.52, 0.76, tr)*(${g(streak)} + uAge*0.4));
         body *= 1.0 - 0.42*exp(-ed/0.005)*(0.4 + k3.a); body *= 1.0 - 0.16*smoothstep(0.70, 0.82, k3.b*0.45 + k4.a*0.55);
         body *= 1.0 + 0.30*(1.0 - smoothstep(0.0, 0.0022 + fw, abs(ed - 0.0038)));
-        float crk = 0.0, chips = 0.0;
-        if (th.z > 1.0 - ${g(crack)} - uAge*0.25) { vec2 cp = tf*mix(1.0, 1.9, th.w) + th.xy*37.0 + (k4.rg - 0.5)*0.22 + (k3.rg - 0.5)*0.25; float cd = kCrack(cp)*${g(size)}/mix(1.0, 1.9, th.w), keepC = smoothstep(0.42, 0.58, texture2D(uKNoise, vTU*2.6 + th.yx).g + 0.10*th.w); crk = (1.0 - smoothstep(0.0001, 0.0008 + fw*0.7, cd))*keepC; chips = exp(-cd/0.006)*keepC; }
+        float crk = 0.0, chips = 0.0, ckLit = 0.0, grShade = 1.0; ${bevel ? `vec2 bv = normalize(${bevel} + 1e-4);` : ''}
+        if (th.z > 1.0 - ${typeof crack === 'string' ? crack : g(crack)} - uAge*0.25) { vec2 cp = tf*mix(${g(coarse)}, ${g(1.9*coarse)}, th.w) + th.xy*37.0 + (k4.rg - 0.5)*${g(0.22*jag)} + (k3.rg - 0.5)*${g(0.25*jag)}; vec3 ck = kCrack(cp); float cd = ck.x*${g(size)}/mix(${g(coarse)}, ${g(1.9*coarse)}, th.w), keepC = smoothstep(0.42, 0.58, texture2D(uKNoise, vTU*2.6 + th.yx).g + 0.10*th.w); crk = (1.0 - smoothstep(0.0001, 0.0006 + fw*0.6, cd))*keepC; chips = exp(-cd/0.006)*keepC; ${bevel ? `ckLit = dot(ck.yz, bv)*exp(-cd/0.0012)*keepC;` : ''} }
         float brk = step(1.0 - ${g(gone)} - uAge*${g(gone*4)}, th.y*0.5 + th.w*0.5 + 0.0), rag = (k3.r - 0.5)*0.9 + (k4.g - 0.5)*0.7;
-        ${P.length ? `for (int i = 0; i < ${P.length}; i++) { vec2 pq = abs(ku - uPatch[i].xy)/(uPatch[i].zw*(1.0 + 0.35*uAge)); brk = max(brk, 1.0 - smoothstep(0.92, 1.0, max(max(pq.x, pq.y)*0.92, length(pq)*0.86) + rag)); }` : ''}
+        ${P.length ? `for (int i = 0; i < ${P.length}; i++) { // 깨져 나간 조각은 각이 지고, 줄눈을 넘지 않는다(반폭이 음수면 넘는다)
+          vec4 up = uPatch[i]; vec2 pq = (ku - up.xy)/(abs(up.zw)*(1.0 + 0.30*uAge)); float pd2 = 0.0, fi = float(i);
+          for (int j = 0; j < 7; j++) { float ja = float(j)*0.8976 + fract(sin(fi*7.1 + float(j)*3.3)*43.7)*0.55; pd2 = max(pd2, dot(pq, vec2(cos(ja), sin(ja)))/(0.72 + 0.42*fract(sin(fi*12.9 + float(j)*78.2)*437.5))); }
+          vec2 ct = floor((vTU + up.xy - ku)/${g(size)} + 0.0005); float same = up.z < 0.0 ? 1.0 : 1.0 - step(0.5, abs(ct.x - tid.x) + abs(ct.y - tid.y)), pe2 = pd2 + rag*0.34; brk = max(brk, same*(1.0 - smoothstep(0.97, 1.0, pe2))); chips = max(chips, same*exp(-abs(pe2 - 1.03)/0.05)*0.7); }` : ''}
         vec3 cement = vec3(0.105, 0.098, 0.080)*(0.35 + 1.0*k4.r*k3.g*2.0);
-        body = mix(body, body*1.40 + 0.016, chips*0.45); body *= 1.0 - 0.78*crk;
-        diffuseColor.rgb = mix(mix(body, ${v3(grout)}*(0.5 + 1.0*k3.r), gr), cement, brk);
-        kH += -0.0012*gr - 0.0004*exp(-ed/0.004) + dot(tf - 0.5, th.zw - 0.5)*${g(size*0.012)} + (k3.g - 0.5)*0.0005 - 0.0001*crk - brk*(0.0022 - k4.r*0.0020);
+        body = mix(body, body*1.40 + 0.016, chips*0.45); body *= 1.0 - 0.78*crk; ${bevel ? `body *= 1.0 + 0.55*ckLit; { vec2 eo = td.x < td.y ? vec2(sign(tf.x - 0.5), 0.0) : vec2(0.0, sign(tf.y - 0.5)); float be = dot(eo, bv), rimB = 1.0 - smoothstep(0.0, 0.0016 + fw, abs(ed - ${g(gap*1.4)} - 0.0012)); body *= 1.0 + rimB*(be > 0.0 ? ${g(0.95*bevelK)}*be : ${g(0.45*bevelK)}*be); grShade = 1.0 - ${g(0.50*bevelK)}*max(0.0, -be); }` : ''}
+        diffuseColor.rgb = mix(mix(body, ${v3(grout)}*(0.5 + 1.0*k3.r)*grShade, gr), cement, brk);
+        kH += ${bevel ? '-0.0003' : '-0.0012'}*gr - ${bevel ? '0.0001' : '0.0004'}*exp(-ed/0.004) + dot(tf - 0.5, th.zw - 0.5)*${g(size*0.012)} + (k3.g - 0.5)*0.0005 - 0.0001*crk - brk*(0.0022 - k4.r*0.0020);
         float wetK = ${g(wet)}*smoothstep(0.30, 0.56, k2.g*0.6 + k3.a*0.4);
         ${extra}`,
       rough: `roughnessFactor = clamp(roughnessFactor + gloom*0.14 + damp*0.10 + gr*0.5 + 0.16*k3.a - wetK*0.30, 0.055, 1.0); roughnessFactor = mix(roughnessFactor, 0.95, brk); ${extraRough}`, emissive,
@@ -335,12 +340,12 @@ export function createKit(ctx, { seed = 1, beyond = '' } = {}) {
   // 스테인리스와 크롬. 방의 환경광이 어두워 금속이 까맣게만 보이므로, 빛나는 등과 상판·벽·천장을 식으로 만든 가상의 주변으로 삼아 비춘다.
   // light 등의 월드 좌표, below·side·above 아래(상판), 옆(벽), 위(천장)의 밝기(선형 RGB), wall 남쪽(+z) 벽의 추가 밝기, brushed 결. 밝기는 glow 를 따라간다
   const glow = { value: 1 };
-  function shiny(color, { light, below = [0.30, 0.26, 0.19], side = [0.14, 0.125, 0.095], above = [0.030, 0.028, 0.022], wall = [0.10, 0.085, 0.04], lampColor = [1, 0.92, 0.76], sharp = 220, brushed = 0, grime = 0.4, grimeColor = 0x6e604a, roughness = 0.32, extra = '' }) {
+  function shiny(color, { light, below = [0.30, 0.26, 0.19], side = [0.14, 0.125, 0.095], above = [0.030, 0.028, 0.022], wall = [0.10, 0.085, 0.04], lampColor = [1, 0.92, 0.76], sharp = 220, brushed = 0, grime = 0.4, grimeColor = 0x6e604a, roughness = 0.32, ribs = 0, extra = '' }) {
     const m = new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.15 }); own.push(m); const c = vec;
     return patch(m, {
-      head: 'uniform float uGlow; float mG;', uniforms: { uGlow: glow },
+      head: `uniform float uGlow; float mG; ${ribs ? 'varying vec2 vTU;' : ''}`, vhead: ribs ? 'varying vec2 vTU;' : '', vbody: ribs ? 'vTU = uv;' : '', uniforms: { uGlow: glow },
       color: /* glsl */`mG = smoothstep(0.40, 0.72, k1.r*0.20 + k2.g*0.30 + k3.b*0.28 + k4.a*0.22)*${fl(grime)}*(1.0 + uAge); mG = clamp(mG, 0.0, 1.0); vec3 metal = diffuseColor.rgb; diffuseColor.rgb = mix(metal*0.22, ${vec(linear(grimeColor))}*0.55*vColor.rgb, mG);
-        ${brushed ? `float br = texture2D(uKNoise, vec2(ku.x*0.7, ku.y*36.0)).r; metal *= ${fl(1 - brushed*0.5)} + ${fl(brushed)}*br;` : ''} ${extra}`,
+        ${brushed ? `float br = texture2D(uKNoise, vec2(ku.x*0.7, ku.y*36.0)).r; metal *= ${fl(1 - brushed*0.5)} + ${fl(brushed)}*br;` : ''} ${ribs ? `float rb = smoothstep(-0.5, 0.8, sin(vTU.x*${fl(Math.PI*2/ribs)})); metal *= 0.12 + 1.35*rb; diffuseColor.rgb *= 0.25 + 0.95*rb;` : ''} ${extra}`,
       rough: 'roughnessFactor = clamp(roughnessFactor + mG*0.4, 0.05, 1.0);', bump: false,
       emissive: /* glsl */`{ vec3 rv = reflect(-normalize(vViewPosition), normal), rw = normalize((vec4(rv, 0.0)*viewMatrix).xyz), wp = cameraPosition - (vec4(vViewPosition, 0.0)*viewMatrix).xyz; rw = normalize(rw + (k4.rgb - 0.5)*0.05);
         vec3 en = mix(${c(below)}, ${c(side)}, smoothstep(-0.30, 0.04, rw.y)); en = mix(en, ${c(above)}, smoothstep(0.12, 0.60, rw.y)); en += ${c(wall)}*smoothstep(0.15, 0.80, rw.z)*(1.0 - smoothstep(0.20, 0.60, rw.y));
