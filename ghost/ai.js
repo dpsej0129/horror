@@ -334,7 +334,7 @@ export function createSystem(ctx, engine) {
   const api = {
     STATES, LOOPS, nav, body, veil, position: pos, caught: null, info: now,
     get state() { return now.state; }, get loop() { return loop; }, get rule() { return rule; }, get omen() { return now.omen; }, get opacity() { return now.opacity; }, get speed() { return now.speed; }, get suspicion() { return now.suspicion; }, get staged() { return staged; }, get route() { return route; }, get waypoints() { return waypoints; },
-    get trapped() { return !!chaseInfo && now.clock - chaseInfo.escape > 2.6; }, get witnessed() { return witnessed; }, get slowed() { return !!chaseInfo?.slow; },
+    get trapped() { return !!chaseInfo && chaseInfo.windup <= 0 && now.clock - chaseInfo.escape > 2.6; }, get witnessed() { return witnessed; }, get slowed() { return !!chaseInfo?.slow; },
     get distance() { return flat(pos, playerAt()); },
     // 귀신이 스스로 움직이는 것을 켜고 끈다(이야기 연출 중에는 끈다)
     get enabled() { return enabled; }, set enabled(on) { enabled = !!on; if (!on && !staged && now.state !== 'hidden') setState('vanish'); },
