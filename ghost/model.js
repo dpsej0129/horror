@@ -60,7 +60,7 @@ function bodyMaterial(params, shared, { color, bump = '', kind = 'skin', own = {
         { float k = dot(normal, normalize(uKey)); float wrap = pow(clamp(k*0.62 + 0.38, 0.0, 1.0), 1.35);
           totalEmissiveRadiance += ownColor*uGlow*mix(0.08 + 0.92*wrap*wrap, 0.13 + 0.87*wrap*sqrt(wrap), uPeace)*crease*(1.0 + 2.4*(1.0 - uPeace)*smoothstep(0.62, 0.10, vBind.y)); ${glow} }`);
     // 손전등 바로 앞에서도 번들거리지 않게 누르고, 살아 있지 않은 동안에는 색을 덜어 낸다
-    s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `${hair ? 'outgoingLight /= 1.0 + 9.0*max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)); float grain = mix(gn(vec3(0.0, vBind.y*6.0, vBind.z*250.0) + 5.0), gn(vec3(vBind.x*250.0, vBind.y*6.0, vBind.z*250.0) + 5.0), smoothstep(1.615, 1.54, vBind.y)); outgoingLight *= mix((0.05 + 5.6*pow(hs.r, 3.0)*hs.b)*(0.60 + 0.80*grain), 1.20*(0.12 + 2.3*grain*grain), lod);' : `outgoingLight /= 1.0 + ${{ eye: 'mix(1.6, 1.2, uPeace)', teeth: '2.4' }[params.name] ?? 'mix(0.60, 0.25, uPeace)'}*max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b));`}
+    s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `${hair ? 'outgoingLight /= 1.0 + 16.0*max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)); float grain = mix(gn(vec3(0.0, vBind.y*6.0, vBind.z*250.0) + 5.0), gn(vec3(vBind.x*250.0, vBind.y*6.0, vBind.z*250.0) + 5.0), smoothstep(1.615, 1.54, vBind.y)); outgoingLight *= mix((0.04 + 2.4*pow(hs.r, 3.0)*hs.b)*(0.45 + 1.10*grain*grain), 1.20*(0.12 + 2.3*grain*grain), lod);' : `outgoingLight /= 1.0 + ${{ eye: 'mix(1.6, 1.2, uPeace)', teeth: '2.4' }[params.name] ?? 'mix(0.60, 0.25, uPeace)'}*max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b));`}
       outgoingLight = mix(vec3(dot(outgoingLight, vec3(0.30, 0.55, 0.15))), outgoingLight, mix(${hair || params.name === 'teeth' ? '0.35' : params.name === 'eye' ? '0.50' : '0.62'}, 1.0, uPeace))*mix(vec3(0.985, 1.0, 1.035), vec3(1.0), uPeace);\n#include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => `ghost:${params.name}:${import.meta.url}`; // 다른 판의 모델과 셰이더가 섞이지 않게 한다
@@ -119,18 +119,22 @@ function createMaterialsFor(shared, detail) {
   cloth.defines = { ...cloth.defines, USE_UV: '' };
   // 젖어 뭉친 검은 머리. 결을 따라 가는 빛줄기가 생긴다
   const hair = bodyMaterial({ name: 'hair', color: 0xffffff, roughness: 0.34, metalness: 0, side: THREE.DoubleSide, map: hairMap, alphaTest: 0.36, alphaToCoverage: true }, shared, { kind: 'hair', color: /* glsl */`vec4 hs = texture2D(map, vMapUv); float lod = smoothstep(0.004, 0.022, fwidth(vMapUv.x));
-      diffuseColor.rgb = mix(vec3(0.0120, 0.0112, 0.0106), vec3(0.052, 0.047, 0.043), hs.r*hs.r)*mix(vec3(1.0), vec3(1.5, 1.1, 0.72), uPeace); diffuseColor.a = mix(hs.a, 1.0, lod); crease *= 0.50 + 0.50*hs.b;`, glow: 'totalEmissiveRadiance += uPeace*(0.25 + 0.75*hs.r)*(vec3(0.085, 0.066, 0.046) + vec3(1.250, 0.860, 0.480)*smoothstep(0.020, 0.095, vBind.x));',
+      diffuseColor.rgb = mix(vec3(0.0070, 0.0066, 0.0064), vec3(0.036, 0.033, 0.031), hs.r*hs.r)*mix(vec3(1.0), vec3(1.7, 1.25, 0.85), uPeace); diffuseColor.a = mix(hs.a, 1.0, lod); crease *= 0.50 + 0.50*hs.b;`, glow: 'totalEmissiveRadiance += uPeace*(0.25 + 0.75*hs.r)*(vec3(0.085, 0.066, 0.046) + vec3(1.250, 0.860, 0.480)*smoothstep(0.020, 0.095, vBind.x));',
     bump: /* glsl */`{ float g = texture2D(map, vMapUv).g*2.0 - 1.0; normal = normalize(normal + 0.85*g*normalize(dFdx(vMapUv.x)*dFdx(-vViewPosition) + dFdy(vMapUv.x)*dFdy(-vViewPosition) + 1e-7));
       vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition); vec2 ux = dFdx(vMapUv), uy = dFdy(vMapUv); vec3 along = py*ux.x - px*uy.x; hairT = dot(along, along) > 1e-16 ? normalize(along) : vec3(0.0, 1.0, 0.0); if (hairT.y < 0.0) hairT = -hairT;
       hairShift = g*0.22 + (gn(vBind*vec3(120.0, 9.0, 120.0)) - 0.5)*0.42; }` });
-  const scalp = bodyMaterial({ name: 'scalp', color: 0xffffff, roughness: 0.8 }, shared, { color: 'diffuseColor.rgb = vec3(0.0120, 0.0095, 0.0085)*(0.6 + 0.8*gn(vec3(b.x*420.0, b.y*30.0, b.z*90.0)));' });
+  const scalp = bodyMaterial({ name: 'scalp', color: 0xffffff, roughness: 0.8 }, shared, { color: /* glsl */`
+      // 머리선이 자른 듯 매끈하지 않게 결을 따라 들쭉날쭉 비운다
+      { float hx = b.x/${H}, hy = (b.y - ${ey})/${H}, e = hy - 0.083 + pow(abs(hx)/0.066, 1.7)*0.086, root = gn(vec3(b.x*760.0, hy*46.0, 4.0)), broad = gn(vec3(b.x*170.0, 2.0, 7.0)); if (b.z/${H} > 0.020 && e < (0.002 + 0.020*root*root + 0.012*broad)*(1.0 - 0.45*uPeace) + 0.030*uPeace*smoothstep(0.022, 0.042, abs(hx))) discard; }
+      diffuseColor.rgb = mix(vec3(0.0120, 0.0095, 0.0085), vec3(0.060, 0.039, 0.024), uPeace)*(0.6 + 0.8*gn(vec3(b.x*420.0, b.y*30.0, b.z*90.0)));` });
+  const silhouette = bodyMaterial({ name: 'figure', color: 0xffffff, roughness: 0.8 }, shared, { color: 'diffuseColor.rgb = vec3(0.0120, 0.0095, 0.0085)*(0.6 + 0.8*gn(vec3(b.x*420.0, b.y*30.0, b.z*90.0)));' });
   const teeth = bodyMaterial({ name: 'teeth', color: 0xffffff, roughness: 0.4, side: THREE.DoubleSide }, shared, { color: 'diffuseColor.rgb = vec3(0.42, 0.37, 0.31)*(0.7 + 0.3*gn(b*500.0)); crease = 0.45;' });
   const lash = bodyMaterial({ name: 'lash', color: 0x0c0808, roughness: 0.9, side: THREE.DoubleSide }, shared, { color: '' });
   const eye = bodyMaterial({ name: 'eye', color: 0xffffff, roughness: 0.30, metalness: 0, envMapIntensity: 0.5 }, shared, { color: /* glsl */`
       float r = length(b.xy); vec3 w = mix(mix(vec3(0.330, 0.285, 0.275), vec3(0.62, 0.55, 0.50), uPeace), vec3(0.23, 0.10, 0.092), smoothstep(0.0066, 0.0118, r)*(0.35 + 0.65*gn(b*900.0))*(1.0 - 0.7*uPeace));
       float spoke = gn(vec3(atan(b.y, b.x)*11.0, r*420.0, 0.0)); vec3 iris = mix(mix(vec3(0.052, 0.045, 0.042), vec3(0.165, 0.145, 0.130), spoke), mix(vec3(0.045, 0.022, 0.012), vec3(0.150, 0.080, 0.045), spoke), uPeace); iris *= 1.0 - 0.6*smoothstep(0.0048, 0.0061, r); float f = step(0.0, b.z);
       vec3 c = mix(w, iris, f*smoothstep(0.0064, 0.0058, r)); c = mix(c, vec3(0.004), f*smoothstep(0.0028, 0.0023, r)); float glint = f*smoothstep(0.0011, 0.0004, length(b.xy - vec2(-0.0022, 0.0020))); c *= 1.0 - 0.62*smoothstep(0.0002, 0.0058, b.y); c *= mix(0.80, 1.0, uPeace); diffuseColor.rgb = mix(c, vec3(1.0), glint*mix(0.45, 0.85, uPeace)); crease *= 0.9;` });
-  return { mats: { head, skin, cloth, hair, scalp, teeth, lash, eye }, textures: [...faces, hairMap] };
+  return { mats: { head, skin, cloth, hair, scalp, silhouette, teeth, lash, eye }, textures: [...faces, hairMap] };
 }
 
 /* ------------------------------------------------------------------ 몸 */
@@ -146,7 +150,7 @@ export function createGhostBody({ detail = 1, layer = GHOST_LAYER } = {}) {
   inner.updateMatrixWorld(true); skeleton.calculateInverses();
   let figure = null, teeth = null, form = 'gown';
   const steps = [() => add(buildHead(detail), mats.head), () => { teeth = add(buildTeeth(), mats.teeth); add(buildLashes(detail), mats.lash); }, () => add(buildScalp(detail), mats.scalp), () => add(buildHair(detail), mats.hair, 1), () => add(buildGown(detail), mats.cloth),
-    ...[1, -1].flatMap((s) => [() => add(buildHand(detail, s), mats.skin), () => add(buildLeg(detail, s), mats.skin), () => add(buildSleeve(detail, s), mats.cloth)]), () => { figure = add(buildFigure(detail), mats.scalp); setForm(form); }];
+    ...[1, -1].flatMap((s) => [() => add(buildHand(detail, s), mats.skin), () => add(buildLeg(detail, s), mats.skin), () => add(buildSleeve(detail, s), mats.cloth)]), () => { figure = add(buildFigure(detail), mats.silhouette); setForm(form); }];
   const setForm = (f) => { form = f; for (const o of meshes) o.visible = (o === figure) === (f === 'figure'); eyes.forEach((e) => { e.visible = f !== 'figure'; }); }; // 'gown': 가까이서 본 모습, 'figure': 멀리 선 윤곽
   const eyeGeo = new THREE.SphereGeometry(EYE.r, 28, 20); eyeGeo.setAttribute('sway', new THREE.BufferAttribute(new Float32Array(eyeGeo.attributes.position.count), 1)); geos.push(eyeGeo);
   const eyes = [1, -1].map((s) => { const m = new THREE.Mesh(eyeGeo, mats.eye), [, hx, hy, hz] = JOINTS.head; m.position.set(s*EYE.x - hx, EYE_Y + EYE.y - hy, EYE.z - hz); bones.head.add(m); return m; });

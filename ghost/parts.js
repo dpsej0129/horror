@@ -374,13 +374,13 @@ function torso(x, y, z) { const ax = Math.abs(x); let d = ell(x, y, z, 0, 1.165,
 
 export function buildHair(detail) {
   const R = random(1010), SEG = [11, 16, 26][detail], A = { pos: [], nor: [], calm: [], calmN: [], uv: [], idx: [], far: [], off: [], offC: [] };
-  const [CX, CY, CZ] = SKULL.c, [RX, RY, RZ] = SKULL.r, tmp = V(0, 0, 0);
+  const [CX, CY, CZ] = SKULL.c, [RX, RY, RZ] = SKULL.r, tmp = V(0, 0, 0), R2 = random(77); let loose = 1; // loose: 가닥마다 이마를 덮는 정도가 달라 머리선이 가지런하지 않다
   // 두개골, 어깨, 얼굴 밖으로 밀어낸다
   const push = (p, gap, face = 1) => {
     const q = Math.hypot((p.x - CX)/(RX + gap), (p.y - CY)/(RY + gap), (p.z - CZ)/(RZ + gap)); if (q < 1) { const s = 1/(q || 1); p.set(CX + (p.x - CX)*s, CY + (p.y - CY)*s, CZ + (p.z - CZ)*s); }
     if (p.y < 1.46) { const d = torso(p.x, p.y, p.z), g = gap*0.7 + 0.011; if (d < g) { const e = 0.002; tmp.set(torso(p.x + e, p.y, p.z) - d, (torso(p.x, p.y + e, p.z) - d)*0.4, torso(p.x, p.y, p.z + e) - d).normalize(); p.addScaledVector(tmp, g - d); } }
     const y = (p.y - EYE_Y)/HEAD, front = smooth(0.000, 0.030, p.z)*face; // 얼굴은 비우고 가장자리만 덮는다
-    if (front > 0 && y < 0.080 && y > -0.30) { const lim = (y > 0 ? 0.0560*(1 - Math.pow(y/0.080, 1.7)) : lerp(0.0560, 0.045, smooth(-0.02, -0.12, y)))*HEAD*smooth(-0.30, -0.20, y); if (Math.abs(p.x) < lim) p.x = lerp(p.x, (p.x < 0 ? -1 : 1)*lim, front*0.9); if (face && p.z > 0.022) p.z = lerp(p.z, 0.022, 0.72*smooth(0.078, -0.005, y)*smooth(-0.20, -0.10, y)); }
+    if (front > 0 && y < 0.080 && y > -0.30) { const lim = (y > 0 ? 0.0560*(1 - Math.pow(y/0.080, 1.7)) : lerp(0.0560, 0.045, smooth(-0.02, -0.12, y)))*HEAD*smooth(-0.30, -0.20, y)*loose; if (Math.abs(p.x) < lim) p.x = lerp(p.x, (p.x < 0 ? -1 : 1)*lim, front*0.9); if (face && p.z > 0.022) p.z = lerp(p.z, 0.022, 0.72*smooth(0.078, -0.005, y)*smooth(-0.20, -0.10, y)); }
     return p;
   };
   // 한 가닥의 길. root: 두피 위의 방향, side: 넘어가는 쪽, fwd: 어깨 앞으로 내려오는지
@@ -417,9 +417,11 @@ export function buildHair(detail) {
     const g = path(root, side*(top ? 1 : 0.35), { length: len, gap, fwd, top, hang, wave, calm: false });
     const stay = side < 0 && fwd, c = path(root, side*(top ? 1 : 0.35), { length: len*(stay ? 1.0 : 1.02), gap: 0.004 + (gap - 0.004)*0.6, fwd: stay, top, hang: stay ? 0.060 + (hang - 0.062)*0.7 : 0.03 + R()*0.075, wave, calm: true });
     for (let j = 0; j < cards + fines; j++) {
-      const fine = j >= cards, s = (R()*2 - 1), o = R()*2 - 1, short = fine ? 0.72 + R()*0.40 : 0.56 + Math.pow(R(), 0.6)*0.50, w1 = R()*6.28, w2 = 14 + R()*16, wa = (fine ? 0.0070 : 0.0045)*(0.4 + R()), wet = [], calm = [];
+      const fine = j >= cards, s = (R()*2 - 1), o = R()*2 - 1, short = fine ? 0.72 + R()*0.40 : 0.56 + Math.pow(R(), 0.6)*0.50, w1 = R()*6.28, w2 = 14 + R()*16, free = 1 - (fine ? 0.46 : 0.22)*Math.pow(R2(), fine ? 1.3 : 2.2), wa = (fine ? 0.0070 : 0.0045)*(0.4 + R()), wet = [], calm = [];
       for (let k = 0; k <= SEG; k++) {
-        const f = Math.pow(k/SEG, 1.12)*short, p = sample(g, f), q = sample(g, Math.min(1, f + 0.03)), t = q.sub(p).normalize(), ou = V(p.x, 0.0001, p.z + 0.03).normalize(), b = V().crossVectors(t, ou).normalize(), sp = lerp(0.014, 0.0030 + (fine ? 0.007 : 0), smooth(0.15, 0.95, f)); p.addScaledVector(b, s*sp + Math.sin(f*w2 + w1)*wa*f).addScaledVector(ou, o*sp*0.45 + Math.cos(f*w2*0.8 + w1)*wa*0.6*f); wet.push(push(p, gap + (fine ? 0.003 : j*0.0012)));
+        const f = Math.pow(k/SEG, 1.12)*short, p = sample(g, f), q = sample(g, Math.min(1, f + 0.03)), t = q.sub(p).normalize(), ou = V(p.x, 0.0001, p.z + 0.03).normalize(), b = V().crossVectors(t, ou).normalize(), sp = lerp(0.014, 0.0030 + (fine ? 0.007 : 0), smooth(0.15, 0.95, f)); p.addScaledVector(b, s*sp + Math.sin(f*w2 + w1)*wa*f).addScaledVector(ou, o*sp*0.45 + Math.cos(f*w2*0.8 + w1)*wa*0.6*f); const fy = (p.y - EYE_Y)/HEAD, brow = smooth(0.000, 0.030, p.z)*smooth(-0.07, 0.025, fy)*smooth(0.098, 0.066, fy); p.x *= 1 - (1 - free)*brow; loose = free*0.98; push(p, gap + (fine ? 0.003 : j*0.0012)); loose = 1;
+        if (p.z > -0.005 && fy > -0.150 && fy < 0.105) for (let it = 0; it < 5; it++) { const d = headField(p.x, p.y, p.z), up = 0.0022 + (fine ? 0.0008 : 0); if (d >= up) break; const l = Math.hypot(p.x, p.z + 0.02) || 1, m = (up - d)*1.15/l; p.x += p.x*m; p.z += (p.z + 0.02)*m; } // 살갗에 묻히지 않게 들어 올린다
+        wet.push(p);
         const p2 = sample(c, f), q2 = sample(c, Math.min(1, f + 0.03)), t2 = q2.sub(p2).normalize(), o2 = V(p2.x, 0.0001, p2.z + 0.03).normalize(), b2 = V().crossVectors(t2, o2).normalize(); p2.addScaledVector(b2, s*0.013).addScaledVector(o2, o*0.004); if (!stay) p2.z = lerp(p2.z, Math.min(p2.z, -0.052), smooth(1.48, 1.39, p2.y)); calm.push(push(p2, 0.004 + (gap - 0.004)*0.6));
       }
       for (const l of [wet, calm]) for (let it = 0; it < 2; it++) { const c = l.map((p) => p.clone()); for (let k = 1; k < SEG; k++) l[k].copy(c[k]).multiplyScalar(0.5).addScaledVector(c[k - 1], 0.25).addScaledVector(c[k + 1], 0.25); }
