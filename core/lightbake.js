@@ -29,7 +29,7 @@ let installed = false;
 const split = (rooms, set) => { const id = rooms.find((k) => set.rooms[k].home && set.rooms[k].home !== k); const w = set.rooms[set.rooms[id]?.home], h = set.rooms[id], n = (v) => v.toFixed(3); return { half: rooms.indexOf(id), whole: rooms.indexOf(h?.home), z: n(h?.hi[2] ?? -99), x0: n(w ? w.lo[0] - WIDE : 1e3), x1: n(w ? w.hi[0] + WIDE : 1e3), z0: n(h?.lo[2] ?? 1e3), z1: n(w?.hi[2] ?? 1e3) }; };
 
 const VERT_PARS = ({ half, whole }) => /* glsl */`
-#ifdef STANDARD
+#if defined( STANDARD ) && ! defined( HOME_OFF )
   flat varying int vHbRoom; flat varying int vHbFace; flat varying vec4 vHbRect; flat varying vec2 vHbHalf; varying float vHbOn;
   uniform vec4 uHbBox[ ${ROOMS*3} ]; uniform vec4 uHbRect[ ${ROOMS*6} ];
   void homeSurface( const in vec3 p, const in vec3 n ) {
@@ -46,11 +46,12 @@ const VERT_PARS = ({ half, whole }) => /* glsl */`
 #endif
 `;
 const VERT = /* glsl */`
-#ifdef STANDARD
+#if defined( STANDARD ) && ! defined( HOME_OFF )
   homeSurface( cameraPosition + mvPosition.xyz*mat3( viewMatrix ), normalize( transformedNormal*mat3( viewMatrix ) ) );
 #endif
 `;
 const FRAG_PARS = ({ half, whole, z, x0, x1, z0, z1 }) => /* glsl */`
+#ifndef HOME_OFF
 #define HOME_BAKED
 flat varying int vHbRoom; flat varying int vHbFace; flat varying vec4 vHbRect; flat varying vec2 vHbHalf; varying float vHbOn;
 uniform sampler2D uHbWall; uniform highp sampler3D uHbVol; uniform mediump sampler3D uHbDir;
@@ -87,17 +88,20 @@ vec3 homeLight( const in vec3 n ) {
   if ( uHbMore[ 0 ].w > 0.0 ) sum += uHbMore[ 0 ].rgb*homeLamp( uHbMore[ 1 ], uHbMore[ 0 ].w, p, n ); // 실시간 자리를 못 얻은 동적 조명 하나
   return sum;
 }
-// 실시간 점광원이 이 방의 바탕색에 주는 몫. 이미 구운 빛은 빼고 번들거림만 남긴다
-float homeShare( const in int slot ) { int k = homeRoom( homeAt() )*5; return slot < NUM_POINT_LIGHT_SHADOWS ? ( slot == 0 ? uHb[ k + 3 ].w : uHb[ k + 4 ].w ) : uHbGrid[ 0 ].w; }
+// 실시간 점광원이 이 방의 바탕색에 주는 몫. 이미 구운 빛은 빼고 번들거림만 남긴다. 그림자 없는 첫 자리는 손전등이 되튄 빛(core/player.js 의 bounce)이라 늘 온전하다
+float homeShare( const in int slot ) { int k = homeRoom( homeAt() )*5; return slot < NUM_POINT_LIGHT_SHADOWS ? ( slot == 0 ? uHb[ k + 3 ].w : uHb[ k + 4 ].w ) : slot == NUM_POINT_LIGHT_SHADOWS ? 1.0 : uHbGrid[ 0 ].w; }
+#endif
 `;
 
-// 재질을 만들기 전에 한 번 부른다. 모든 MeshStandardMaterial 이 구운 빛을 읽게 된다
+// 재질을 만들기 전에 한 번 부른다. 모든 MeshStandardMaterial 이 구운 빛을 읽게 된다.
+// 셰이더 조각은 THREE 전체가 함께 쓰므로, 집이 아닌 장면(ui/stage.js 의 물건, 보드 화면)의 재질은 defines.HOME_OFF 로 뺀다
 function install(at0) {
   if (installed) return; installed = true;
   const C = THREE.ShaderChunk, swap = (key, from, to) => { if (!C[key].includes(from)) throw new Error(`lightbake: ${key} 에서 고칠 자리를 찾지 못했습니다`); C[key] = C[key].replace(from, to); };
   C.shadowmap_pars_vertex = `${VERT_PARS(at0)}\n${C.shadowmap_pars_vertex}`;
   C.shadowmap_vertex = `${C.shadowmap_vertex}\n${VERT}`;
-  swap('envmap_physical_pars_fragment', /return PI \* envMapColor\.rgb \* envMapIntensity[^;]*;/.exec(C.envmap_physical_pars_fragment)?.[0] ?? '!', 'return homeLight( worldNormal );');
+  const ambient = /return PI \* envMapColor\.rgb \* envMapIntensity[^;]*;/.exec(C.envmap_physical_pars_fragment)?.[0] ?? '!';
+  swap('envmap_physical_pars_fragment', ambient, `\n#ifdef HOME_BAKED\nreturn homeLight( worldNormal );\n#else\n${ambient}\n#endif\n`);
   C.envmap_physical_pars_fragment = `${FRAG_PARS(at0)}\n${C.envmap_physical_pars_fragment}`;
   // 점광원 고리 안의 RE_Direct 뒤에서 확산광만 몫만큼 남긴다
   const at = C.lights_fragment_begin.indexOf('getPointLightInfo('), call = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );', j = C.lights_fragment_begin.indexOf(call, at);
