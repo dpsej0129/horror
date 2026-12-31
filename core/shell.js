@@ -1,6 +1,7 @@
 // 집의 골격: 벽, 바닥, 천장, 몰딩, 창틀, 문, 복도 천장 설비. 가구와 소품은 없다.
 // HOUSE 가 유일한 치수 원본이다. 좌표는 공통 규칙의 월드 좌표(m)를 그대로 쓴다.
 import * as THREE from 'three';
+import { ROLL } from './wallpaper.js';
 
 const DOOR = Object.freeze({ width: 0.9, height: 2.05 });
 
@@ -222,11 +223,12 @@ class Batch {
 
 /* ------------------------------------------------------------------ 벽 전체에 걸친 때 */
 
-// 벽 재질에 월드 좌표 기준의 습기, 곰팡이, 큰 얼룩을 덧입힌다. 타일 반복이 눈에 띄지 않게 하는 역할도 한다.
-function decay(noise, kind, amount, torn = 0) {
+// 타일 벽, 바닥, 천장에 월드 좌표 기준의 습기, 곰팡이, 큰 얼룩을 덧입힌다. 타일 반복이 눈에 띄지 않게 하는 역할도 한다.
+// 벽지는 재질이 스스로 낡은 흔적을 만든다 (wallpaper.js)
+function decay(noise, kind, amount) {
   return (shader) => {
     shader.uniforms.uNoise = { value: noise };
-    shader.uniforms.uMold = { value: amount }; shader.uniforms.uTorn = { value: torn };
+    shader.uniforms.uMold = { value: amount };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vShellPos;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvShellPos = (modelMatrix*vec4(transformed, 1.0)).xyz;');
@@ -248,22 +250,14 @@ function decay(noise, kind, amount, torn = 0) {
       float grain_ = nD.r*0.55 + nF.g*0.45;
       float mold = smoothstep(0.88, 1.06, ml + grain_*0.42) + 0.8*smoothstep(1.02, 1.20, mh + grain_*0.40);
       diffuseColor.rgb *= mix(vec3(1.0), vec3(0.50, 0.50, 0.42), clamp(haze_*uMold, 0.0, 1.0)*0.75);
-      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*0.18 + vec3(0.006, 0.0058, 0.0046), clamp(mold*uMold, 0.0, 0.92));
-      if (uTorn > 0.0) { // 벽지가 뜯겨 회벽이 드러난 자리와 말려 올라간 종이 가장자리
-        vec4 nE = texture2D(uNoise, wc*vec2(0.47, 0.31) + 0.57);
-        float f = nE.g*0.52 + nC.r*0.27 + nD.b*0.15 + nF.r*0.06, lv = 0.700;
-        float torn = smoothstep(lv, lv + 0.006, f)*uTorn, lip = smoothstep(lv - 0.016, lv - 0.002, f)*(1.0 - torn)*uTorn;
-        vec3 pl = vec3(0.350, 0.318, 0.255)*(0.62 + 0.62*nD.a)*(0.75 + 0.5*nC.a);
-        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*0.7 + vec3(0.12, 0.112, 0.092), lip*0.7);
-        diffuseColor.rgb = mix(diffuseColor.rgb, pl, torn*0.92);
-      }`;
+      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*0.18 + vec3(0.006, 0.0058, 0.0046), clamp(mold*uMold, 0.0, 0.92));`;
     const flat_ = /* glsl */`
       vec4 nA = texture2D(uNoise, vShellPos.xz*0.17 + 0.31);
       vec4 nB = texture2D(uNoise, vShellPos.xz*0.61);
       diffuseColor.rgb *= 0.88 + 0.24*nA.g;
       diffuseColor.rgb *= mix(vec3(1.0), vec3(0.66, 0.59, 0.50), smoothstep(0.58, 0.88, nB.r)*uMold);`;
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vShellPos;\nuniform sampler2D uNoise;\nuniform float uMold;\nuniform float uTorn;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vShellPos;\nuniform sampler2D uNoise;\nuniform float uMold;')
       .replace('#include <color_fragment>', `#include <color_fragment>\n{${kind === 'wall' ? wall : flat_}\n}`);
   };
 }
@@ -403,7 +397,7 @@ export function createShell(ctx, { surfaces = {}, hallFixtures = true, detail = 
   const rooms = {};
   for (const [id, r] of Object.entries(HOUSE.rooms)) rooms[id] = { ...r, ...(surfaces[id] || {}) };
   const colliders = [], solids = [], disposables = [], lights = [], interactables = [], doors = [];
-  const roomGroups = {}, openingGroups = {};
+  const roomGroups = {}, openingGroups = {}, sheets = {};
 
   /* 재질: 공용 재질을 복제해 정점색과 때를 얹는다 (원본은 건드리지 않는다) */
   const matCache = new Map();
@@ -412,7 +406,7 @@ export function createShell(ctx, { surfaces = {}, hallFixtures = true, detail = 
     const [name, kind = 'plain', amount = '1'] = key.split('|');
     const params = { vertexColors: true };
     if (kind !== 'plain') {
-      params.onBeforeCompile = decay(materials.noise, kind, Number(amount), name.startsWith('wallpaper') ? 1 : 0);
+      params.onBeforeCompile = decay(materials.noise, kind, Number(amount));
       params.cacheKey = `shell-${kind}`;
     }
     const m = materials.variant(name, params);
@@ -431,9 +425,8 @@ export function createShell(ctx, { surfaces = {}, hallFixtures = true, detail = 
   }
 
   function buildWall(batch, id, r, s, index) {
-    const holes = holesOf(id, s), [lo, hi] = s.u;
+    const holes = holesOf(id, s), [lo, hi] = s.u, papered = r.wall.startsWith('wallpaper');
     const mold = { hall: 1.0, entry: 1.0, living: 0.35, kitchen: 0.8, bath: 0.9, board: 0.7 }[id] ?? 0.55;
-    const b = batch.get(`${r.wall}|wall|${mold}`);
     const us = gridLines(lo, hi, holes.flatMap((h) => [h.u0, h.u1]), 0.7);
     const ys = gridLines(0, H, holes.flatMap((h) => [h.y0, h.y1]), 0.5, [0.04, 0.12, 0.3]);
     const cut = (u, y) => holes.some((h) => u > h.u0 && u < h.u1 && y > h.y0 && y < h.y1);
@@ -447,6 +440,13 @@ export function createShell(ctx, { surfaces = {}, hallFixtures = true, detail = 
       a *= 1 - 0.46*Math.exp(-(H - y)/0.15);
       return a;
     };
+    if (papered) { // 벽지: 문 옆은 손때가 타고, 큰 찢김은 종이 조각이 말려 일어난다
+      const L = materials.walls.look(id).look, on = (list = []) => list.filter((q) => q.wall === s.side), hands = on(L.hands);
+      for (const h of holes) if (h.opening && h.opening.kind !== 'open') for (const [u, k] of [[h.u0 - CASING - 0.05, 0.85], [h.u1 + CASING + 0.05, 1]]) if (u > lo && u < hi) hands.push({ u, y: 1.06, w: 0.20, h: 0.46, k });
+      sheets[id].wall({ axis: s.axis, at: s.at, n: s.axis === 'x' ? s.n[0] : s.n[1], u: s.u, holes: holes.map((h) => [h.u0, h.u1, h.y0, h.y1]), rips: on(L.rips), hands, tint: L.tints?.[s.side], ...(L.fine?.includes(s.side) ? { step: 0.2, stepY: 0.2 } : {}), off: index*ROLL*1.37 + id.length*0.31, seed: index, ao });
+      return holes;
+    }
+    const b = batch.get(`${r.wall}|wall|${mold}`);
     const pos = (u, y) => (s.axis === 'x' ? [s.at, y, u] : [u, y, s.at]);
     const n = [s.n[0], 0, s.n[1]], flip = s.n[0] + s.n[1] > 0 ? 1 : -1, off = index*0.53*1.37 + (id.length*0.31);
     for (let i = 0; i < us.length - 1; i++) for (let j = 0; j < ys.length - 1; j++) {
@@ -645,40 +645,6 @@ export function createShell(ctx, { surfaces = {}, hallFixtures = true, detail = 
     }
   }
 
-  /* 벽지가 말려 일어난 조각 */
-  function buildPeels(batch) {
-    const list = [
-      // 방, 벽, 위치 u, 아래 y, 위 y, 폭, 말림, 방향
-      ['living', 'west', -1.62, 1.28, 1.72, 0.050, 0.030, 1], ['living', 'west', -4.72, 0.95, 1.30, 0.040, 0.026, -1],
-      ['living', 'west', -5.05, 1.70, 2.28, 0.070, 0.045, 1], ['living', 'north', 4.62, 0.60, 1.55, 0.045, 0.022, 1],
-      ['living', 'north', 5.30, 1.55, 2.25, 0.060, 0.035, -1], ['living', 'north', 1.35, 1.35, 2.20, 0.055, 0.034, 1],
-      ['hall', 'west', -6.42, 1.30, 2.20, 0.060, 0.034, 1], ['hall', 'west', -7.35, 0.22, 0.85, 0.050, 0.028, -1],
-      ['hall', 'west', -10.35, 1.05, 1.90, 0.060, 0.036, 1], ['hall', 'west', -11.30, 1.60, 2.28, 0.080, 0.048, -1],
-      ['hall', 'east', -7.90, 1.20, 2.10, 0.060, 0.034, 1], ['hall', 'east', -10.30, 0.30, 1.05, 0.050, 0.030, -1],
-      ['hall', 'east', -13.10, 1.50, 2.25, 0.070, 0.044, 1],
-    ];
-    for (const [id, side, u, yb, y1, wide, curl, dir] of list) {
-      const y0 = y1 - (y1 - yb)*0.45, w = wide*0.62; // 길면 막대처럼 보인다
-      const r = rooms[id], s = sidesOf(r).find((k) => k.side === side), b = batch[id].get(`${r.wall}|peel`);
-      const P = (du, y, d) => (s.axis === 'x' ? [s.at + s.n[0]*d, y, u + du*dir] : [u + du*dir, y, s.at + s.n[1]*d]);
-      const NX = 5, NY = 9;
-      const pt = (i, j) => {
-        const a = i/NX, v = j/NY, k = Math.sin(v*Math.PI)**0.7*(0.75 + 0.25*Math.sin(v*17 + u*9));
-        const ang = a*k*2.1; // 폭 방향으로 말리는 각도
-        const x = a < 1e-6 ? 0 : (k > 0.02 ? w*Math.sin(ang)/(k*2.1) : w*a), d = k > 0.02 ? w*(1 - Math.cos(ang))/(k*2.1) : 0;
-        return P(x, y0 + (y1 - y0)*v, 0.0015 + d*(curl/0.034));
-      };
-      for (let i = 0; i < NX; i++) for (let j = 0; j < NY; j++) {
-        const q = [pt(i, j), pt(i + 1, j), pt(i + 1, j + 1), pt(i, j + 1)];
-        const e1 = q[1].map((v, k) => v - q[0][k]), e2 = q[3].map((v, k) => v - q[0][k]);
-        let n = [e1[1]*e2[2] - e1[2]*e2[1], e1[2]*e2[0] - e1[0]*e2[2], e1[0]*e2[1] - e1[1]*e2[0]];
-        const l = Math.hypot(...n) || 1, sgn = Math.sign(n[0]*s.n[0] + n[2]*s.n[1]) || 1; n = n.map((v) => v/l*sgn);
-        const c = (a) => 0.50 + 0.42*a/NX;
-        b.quad(q, n, q.map((p) => [(s.axis === 'x' ? p[2] : p[0])*1.0, p[1]]), [c(i), c(i + 1), c(i + 1), c(i)]);
-      }
-    }
-  }
-
   /* 복도 천장 배관, 전선, 꺼진 알전구 */
   function buildFixtures() {
     const batch = new Batch(), M = new THREE.Matrix4(), R = new THREE.Matrix4();
@@ -714,7 +680,7 @@ export function createShell(ctx, { surfaces = {}, hallFixtures = true, detail = 
   let wallIndex = 0;
   for (const [id, r] of Object.entries(rooms)) {
     roomGroups[id] = new THREE.Group(); roomGroups[id].name = `shell_${id}`; group.add(roomGroups[id]);
-    batches[id] = new Batch(); glassB[id] = new Batch(); outB[id] = new Batch();
+    batches[id] = new Batch(); sheets[id] = new materials.walls.WallSheet(); glassB[id] = new Batch(); outB[id] = new Batch();
     buildFlat(batches[id], id, r, 0); buildFlat(batches[id], id, r, H);
     for (const s of sidesOf(r)) {
       const holes = buildWall(batches[id], id, r, s, wallIndex++);
@@ -723,16 +689,10 @@ export function createShell(ctx, { surfaces = {}, hallFixtures = true, detail = 
     buildTrims(batches[id], id, r);
     buildSolids(id, r);
   }
-  if (detail > 0) buildPeels(batches);
-  const peelMats = new Map();
-  const pick = (key) => {
-    if (key === 'night') return night;
-    if (!key.endsWith('|peel')) return shellMat(key);
-    if (!peelMats.has(key)) peelMats.set(key, materials.variant(key.split('|')[0], { vertexColors: true, side: THREE.DoubleSide }));
-    return peelMats.get(key);
-  };
+  const pick = (key) => (key === 'night' ? night : shellMat(key));
   for (const id of Object.keys(rooms)) {
-    for (const m of batches[id].meshes(pick)) { if (m.name.endsWith('|peel')) m.castShadow = true; roomGroups[id].add(m); }
+    for (const m of batches[id].meshes(pick)) roomGroups[id].add(m);
+    if (!sheets[id].empty) roomGroups[id].add(...sheets[id].meshes(materials.walls.look(id), { name: rooms[id].wall, coarse: detail === 0 }));
     for (const m of outB[id].meshes(pick, { receive: false })) roomGroups[id].add(m);
     for (const m of glassB[id].meshes(pick, { receive: false })) { m.renderOrder = 5; roomGroups[id].add(m); }
   }

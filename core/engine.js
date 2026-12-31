@@ -7,6 +7,7 @@ import { createEvents } from './events.js';
 import { createState } from './state.js';
 import { QUALITY, resolveQuality, createResolutionScaler } from './quality.js';
 import { createMaterials } from './materials.js';
+import { WALL_LOOKS } from './wallpaper.js';
 import { createShell, HOUSE, roomAt } from './shell.js';
 import { createPlayer, raycastBoxes, raycastSegments } from './player.js';
 import { createPostFX } from './postfx.js';
@@ -199,8 +200,8 @@ export async function createEngine({
   const ctx = Object.freeze({ THREE, materials, events, state, get quality() { return level; } });
 
   // 재질을 하나씩 굽는 동안 화면이 멈추지 않게 틈을 준다
-  const used = new Set(['doorPaint', 'trimPaint', 'woodDark', 'ironRust', 'brass', 'metal', 'metalDark', 'rubber', 'plaster', 'glass', 'fabricDark', 'frameGrey']);
-  for (const [id, r] of Object.entries(HOUSE.rooms)) { const o = { ...r, ...surfaces[id] }; [o.wall, o.floor, o.ceiling].forEach((n) => used.add(n)); }
+  const used = new Set(['doorPaint', 'trimPaint', 'woodDark', 'ironRust', 'brass', 'metal', 'metalDark', 'rubber', 'plaster', 'glass', 'fabricDark', 'frameGrey', 'wallpaperFiber', 'wallpaperAge']);
+  for (const [id, r] of Object.entries(HOUSE.rooms)) { const o = { ...r, ...surfaces[id] }; [o.wall.startsWith('wallpaper') ? WALL_LOOKS[id]?.pattern ?? 'wallpaper' : o.wall, o.floor, o.ceiling].forEach((n) => used.add(n)); }
   let done = 0;
   const pause = () => new Promise((r) => setTimeout(r));
   for (const name of used) { materials.preload([name]); onProgress(++done/(used.size + 2)); await pause(); }

@@ -3,6 +3,7 @@
 // - materials.fabric 처럼 이름으로 꺼내면 그때 굽는다(지연 생성). 목록은 materials.names, 설명은 notes/s1.md.
 // - 공유 재질이므로 직접 색을 바꾸거나 dispose 하지 말고 materials.variant(이름, {...}) 로 복제해서 쓴다.
 import * as THREE from 'three';
+import { AGE_FRAG, AGE_MAIN, FIBER_FRAG, WALLPAPER_DEFS, WALLPAPER_LAYERS, createWallpaper } from './wallpaper.js';
 
 const HEIGHT_RANGE = 0.02; // 높이 -10mm ~ +10mm 를 16bit 로 저장
 
@@ -16,7 +17,7 @@ layout(location = 1) out vec4 oOrm;
 uniform vec2 uSize;   // 타일 한 장의 실제 크기(m)
 uniform int uSeed;
 
-struct Surf { vec3 c; float h; float r; float m; float a; }; // 색(sRGB), 높이(m), 거칠기, 금속, 알파
+struct Surf { vec3 c; float h; float r; float m; float a; float x; }; // 색(sRGB), 높이(m), 거칠기, 금속, 알파, 보조(벽지는 잉크의 양)
 
 uvec3 pcg3(uvec3 v){
   v = v*1664525u + 1013904223u;
@@ -86,7 +87,7 @@ float stain(vec2 uv, ivec2 n, int s, float level, out float rim){
 
 const MAIN = /* glsl */`
 void main(){
-  Surf s = Surf(vec3(0.5), 0.0, 0.8, 0.0, 1.0);
+  Surf s = Surf(vec3(0.5), 0.0, 0.8, 0.0, 1.0, 1.0);
   surface(vUv, vUv*uSize, s);
   float h = clamp(s.h/${HEIGHT_RANGE.toFixed(3)} + 0.5, 0.0, 1.0)*65535.0;
   float hi = floor(h/256.0), lo = h - hi*256.0;
@@ -97,7 +98,7 @@ void main(){
 #else
   // 알파 채널에 높이를 나눠 담아 법선 맵을 만드는 데 쓴다 (불투명 재질은 알파를 읽지 않는다)
   oColor = vec4(c, hi/255.0);
-  oOrm = vec4(1.0, clamp(s.r, 0.03, 1.0), clamp(s.m, 0.0, 1.0), floor(lo)/255.0);
+  oOrm = vec4(clamp(s.x, 0.0, 1.0), clamp(s.r, 0.03, 1.0), clamp(s.m, 0.0, 1.0), floor(lo)/255.0);
 #endif
 }`;
 
@@ -117,7 +118,11 @@ void main(){
   float dy = (hAt(p + ivec2(0,1), n) - hAt(p - ivec2(0,1), n))/(2.0*texel.y);
   vec2 g = vec2(dx, dy)*uStrength;
   g *= min(1.0, 1.6/max(length(g), 1e-4)); // 계단처럼 급한 경계가 까맣게 깨지지 않게 제한
-  o = vec4(normalize(vec3(-g, 1.0))*0.5 + 0.5, 1.0);
+  float ao = 1.0;
+#ifdef WITH_AO // 둘레가 더 높으면 그늘진다
+  { float h = hAt(p, n), s = 0.0; for (int k = 0; k < 16; k++){ float a = float(k)*2.39996, r = 1.0 + float(k)*0.42; vec2 q = vec2(cos(a), sin(a))*r; ivec2 i = ivec2(floor(q + 0.5)); s += max(0.0, (hAt(p + i, n) - h)/max(length(vec2(i)*texel), 1e-6) - 0.02); } ao = clamp(1.0 - 2.6*s/16.0, 0.25, 1.0); }
+#endif
+  o = vec4(normalize(vec3(-g, 1.0))*0.5 + 0.5, ao);
 }`;
 
 const VERT = /* glsl */`
@@ -125,140 +130,6 @@ out vec2 vUv;
 void main(){ vUv = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(vUv*2.0 - 1.0, 0.0, 1.0); }`;
 
 /* ------------------------------------------------------------------ 재질별 표면 */
-
-// 벽지 공통: 폭 53cm 롤 2장(1.06m), 높이 2.4m. PATTERN 이 무늬를 담당한다.
-// 큰 얼룩과 찢김은 반복이 보이지 않게 shell.js 의 decay 가 월드 좌표로 덧입힌다.
-const WALLPAPER = (pattern, opt) => /* glsl */`
-${pattern}
-void surface(vec2 uv, vec2 m, inout Surf s){
-  float roll = floor(m.x/0.53); float sx = fract(m.x/0.53);
-  float off = h1(ivec2(int(roll), 3), 5);
-  vec2 warp = 0.0014*vec2(fbm(uv, ivec2(5, 9), 2, 60), fbm(uv, ivec2(5, 9), 2, 63));
-  vec4 ink = pattern(m + warp, roll);
-
-  float paper = fbm1(uv, ivec2(210, 480), 2, 1);
-  float blot = fbm1(uv, ivec2(2, 4), 6, 10);
-  float cloud = fbm1(uv, ivec2(6, 13), 5, 15);
-  float streak = fbm1(uv, ivec2(30, 2), 4, 20);
-  vec3 base = mix(${opt.base}, ${opt.base2}, 0.60*smoothstep(0.35, 0.75, blot));
-  base *= 0.97 + 0.06*off;
-  // 무늬는 군데군데 바래 있다
-  float fade = smoothstep(0.22, 0.60, fbm1(uv, ivec2(4, 8), 5, 30));
-  float wearInk = 0.72 + 0.28*smoothstep(0.30, 0.60, fbm1(uv, ivec2(120, 260), 3, 31));
-  vec3 c = mix(base, base*ink.rgb, ink.a*mix(${opt.fadeMin}, 1.0, fade)*wearInk);
-  c *= 0.94 + 0.12*paper;
-  c *= 0.93 + 0.14*cloud;
-  c *= mix(1.0, 0.84 + 0.30*streak, 0.12);
-  float rim; float st = stain(uv, ivec2(2, 3), 50, 0.62, rim);
-  c *= mix(vec3(1.0), vec3(0.86, 0.80, 0.69), st*0.35);
-  c *= mix(vec3(1.0), vec3(0.78, 0.69, 0.55), rim*0.28);
-  // 잔때: 점점이 앉은 얼룩과 먼지
-  float spots = smoothstep(0.66, 0.86, fbm1(uv, ivec2(34, 78), 4, 80));
-  c *= 1.0 - 0.10*spots*smoothstep(0.40, 0.70, blot);
-
-  float h = 0.00005*paper + 0.0010*fbm(uv, ivec2(3, 3), 3, 90) + 0.00024*fbm(uv, ivec2(15, 22), 3, 95) + 0.00008*ink.a*fade;
-  float r = 0.86 - 0.08*blot + 0.05*paper;
-
-  // 이음매: 벽지가 만나는 줄. 구간에 따라 들뜨거나 벌어진다.
-  float sd = min(sx, 1.0 - sx)*0.53;
-  int seam = int(sx < 0.5 ? roll : mod(roll + 1.0, 2.0));
-  float open = fbm1(vec2(float(seam)*0.5 + 0.013, uv.y), ivec2(2, 7), 4, 100);
-  float curl = smoothstep(0.42, 0.72, open);
-  h += 0.0011*curl*exp(-sd/0.008);
-  c *= 1.0 - 0.42*(1.0 - smoothstep(0.0005, 0.0016, sd));
-  c *= 1.0 - 0.12*curl*exp(-sd/0.010);
-  // 들뜬 이음매가 벌어져 회벽이 드러난 틈
-  float jag = fbm(uv, ivec2(12, 28), 5, 110);
-  float gap = smoothstep(0.70, 0.88, open)*0.009 - sd + 0.006*jag;
-  float t = smoothstep(0.0, 0.0012, gap), edge = band(gap, -0.001, 0.003)*(1.0 - t);
-  vec3 plaster = vec3(0.500, 0.470, 0.405)*(0.72 + 0.5*fbm1(uv, ivec2(7, 16), 5, 130));
-  c = mix(c, c*0.45 + vec3(0.36, 0.34, 0.29), edge*0.75);
-  c = mix(c, plaster, t);
-  h = mix(h, -0.0010, t) + 0.0008*edge;
-  r = mix(r, 0.95, t);
-  s.c = c; s.h = h; s.r = r;
-}`;
-
-// 거실: 어긋나게 놓인 옅은 네 잎 꽃. 가는 외곽선과 가운데 점
-const PATTERN_LIVING = /* glsl */`
-vec4 pattern(vec2 m, float roll){
-  vec2 cell = vec2(0.53/5.0, 2.4/20.0);
-  vec2 q = m/cell, f = fract(q) - 0.5, f2 = fract(q + 0.5) - 0.5;
-  vec2 p = dot(f, f) < dot(f2, f2) ? f*cell : f2*cell;
-  vec2 k = vec2(p.x + p.y, p.x - p.y)*0.7071; vec2 ak = abs(k);
-  float r = length(p), a = atan(k.y, k.x);
-  // 네 잎: 둥근 꽃잎 네 장의 합집합 외곽선
-  float pet = min(length(ak - vec2(0.0112, 0.0)), length(ak - vec2(0.0, 0.0112))) - 0.0066;
-  pet = min(pet, r - 0.0086);
-  float line = 1.0 - smoothstep(0.0004, 0.0016, abs(pet));
-  float inner = 1.0 - smoothstep(0.0003, 0.0014, abs(r - 0.0042));
-  float dot_ = 1.0 - smoothstep(0.0008, 0.0020, r);
-  float tip = 1.0 - smoothstep(0.0006, 0.0018, min(length(ak - vec2(0.0120, 0.0)), length(ak - vec2(0.0, 0.0120))));
-  float fill = (1.0 - smoothstep(-0.001, 0.001, pet))*0.12;
-  return vec4(vec3(0.74, 0.62, 0.46), max(max(line, inner*0.45), max(dot_*0.55, fill)));
-}`;
-
-// 복도: 넓은 다마스크 기둥과, 겹줄 사이에 작은 사슬 무늬가 든 좁은 띠가 번갈아 나온다
-const PATTERN_HALL = /* glsl */`
-float arcs(vec2 p, vec2 c, float r, float w, vec2 cut, float lim){ // cut 방향이 lim 보다 안쪽인 곳은 지운다
-  vec2 d = p - c; float ring = abs(length(d) - r) - w;
-  return max(ring, lim - dot(normalize(d + 1e-5), cut));
-}
-float scroll(vec2 p, vec2 c, float r, vec2 cut){ // 끝이 말린 덩굴
-  return min(arcs(p, c, r, 0.0085, cut, -0.45), length(p - c - cut*r*0.12) - r*0.34);
-}
-float damask(vec2 p){ // x: 기둥 중심에서, 두 축 모두 무늬 높이가 1
-  p.x = abs(p.x);
-  float d = abs(ell(p, vec2(0.0, 0.42), vec2(0.088, 0.135), 0.0)) - 0.0085;                 // 가운데 메달
-  d = min(d, ell(p, vec2(0.0, 0.455), vec2(0.024, 0.062), 0.0));                             // 메달 속 꽃심
-  d = min(d, ell(p, vec2(0.038, 0.425), vec2(0.013, 0.050), 0.45));
-  d = min(d, ell(p, vec2(0.0, 0.352), vec2(0.016, 0.030), 0.0));
-  d = min(d, ell(p, vec2(0.118, 0.425), vec2(0.014, 0.050), -0.35));                          // 메달 옆 잎
-  d = min(d, ell(p, vec2(0.224, 0.560), vec2(0.012, 0.042), 0.70));
-  d = min(d, ell(p, vec2(0.214, 0.300), vec2(0.012, 0.042), -0.70));
-  d = min(d, ell(p, vec2(0.172, 0.660), vec2(0.011, 0.038), -0.45));
-  d = min(d, ell(p, vec2(0.110, 0.655), vec2(0.012, 0.040), 0.50));
-  d = min(d, ell(p, vec2(0.182, 0.200), vec2(0.011, 0.038), 0.45));
-  d = min(d, ell(p, vec2(0.105, 0.170), vec2(0.012, 0.040), -0.55));
-  d = min(d, ell(p, vec2(0.0, 0.625), vec2(0.020, 0.062), 0.0));                             // 위 깃
-  d = min(d, ell(p, vec2(0.046, 0.603), vec2(0.015, 0.052), 0.55));
-  d = min(d, ell(p, vec2(0.088, 0.568), vec2(0.013, 0.042), 1.0));
-  d = min(d, scroll(p, vec2(0.150, 0.500), 0.046, normalize(vec2(0.5, 0.86))));              // 옆 덩굴
-  d = min(d, scroll(p, vec2(0.140, 0.350), 0.052, normalize(vec2(0.8, -0.6))));
-  d = min(d, ell(p, vec2(0.196, 0.428), vec2(0.012, 0.040), 0.25));
-  d = min(d, ell(p, vec2(0.0, 0.243), vec2(0.018, 0.048), 0.0));                             // 아래 깃
-  d = min(d, ell(p, vec2(0.050, 0.255), vec2(0.014, 0.050), -0.80));
-  d = min(d, ell(p, vec2(0.0, 0.900), vec2(0.026, 0.078), 0.0));                             // 사이의 백합
-  d = min(d, ell(p, vec2(0.060, 0.905), vec2(0.018, 0.070), 0.60));
-  d = min(d, ell(p, vec2(0.052, 0.812), vec2(0.015, 0.056), -0.70));
-  d = min(d, ell(p, vec2(0.0, 0.790), vec2(0.014, 0.046), 0.0));
-  d = min(d, scroll(p, vec2(0.136, 0.880), 0.044, normalize(vec2(0.2, -0.98))));
-  d = min(d, scroll(p, vec2(0.118, 0.750), 0.036, normalize(vec2(-0.3, 0.95))));
-  d = min(d, max(p.x - 0.0050, abs(p.y - 0.715) - 0.035));                       // 잇는 줄기
-  d = min(d, max(p.x - 0.0050, abs(abs(p.y - 0.115) - 0.040) - 0.022));
-  return d;
-}
-vec4 pattern(vec2 m, float roll){
-  float W = 0.53/4.0, H = 2.4/16.0;
-  float col = floor(m.x/W), x = (fract(m.x/W) - 0.5)*W;       // 0: 넓은 기둥의 가운데
-  float y = fract(m.y/H + mod(col, 2.0)*0.5);
-  float n = fbm1(m/vec2(1.06, 2.4), ivec2(150, 330), 2, 33);
-  float d = damask(vec2(x/H*0.80, y));
-  float a = 1.0 - smoothstep(-0.003, 0.006, d + (n - 0.5)*0.016);
-  // 좁은 띠
-  float bx = W*0.5 - abs(x);                                   // 띠 가운데에서의 거리
-  float lines = max(band(bx, 0.0170, 0.0024), band(bx, 0.0130, 0.0013)*0.7);
-  float cy = (fract(m.y/H*3.0) - 0.5)*H/3.0;
-  float loz = abs(bx/0.0055) + abs(cy/0.0100) - 1.0;
-  float chain = max(band(loz, 0.0, 0.22), 1.0 - smoothstep(0.0008, 0.0022, length(vec2(bx, cy))));
-  chain = max(chain, 1.0 - smoothstep(0.0010, 0.0024, length(vec2(bx, abs(cy) - H/6.0*0.72))));
-  float leaf = 1.0 - smoothstep(-0.0004, 0.0008, ell(vec2(bx, abs(cy)), vec2(0.0048, 0.0145), vec2(0.0015, 0.0048), 0.7));
-  float inBand = step(bx, 0.0120);
-  float k = max(max(a, lines*1.12), max(chain, leaf)*0.85*inBand);
-  float halo = (1.0 - smoothstep(0.0, 0.040, d))*0.10*(1.0 - inBand);
-  vec3 ochre = mix(vec3(0.76, 0.52, 0.28), vec3(0.74, 0.60, 0.36), smoothstep(0.03, 0.13, abs(x/H)));
-  return vec4(ochre, max(k*0.86, max(halo, inBand*0.06)));
-}`;
 
 const WOOD_GRAIN = /* glsl */`
 // g.x: 결 방향, g.y: 폭 방향 (0..1 타일)
@@ -270,14 +141,7 @@ float grain(vec2 uv, ivec2 n, int s, out float ring){
 }`;
 
 const DEFS = {
-  wallpaper: {
-    desc: '아이보리 벽지 (옅은 네 잎 꽃무늬, 들뜬 이음매)', size: [1.06, 2.4], res: 1, tall: 2, max: 1536,
-    glsl: WALLPAPER(PATTERN_LIVING, { base: 'vec3(0.715, 0.690, 0.618)', base2: 'vec3(0.650, 0.612, 0.525)', fadeMin: '0.60' }),
-  },
-  wallpaperHall: {
-    desc: '복도 벽지 (다마스크 기둥과 좁은 띠)', size: [1.06, 2.4], res: 1, tall: 2, max: 1536, seed: 4,
-    glsl: WALLPAPER(PATTERN_HALL, { base: 'vec3(0.668, 0.628, 0.532)', base2: 'vec3(0.592, 0.542, 0.440)', fadeMin: '0.72' }),
-  },
+  ...WALLPAPER_DEFS, // 벽지는 wallpaper.js
   woodFloor: {
     desc: '낡은 마루. 널 길이 방향은 v(기본 z축)', size: [2.4, 2.4], res: 1,
     glsl: WOOD_GRAIN + /* glsl */`
@@ -753,7 +617,7 @@ const TINTS = {
 
 /* ------------------------------------------------------------------ 굽기 */
 
-export function createMaterials(renderer, { textureSize = 1024, anisotropy = 4 } = {}) {
+export function createMaterials(renderer, { textureSize = 1024, anisotropy = 4, lite = false } = {}) {
   const gl = renderer.getContext();
   const scene = new THREE.Scene();
   const camera = new THREE.Camera();
@@ -763,11 +627,19 @@ export function createMaterials(renderer, { textureSize = 1024, anisotropy = 4 }
   const maxSize = Math.min(renderer.capabilities.maxTextureSize, 4096);
   let base = textureSize, aniso = anisotropy;
 
-  const normalPass = new THREE.RawShaderMaterial({
-    glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader: NORMAL_FRAG,
-    depthTest: false, depthWrite: false, blending: THREE.NoBlending,
+  const pass = (fragmentShader, defines = {}) => new THREE.RawShaderMaterial({
+    glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader, defines, depthTest: false, depthWrite: false, blending: THREE.NoBlending,
     uniforms: { tA: { value: null }, tB: { value: null }, uSize: { value: new THREE.Vector2() }, uStrength: { value: 1 } },
   });
+  // 높이에서 법선을 만드는 단계. 벽지는 AO 도 함께, 섬유와 낡은 흔적은 값까지 묶어 담는다
+  const normalPass = pass(NORMAL_FRAG), printPass = pass(NORMAL_FRAG, { WITH_AO: 1 });
+  const fiberPass = pass(NORMAL_FRAG.replace(/o = vec4\(normalize.*;/, FIBER_FRAG), { WITH_AO: 1 }), agePass = pass(AGE_FRAG);
+  const passes = [normalPass, printPass, fiberPass, agePass];
+  function derive(p, target, from, def) {
+    p.uniforms.tA.value = from.textures[0]; p.uniforms.tB.value = from.textures[1];
+    p.uniforms.uSize.value.set(...def.size); p.uniforms.uStrength.value = def.normal || 1;
+    draw(target, p);
+  }
 
   const baked = new Map();     // 이름 -> { def, mrt, normal }
   const materials = new Map(); // 이름 -> Material
@@ -798,35 +670,50 @@ export function createMaterials(renderer, { textureSize = 1024, anisotropy = 4 }
     renderer.autoClear = autoClear; renderer.shadowMap.enabled = shadow;
   }
 
-  function bake(name) {
-    const entry = baked.get(name);
-    const { def, mrt, normal } = entry;
-    const px = sizeOf(def), py = Math.min(maxSize, px*(def.tall || 1)); // tall: 세로로 긴 텍스처
-    if (mrt.width !== px || mrt.height !== py) { mrt.setSize(px, py); normal?.setSize(px, py); }
-    for (const t of [...mrt.textures, ...(normal ? [normal.texture] : [])]) {
-      t.anisotropy = Math.min(aniso, renderer.capabilities.getMaxAnisotropy());
-    }
-    const pass = new THREE.RawShaderMaterial({
-      glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader: LIB + def.glsl + MAIN,
+  // 표면 셰이더를 색+높이, 거칠기 두 장에 굽는다
+  function paint(target, def) {
+    const p = new THREE.RawShaderMaterial({
+      glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader: LIB + def.glsl + (def.age ? AGE_MAIN : MAIN),
       defines: def.alpha ? { ALPHA: 1 } : {},
       depthTest: false, depthWrite: false, blending: THREE.NoBlending,
       uniforms: { uSize: { value: new THREE.Vector2(...def.size) }, uSeed: { value: def.seed || 0 } },
     });
-    draw(mrt, pass);
-    pass.dispose();
-    if (normal) {
-      normalPass.uniforms.tA.value = mrt.textures[0];
-      normalPass.uniforms.tB.value = mrt.textures[1];
-      normalPass.uniforms.uSize.value.set(...def.size);
-      normalPass.uniforms.uStrength.value = def.normal || 1;
-      draw(normal, normalPass);
+    draw(target, p); p.dispose();
+  }
+  function resize(def, targets) {
+    const px = sizeOf(def), py = Math.min(maxSize, Math.round(px*(def.tall || 1))); // tall: 세로로 긴 텍스처
+    for (const t of targets) { if (t.width !== px || t.height !== py) t.setSize(px, py); for (const x of t.textures) x.anisotropy = Math.min(aniso, renderer.capabilities.getMaxAnisotropy()); }
+    return [px, py];
+  }
+
+  function bake(name) {
+    const { def, mrt, normal } = baked.get(name);
+    resize(def, normal ? [mrt, normal] : [mrt]);
+    paint(mrt, def);
+    if (normal) derive(def.print ? printPass : normalPass, normal, mrt, def);
+  }
+
+  /* 벽지에 겹치는 층(섬유, 낡은 흔적). 재질이 아니라 텍스처만 만든다. 중간 그림은 굽고 나서 버린다 */
+  const layers = new Map();
+  function bakeLayer(name) {
+    const { def, target } = layers.get(name), [px, py] = resize(def, [target]);
+    const raw = new THREE.WebGLRenderTarget(px, py, { count: 2, depthBuffer: false, generateMipmaps: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+    paint(raw, def); derive(def.age ? agePass : fiberPass, target, raw, def); raw.dispose();
+  }
+  function layer(name) {
+    if (!layers.has(name)) {
+      const def = WALLPAPER_LAYERS[name], target = new THREE.WebGLRenderTarget(64, 64, { count: def.age ? 2 : 1, depthBuffer: false });
+      for (const t of target.textures) { setupTexture(t, def, THREE.NoColorSpace); t.repeat.set(1, 1); }
+      if (def.age) for (const t of target.textures) t.wrapT = THREE.ClampToEdgeWrapping;
+      layers.set(name, { def, target }); bakeLayer(name);
     }
+    return layers.get(name).target.textures;
   }
 
   function getTextures(name) {
     let entry = baked.get(name);
     if (entry) return entry;
-    const def = DEFS[name], px = sizeOf(def), py = Math.min(maxSize, px*(def.tall || 1));
+    const def = DEFS[name], px = sizeOf(def), py = Math.min(maxSize, Math.round(px*(def.tall || 1)));
     const mrt = new THREE.WebGLRenderTarget(px, py, { count: 2, depthBuffer: false });
     setupTexture(mrt.textures[0], def, THREE.SRGBColorSpace);
     setupTexture(mrt.textures[1], def, THREE.NoColorSpace);
@@ -886,7 +773,7 @@ export function createMaterials(renderer, { textureSize = 1024, anisotropy = 4 }
     return m;
   }
 
-  let noiseTexture = null;
+  let noiseTexture = null, walls = null;
   const names = [...Object.keys(DEFS), ...Object.keys(TINTS)];
   const api = {
     get noise() { return (noiseTexture ??= createNoiseTexture()); },
@@ -894,17 +781,21 @@ export function createMaterials(renderer, { textureSize = 1024, anisotropy = 4 }
     describe: () => Object.fromEntries(names.map((n) => [n, (DEFS[n] || TINTS[n]).desc])),
     variant,
     boxUV,
-    preload(list = names) { list.forEach(get); },
+    preload(list = names) { list.forEach((n) => (WALLPAPER_LAYERS[n] ? layer(n) : get(n))); },
+    // 낡은 벽지. 벽과 말린 종이 조각은 모두 여기서 받는다 (wallpaper.js)
+    get walls() { return (walls ??= createWallpaper({ variant, fiber: () => layer('wallpaperFiber')[0], age: () => layer('wallpaperAge'), noise: () => api.noise, lite })); },
     // 품질 변경, WebGL 컨텍스트 복구 때 엔진이 부른다. 재질 객체는 그대로 유지된다.
     rebake(opts = {}) {
       base = opts.textureSize ?? base; aniso = opts.anisotropy ?? aniso;
-      normalPass.needsUpdate = true;
+      for (const p of passes) p.needsUpdate = true;
       for (const name of baked.keys()) bake(name);
+      for (const name of layers.keys()) bakeLayer(name);
     },
     dispose() {
       for (const m of [...materials.values(), ...variants]) m.dispose();
       for (const { mrt, normal } of baked.values()) { mrt.dispose(); normal?.dispose(); }
-      normalPass.dispose(); tri.dispose(); noiseTexture?.dispose(); noiseTexture = null;
+      for (const { target } of layers.values()) target.dispose(); layers.clear();
+      for (const p of passes) p.dispose(); tri.dispose(); noiseTexture?.dispose(); noiseTexture = null;
       materials.clear(); baked.clear();
     },
   };

@@ -12,11 +12,11 @@ const DOHYUN_DOOR = { x: 2.6, y: 1.2, z: -12.6 };
 /* 회차별 상태 */
 const LOOPS = {
   //    스탠드 밝기, 색, 갓 기울기  벽 손상   시계  들뜬 벽지  창빛   안개   사진 기울기
-  1: { lamp: 1.00, warm: 0xffc68c, tilt: 0,    ruin: 0.00, clocks: 0,  flaps: 0,  cold: 0.0, mist: 0,    photo: 0.018, planks: 0 },
-  2: { lamp: 0.72, warm: 0xffb478, tilt: 0.05, ruin: 0.22, clocks: 2,  flaps: 3,  cold: 0.5, mist: 0.10, photo: 0.075, planks: 0 },
-  3: { lamp: 0.44, warm: 0xff9455, tilt: 0.16, ruin: 0.46, clocks: 8,  flaps: 8,  cold: 1.1, mist: 0.20, photo: 0.17,  planks: 7 },
-  4: { lamp: 0.10, warm: 0xff7a48, tilt: 0.34, ruin: 0.72, clocks: 21, flaps: 16, cold: 2.0, mist: 0.42, photo: 'floor', planks: 18 },
-  5: { lamp: 0,    warm: 0xff7a48, tilt: 0,    ruin: 1.00, clocks: 0,  flaps: 0,  cold: 0,   mist: 0,    photo: null,  planks: 0 },
+  1: { lamp: 1.00, warm: 0xffc68c, tilt: 0,    ruin: 0.00, clocks: 0,  cold: 0.0, mist: 0,    photo: 0.018, planks: 0 },
+  2: { lamp: 0.72, warm: 0xffb478, tilt: 0.05, ruin: 0.22, clocks: 2,  cold: 0.5, mist: 0.10, photo: 0.075, planks: 0 },
+  3: { lamp: 0.44, warm: 0xff9455, tilt: 0.16, ruin: 0.46, clocks: 8,  cold: 1.1, mist: 0.20, photo: 0.17,  planks: 7 },
+  4: { lamp: 0.10, warm: 0xff7a48, tilt: 0.34, ruin: 0.72, clocks: 21, cold: 2.0, mist: 0.42, photo: 'floor', planks: 18 },
+  5: { lamp: 0,    warm: 0xff7a48, tilt: 0,    ruin: 1.00, clocks: 0,  cold: 0,   mist: 0,    photo: null,  planks: 0 },
 };
 
 export function createRoom(ctx) {
@@ -422,22 +422,9 @@ export function createRoom(ctx) {
   }
 
   /* ---------------------------------------------------------------- 1~4회차에 쌓이는 변화 */
-  const uRuin = { value: 0 }, ruinWalls = sub('ruin');
-  {
-    const wm = kit.ruinOverlay(uRuin), fm = kit.ruinOverlay(uRuin, true), W = (...a) => { const m = new THREE.Mesh(kit.wallQuad(...a), wm); m.receiveShadow = true; m.renderOrder = 1; ruinWalls.add(m); };
-    W('x', 0, 1, -5.5, -1.44, 0.075, 2.325); W('x', 0, 1, -0.36, 0, 0.075, 2.325); W('x', 0, 1, -1.44, -0.36, 2.15, 2.325);
-    W('z', -5.5, 1, 0, 2.6, 0.075, 2.325); W('z', -5.5, 1, 4.0, 6, 0.075, 2.325); W('z', 0, -1, 0, 6, 0.075, 2.325); W('x', 6, -1, -5.5, -5.0, 0.075, 2.325); W('x', 6, -1, -0.5, 0, 0.075, 2.325);
-    const c = new THREE.PlaneGeometry(6, 5.5); c.rotateX(Math.PI/2); c.translate(3, 2.3975, -2.75); const m = new THREE.Mesh(c, fm); m.receiveShadow = true; m.renderOrder = 1; ruinWalls.add(m);
-  }
-  const lateral = [ // [벽, u, 붙은 높이, 폭, 길이, 말림]
-    ['w', -4.95, 2.30, 0.24, 0.66, 1.5], ['w', -1.62, 2.31, 0.22, 0.52, 1.8], ['n', 1.10, 2.31, 0.26, 0.80, 1.3], ['n', 5.05, 2.31, 0.22, 0.60, 1.7], ['w', -2.52, 2.31, 0.18, 0.40, 2.0], ['n', 2.20, 2.30, 0.24, 0.62, 1.6], ['n', 4.35, 2.30, 0.18, 0.46, 1.9], ['w', -4.10, 2.31, 0.16, 0.34, 2.1],
-    ['w', -3.25, 2.31, 0.26, 0.92, 1.2], ['n', 0.35, 2.31, 0.22, 0.72, 1.5], ['n', 5.65, 2.31, 0.26, 0.90, 1.1], ['s', 1.2, 2.31, 0.26, 0.84, 1.4], ['s', 3.6, 2.31, 0.24, 0.6, 1.7], ['s', 4.9, 2.31, 0.26, 0.9, 1.3], ['w', -5.30, 1.75, 0.18, 0.55, 1.8], ['n', 1.72, 1.80, 0.20, 0.66, 1.7],
-  ];
-  const flaps = lateral.map(([w, u, y, W, H, curl], k) => {
-    const m = new THREE.Mesh(kit.flap(W, H, { curl, seed: k + 1 }), wallBack()); m.castShadow = m.receiveShadow = true;
-    m.position.set(w === 'w' ? 0.002 : u, y, w === 'w' ? u : w === 'n' ? -5.498 : -0.002); m.rotation.y = w === 'w' ? Math.PI/2 : w === 'n' ? 0 : Math.PI; ruinWalls.add(m); return m;
-  });
-  function wallBack() { return (wallBack.m ??= (() => { const m = kit.track(materials.wallpaper.clone()); m.side = THREE.DoubleSide; m.color.setRGB(0.62, 0.60, 0.53); return m; })()); }
+  // 벽지와 늘어진 종이 조각은 공통 벽지(core/wallpaper.js)가 회차 값에 맞춰 바꾼다. 천장에 번지는 곰팡이만 여기서 덧씌운다
+  const uRuin = { value: 0 }, ruinWalls = sub('ruin'), paper = materials.walls.look('living');
+  { const c = new THREE.PlaneGeometry(6, 5.5); c.rotateX(Math.PI/2); c.translate(3, 2.3975, -2.75); const m = new THREE.Mesh(c, kit.ruinOverlay(uRuin, true)); m.receiveShadow = true; m.renderOrder = 1; ruinWalls.add(m); }
   // 늘어나는 시계. 한 번에 만들어 두고 회차마다 보이는 개수를 바꾼다
   const more = kit.scatter({ u: [-5.42, -1.5], y: [0.98, 2.28], count: 14, r: [0.10, 0.165], seed: 21, avoid: [[-2.30, 1.65, -1.86, 2.09], [-4.95, 0, -4.05, 1.32], [-4.0, 0, -1.75, 1.05]] })
     .map((c) => ({ p: [0.004, c.y, c.u], n: [1, 0], r: c.r, tilt: c.tilt, at: Math.abs(c.u + 3) }));
@@ -465,6 +452,7 @@ export function createRoom(ctx) {
   function openShell(open) {
     const root = group.parent?.getObjectByName('shell_living');
     if (root) for (const o of root.children) o.visible = !open;
+    paper.show(!open);
     engine ??= globalThis.engine?.shell ? globalThis.engine : null;
     if (!engine) return;
     const south = (b) => b.min.z > -0.01 && b.max.z < 0.4 && b.min.x > -0.01 && b.max.x < 6.01;
@@ -507,7 +495,7 @@ export function createRoom(ctx) {
     // 선풍기는 3회차부터 쓰러져 있다
     fan.scale.setScalar(1.12); fan.position.set(n >= 3 ? 0.44 : 0.37, n >= 3 ? 0.10 : 0, n >= 3 ? -1.62 : -1.50); fan.rotation.set(0, n >= 3 ? 0.5 : 0.40, n >= 3 ? -1.45 : 0, 'YXZ');
     shadeGroup.rotation.set(L.tilt*0.6, 0, -L.tilt); shadeGroup.position.x = L.tilt*0.05;
-    uRuin.value = L.ruin; flaps.forEach((f, k) => { f.visible = k < L.flaps; }); plankList.forEach((p, k) => { p.visible = !last && k < L.planks; });
+    uRuin.value = L.ruin; paper.set(L.ruin); plankList.forEach((p, k) => { p.visible = !last && k < L.planks; });
     extraClocks.forEach((m) => { m.count = Math.min(L.clocks, extra.length); m.visible = m.count > 0; });
     haze.visible = L.mist > 0; haze.material.uniforms.uOpacity.value = L.mist*0.5; cold.intensity = L.cold; tvLight.intensity = n === 3 ? 0.9 : 0;
     bounce.visible = !last; beam.color.setHex(L.warm); soft.color.setHex(L.warm); halo.visible = L.lamp > 0;

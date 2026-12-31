@@ -18,39 +18,20 @@ export function createRoom(ctx) {
   kit.ownMaterial('steel', { roughness: 0.46, metalness: 0.35, envMapIntensity: 1.6 }, { stain: 0.35 }); kit.ownMaterial('painted', { roughness: 0.72 }, { stain: 0.55 });
 
   /* ------------------------------------------------ 서쪽 가벽: 낡은 줄무늬 벽지. 목표 이미지에는 이 벽에 창이 없다 */
-  const WALL = -1.236;
+  const WALL = -1.236, paper = ctx.materials.walls.look('dohyun');
   {
-    const paper = kit.canvasTexture(512, 1024, (g, W, H) => {
-      g.fillStyle = '#e2ded3'; g.fillRect(0, 0, W, H); const n = 8, w = W/n;
-      for (let k = 0; k < n; k++) { // 가는 세로줄 사이에 작은 꽃무늬
-        const x = k*w; g.fillStyle = 'rgba(160,146,112,.07)'; g.fillRect(x, 0, w*0.50, H); g.fillStyle = 'rgba(140,124,92,.10)'; for (const q of [0, 0.50]) g.fillRect(x + w*q - 0.8, 0, 1.6, H); g.fillStyle = 'rgba(236,230,214,.12)'; g.fillRect(x + w*0.72, 0, 1.4, H);
-        for (let y = 0; y < H; y += 64) { const cy = y + (k % 2 ? 32 : 0) + 16, cx = x + w*0.25; g.fillStyle = 'rgba(168,134,92,.30)'; for (let q = 0; q < 6; q++) { const a = q*1.047; g.beginPath(); g.ellipse(cx + Math.cos(a)*4.6, cy + Math.sin(a)*6.0, 2.5, 3.5, a, 0, 7); g.fill(); } g.beginPath(); g.arc(cx, cy, 2.0, 0, 7); g.fill(); g.fillStyle = 'rgba(150,122,82,.20)'; g.fillRect(cx - 0.8, cy + 9, 1.6, 15); g.beginPath(); g.ellipse(cx + 5, cy + 18, 4.2, 1.8, -0.7, 0, 7); g.ellipse(cx - 5, cy + 21, 4.2, 1.8, 0.7, 0, 7); g.fill(); }
-      }
-      for (let k = 0; k < 900; k++) { g.fillStyle = `rgba(${k % 2 ? '80,62,36' : '240,232,208'},${rnd.in(0.01, 0.06)})`; g.fillRect(rnd()*W, rnd()*H, rnd.in(1, 5), rnd.in(4, 40)); }
-    }, { repeat: true });
-    kit.ownMaterial('stripe', { map: paper, color: rgb(1.80, 1.84, 1.96), roughness: 0.93 }, { stain: 0.42, scale: 0.8 });
-    const b = kit.batch(), z0 = -13.7, z1 = -9.8, W = z1 - z0, n = 26;
-    b.add(kit.facing(kit.surface(n, 14, (u, v) => { const z = z0 + W*u, y = 2.4*(1 - v); return [WALL + 0.0035*noise3(z*1.1, y*1.0, 4), y, z]; }, { uv: (u, v) => [u*W/0.86, (1 - v)*2.4/1.72], color: (u, v) => { const e = Math.min(u, 1 - u)*W, y = 2.4*(1 - v); return (1 - 0.40*Math.exp(-e/0.16))*(1 - 0.38*Math.exp(-y/0.14))*(1 - 0.52*Math.exp(-(2.4 - y)/0.34)); } }), 1, 0, 0), 'stripe');
+    const b = kit.batch(), z0 = -13.7, z1 = -9.8, W = z1 - z0, { WallSheet, cornerShade } = ctx.materials.walls;
+    // 공통 벽지(core/wallpaper.js)를 살짝 운 벽에 바른다. 찢긴 자리는 목표 이미지에서 눈에 띄는 곳이다
+    const sheet = new WallSheet().wall({ axis: 'x', at: WALL, n: 1, u: [z0, z1], seed: 41, off: 0.21, step: 0.16, stepY: 0.18, tint: [1.16, 1.17, 1.20], ao: cornerShade(z0, z1, { top: 0.50 }), map: (z, y) => [WALL + 0.0035*noise3(z*1.1, y*1.0, 4), y, z],
+      rips: [{ u: -10.93, y: 2.13, w: 0.22, h: 0.34, hinge: -1, taper: 0.7 }, { u: -13.12, y: 2.16, w: 0.24, h: 0.32, hinge: -1, taper: 0.7 }, { u: -12.05, y: 0.22, w: 0.34, h: 0.22, hinge: 2 }, { u: -11.60, y: 0.24, w: 0.30, h: 0.24, hinge: 1 }, { u: -10.25, y: 1.42, w: 0.05, h: 0.40, hinge: 0, side: 1 },
+        { u: -11.45, y: 2.04, w: 0.26, h: 0.44, hinge: -1, from: 0.45 }, { u: -13.35, y: 1.10, w: 0.24, h: 0.56, hinge: 1, from: 0.7 }, { u: -10.45, y: 0.70, w: 0.24, h: 0.60, hinge: 1, from: 0.7 }] });
+    group.add(...sheet.meshes(paper, { name: 'west_paper', coarse: detail < 1 }));
     // 걸레받이와 천장 몰딩을 새 벽 앞으로 옮긴다
     b.add(rbox(0.016, 0.095, W, 0.003), 'wood', { at: [WALL + 0.008, 0.0475, (z0 + z1)/2] }); b.add(rbox(0.024, 0.012, W, 0.003), 'wood', { at: [WALL + 0.012, 0.098, (z0 + z1)/2] });
     for (const [t, h, y] of [[0.050, 0.022, 2.389], [0.036, 0.022, 2.368], [0.020, 0.026, 2.345]]) b.add(rbox(t, h, W, 0.004), 'woodDeep', { at: [WALL + t/2, y, (z0 + z1)/2] });
-    // 들떠서 늘어진 벽지 조각과 오래된 테이프 자국
-    kit.ownMaterial('flap', { roughness: 0.95, side: THREE.DoubleSide }, { stain: 0.5 }); kit.ownMaterial('old', { color: 0xffffff, transparent: true, opacity: 0.70, roughness: 0.6, side: THREE.DoubleSide, depthWrite: false });
-    // 천장 가까이에서 세모꼴로 벗겨진 벽지. 양쪽 가장자리가 희게 말려 있다
-    const peel = (flip) => kit.canvasTexture(256, 256, (g, W, H) => {
-      g.clearRect(0, 0, W, H); if (flip) { g.translate(W, 0); g.scale(-1, 1); }
-      g.beginPath(); g.moveTo(26, 0); g.lineTo(214, 0); g.quadraticCurveTo(170, 96, 128, 214); g.quadraticCurveTo(70, 110, 26, 0); g.fillStyle = '#9a917b'; g.fill(); g.save(); g.clip();
-      for (let k = 0; k < 40; k++) { const x = (k*73 % 256), y = (k*131 % 230), r = 14 + k*17 % 40, q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, k % 2 ? 'rgba(84,72,52,.26)' : 'rgba(190,180,154,.26)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(x - r, y - r, r*2, r*2); }
-      g.filter = 'blur(6px)'; g.strokeStyle = 'rgba(40,32,20,.5)'; g.lineWidth = 16; g.beginPath(); g.moveTo(26, 0); g.quadraticCurveTo(70, 110, 128, 214); g.stroke(); g.restore(); g.filter = 'none';
-      const curl = (p, c0, c1) => { g.beginPath(); g.moveTo(...p[0]); g.quadraticCurveTo(...p[1], ...p[2]); g.quadraticCurveTo(...p[3], ...p[0]); const q = g.createLinearGradient(p[0][0], 0, p[2][0], 0); q.addColorStop(0, c0); q.addColorStop(1, c1); g.fillStyle = q; g.shadowColor = 'rgba(14,10,6,.8)'; g.shadowBlur = 9; g.shadowOffsetY = 5; g.fill(); g.shadowColor = 'transparent'; };
-      curl([[14, 0], [58, 118], [130, 226], [104, 92]], '#c9c4b6', '#efece4'); curl([[202, 62], [156, 118], [126, 226], [232, 150]], '#f2efe8', '#bdb7a8');
-    });
-    const tint1 = (q) => q.setAttribute('color', new THREE.BufferAttribute(new Float32Array(q.attributes.position.count*3).fill(1), 3)); // 재질이 정점색을 곱한다
-    for (const [y, z, w, h, f] of [[2.145, -10.93, 0.30, 0.34, 0], [2.19, -13.12, 0.34, 0.34, 1]]) { const m = new THREE.Mesh(tint1(new THREE.PlaneGeometry(w, h).rotateY(Math.PI/2)), kit.ownMaterial(`peelTop${f}`, { map: peel(f), color: rgb(1.7, 1.72, 1.78), transparent: true, depthWrite: false, roughness: 0.95 })); m.name = 'peel_top'; m.position.set(WALL + 0.0066, y, z); m.receiveShadow = true; group.add(m); }
+    // 오래된 테이프 자국
+    kit.ownMaterial('old', { color: 0xffffff, transparent: true, opacity: 0.70, roughness: 0.6, side: THREE.DoubleSide, depthWrite: false });
     for (const [y, z, w, h, r] of [[1.80, -10.90, 0.44, 0.032, 0], [1.60, -10.93, 0.034, 0.24, 0], [1.47, -10.28, 0.15, 0.034, 0.7], [1.60, -13.17, 0.17, 0.042, 0], [2.00, -13.25, 0.20, 0.034, 0.75], [1.52, -11.13, 0.036, 0.13, 0]]) b.add(new THREE.PlaneGeometry(w, h).rotateY(Math.PI/2), 'old', { at: [WALL + 0.0056, y, z], rot: [r, 0, 0], color: 0xa58a55 });
-    // 걸레받이 위로 뜯겨 드러난 회벽
-    b.add(kit.facing(kit.surface(40, 8, (u, v) => { const z = -12.35 + 1.05*u, top = 0.10 + 0.17*util.smooth(0, 0.14, u)*util.smooth(1, 0.80, u)*(0.55 + 0.9*util.ridge3(z*7, 1, 3)); return [WALL + 0.0048, lerp(0.10, top, 1 - v), z]; }), 1, 0, 0), 'flap', { color: 0xc6c0b1 });
-    for (const [z, y, w, h] of [[-12.10, 0.22, 0.10, 0.09], [-11.66, 0.26, 0.13, 0.10], [-11.88, 0.20, 0.07, 0.07]]) b.add(kit.facing(kit.surface(5, 5, (u, v) => [WALL + 0.006 + 0.045*(1 - v)**2*(1 - v)*Math.sin(u*2 + 0.6), y - h/2 + h*(1 - v)*(0.6 + 0.4*Math.sin(u*3.1)), z + (u - 0.5)*w]), 1, 0, 0), 'flap', { color: 0xc4b99d });
     const g = put(b, 'west_wall'); void g; colliders.push(box([-1.3, 0, z0], [WALL, 2.4, z1]));
   }
 
@@ -212,11 +193,9 @@ page(-0.38, -13.16, 1.2, 1); page(-0.20, -13.24, 1.9, 5); page(-0.06, -13.12, 1.
   }
 
   /* ------------------------------------------------ 낡은 자국 */
-  const wear = kit.wallWear({ level: 0.7, streak: 1.1, film: 0.80, filmTint: [0.38, 0.335, 0.25], walls: [['z', -9.8, -1, WALL, 2.5], ['z', -13.7, 1, WALL, 2.5, [[-0.56, 0.60, 0.99, 1.67]]], ['x', 2.5, -1, -13.7, -9.8, [[-13.14, -12.06, 0, 2.14]]]] });
-  const west = kit.wallWear({ level: 0.5, streak: 1.0, film: 0.0, walls: [['x', WALL + 0.0035, 1, -13.7, -9.8]] });
   const top = kit.wallWear({ ceiling: [-1.3, 2.5, -13.7, -9.8], level: 0.8, streak: 0.15, film: 0.45, filmTint: [0.31, 0.27, 0.20], tint: [0.34, 0.30, 0.23] });
   const floor = kit.floorWear({ x: [WALL, 2.5], z: [-13.7, -9.8], dust: 0.10, scuff: 0.55 });
-  group.add(kit.floorBoards({ x: [WALL, 2.5], z: [-13.7, -9.8], along: 'z', hex: 0x835230, rough: 0.50, width: 0.095, vary: 0.24 }), kit.wornWood({ x: [WALL, 2.5], z: [-13.7, -9.8], along: 'z', width: 0.095, scratches: 90, patches: [[1.84, -12.72, 0.40, 0.13, 1.6], [0.86, -12.22, 0.30, 0.09, 0.9], [-0.05, -12.86, 0.16, 0.10, 0.5], [1.45, -12.66, 0.14, 0.07, 0.35], [0.55, -11.70, 0.22, 0.08, 0.4], [2.15, -12.20, 0.35, 0.14, 0.8], [1.50, -10.60, 0.30, 0.10, 0.5]] }), wear.mesh, west.mesh, top.mesh, floor.mesh);
+  group.add(kit.floorBoards({ x: [WALL, 2.5], z: [-13.7, -9.8], along: 'z', hex: 0x835230, rough: 0.50, width: 0.095, vary: 0.24 }), kit.wornWood({ x: [WALL, 2.5], z: [-13.7, -9.8], along: 'z', width: 0.095, scratches: 90, patches: [[1.84, -12.72, 0.40, 0.13, 1.6], [0.86, -12.22, 0.30, 0.09, 0.9], [-0.05, -12.86, 0.16, 0.10, 0.5], [1.45, -12.66, 0.14, 0.07, 0.35], [0.55, -11.70, 0.22, 0.08, 0.4], [2.15, -12.20, 0.35, 0.14, 0.8], [1.50, -10.60, 0.30, 0.10, 0.5]] }), top.mesh, floor.mesh);
 
   /* ------------------------------------------------ 빛. 켜진 불은 없다. 문틈으로 번진 아주 약한 잿빛뿐이라 손전등이 필요하다 */
   const dim = new THREE.PointLight(0x9aa39c, 0.10, 5, 1.0); dim.position.set(1.3, 1.9, -12.2); dim.name = 'dohyun_dim'; lights.push(dim); group.add(dim);
@@ -227,7 +206,7 @@ page(-0.38, -13.16, 1.2, 1); page(-0.20, -13.24, 1.9, 5); page(-0.06, -13.12, 1.
     const l = Math.min(5, Math.max(1, n));
     for (const [o, loops] of only) o.visible = loops.includes(l);
     const at = colliders.indexOf(block); if (l === 1 && at < 0) colliders.push(block); else if (l !== 1 && at >= 0) colliders.splice(at, 1);
-    for (const w of [wear, west]) w.uniforms.uMold.value = MOLD[l]; wear.uniforms.uLevel.value = 0.7 + 0.16*(l - 1); west.uniforms.uLevel.value = 0.5 + 0.18*(l - 1); floor.uniforms.uDustF.value = 0.10 + 0.20*(l - 1);
+    paper.set((l - 1)/4, { mold: MOLD[l] }); floor.uniforms.uDustF.value = 0.10 + 0.20*(l - 1);
     dim.intensity = l === 5 ? 0.05 : 0.10;
   }
   kit.ambient(group, 0.28); // 손전등이 닿지 않는 곳은 어둡게

@@ -108,32 +108,9 @@ export function createRoom(ctx) {
   const thread = kit.patch(new THREE.MeshStandardMaterial({ color: 0x90241c, roughness: 0.85 }), { color: 'diffuseColor.rgb *= 0.80 + 0.34*(0.5 + 0.5*sin(vThreadU*2600.0 + vThreadV*900.0)); diffuseColor.rgb *= 0.80 + 0.3*k3.r;', head: 'varying float vThreadU, vThreadV;', vhead: 'varying float vThreadU, vThreadV;', vbody: 'vThreadU = uv.x; vThreadV = uv.y;', bump: false });
   kit.own.push(thread);
 
-  /* ------------------------------------------------------------ 벽: 보드 자리는 코르크처럼 거칠고 누렇다 */
-  const stained = /* glsl */`
-    { vec2 bp = vec2(kp.x - 5.615, kp.y - 1.500); float ed = k2.g*0.45 + k3.r*0.33 + k4.b*0.22;
-      float inside = 1.0 - smoothstep(-0.06, 0.05, max(abs(bp.x) - 0.86, abs(bp.y) - 0.43) + (ed - 0.5)*0.42);
-      float mid = exp(-dot(bp*vec2(2.7, 1.9), bp*vec2(2.7, 1.9)));
-      vec3 cork = diffuseColor.rgb*vec3(0.88, 0.735, 0.545)*(0.80 + 0.40*k4.r); vec2 gc = floor(ku*310.0), gd = floor(mat2(0.8, 0.6, -0.6, 0.8)*ku*170.0); float gz = fract(sin(dot(gc, vec2(12.9898, 78.233)))*43758.5453)*0.5 + fract(sin(dot(gd, vec2(39.346, 11.135)))*24634.6345)*0.5; cork *= mix(1.0, 0.54 + 0.94*gz, 1.0 - smoothstep(0.0025, 0.0060, fwidth(ku.x) + fwidth(ku.y))); cork = mix(cork, diffuseColor.rgb*vec3(0.98, 0.955, 0.90), clamp(mid*1.3 - 0.16 + (k2.b - 0.5)*0.8, 0.0, 1.0));
-      cork *= 1.0 - 0.08*smoothstep(0.60, 0.74, k4.g*0.55 + k3.a*0.45)*(1.0 - 0.6*mid);
-      diffuseColor.rgb = mix(diffuseColor.rgb, cork, inside*0.9); kH += inside*0.0010 + inside*k4.r*0.0008; vec2 up = (kp.xy - vec2(5.605, 2.10))*vec2(1.1, 2.0); diffuseColor.rgb *= 1.0 + 0.12*exp(-dot(up, up)); diffuseColor.rgb *= 1.0 - 0.10*mid; diffuseColor.rgb *= mix(vec3(1.0, 1.02, 1.07), vec3(0.94, 0.84, 0.70), smoothstep(0.45, 1.55, length(kp.xy - vec2(5.6, 1.75))));
-      // 보드 자리에 겹쳐 붙은 묵은 종이의 찢긴 아랫단: 밝은 단면과 그 밑의 그늘
-      float eb = kp.y - ${Y(546).toFixed(4)} - (k2.g - 0.5)*0.060 - (k3.r - 0.5)*0.022 - (k4.r - 0.5)*0.010, ew = (1.0 - smoothstep(0.80, 0.98, abs(bp.x + 0.02) + (k2.r - 0.5)*0.2))*(0.55 + 0.45*smoothstep(0.34, 0.50, k3.b*0.6 + k2.a*0.4));
-      diffuseColor.rgb *= 1.0 + 0.34*ew*exp(-abs(eb - 0.005)/0.0045); diffuseColor.rgb *= 1.0 - 0.18*ew*smoothstep(0.0, 0.004, eb)*(1.0 - smoothstep(0.02, 0.09, eb)); if (eb < 0.0) diffuseColor.rgb *= 1.0 - 0.72*ew*exp(eb/0.016); }
-    ${[[313, 84, 330, 1], [313, 560, 760, 0.9], [232, 150, 340, 0.55], [232, 470, 600, 0.35], [1093, 84, 480, 0.55], [1096, 540, 700, 0.9], [700, 186, 236, 0.4], [418, 80, 190, 0.35], [962, 110, 220, 0.35], [1183, 330, 760, 0.35]].map(([a, y0, y1, k]) => `{ float d = kp.x - ${X(a).toFixed(4)} + (texture2D(uKNoise, vec2(${(a*0.0137).toFixed(3)}, ku.y*1.3)).r - 0.5)*0.022 + (k4.g - 0.5)*0.004, on = smoothstep(${(Y(y1) - 0.02).toFixed(3)}, ${(Y(y1) + 0.05).toFixed(3)}, kp.y)*(1.0 - smoothstep(${(Y(y0) - 0.05).toFixed(3)}, ${(Y(y0) + 0.02).toFixed(3)}, kp.y))*${k.toFixed(2)}*(0.55 + 0.9*k3.r); // 벽지 이음매가 들뜬 선
-      diffuseColor.rgb *= 1.0 - 0.62*on*(1.0 - smoothstep(0.0006, 0.0038, abs(d))); diffuseColor.rgb *= 1.0 + 0.24*on*exp(-abs(d - 0.0065)/0.004); diffuseColor.rgb *= 1.0 - 0.16*on*exp(-abs(d + 0.012)/0.010); }`).join('\n    ')}`;
-  // 찢겨 속이 드러난 자리 [가로, 세로, 반폭, 반높이] (목표 이미지의 화소)
-  const TEARS = [[288, 108, 40, 26], [303, 158, 13, 46], [378, 100, 42, 16], [352, 128, 16, 22], [878, 104, 48, 20], [900, 128, 14, 18], [284, 728, 46, 26], [300, 694, 14, 30], [166, 636, 34, 14], [1090, 590, 12, 54], [770, 86, 34, 7]];
-  const torn = /* glsl */`{ float td = 9.0; ${TEARS.map(([a, c, r, h]) => `td = min(td, length((kp.xy - vec2(${X(a).toFixed(4)}, ${Y(c).toFixed(4)}))/vec2(${(r/PX).toFixed(4)}, ${(h/PX).toFixed(4)})));`).join(' ')}
-      td += (k2.r - 0.5)*1.5 + (k3.g - 0.5)*0.6 + (k4.b - 0.5)*0.14; float hole = 1.0 - smoothstep(0.970, 1.020, td), rim = smoothstep(1.16, 1.03, td)*(1.0 - hole);
-      diffuseColor.rgb *= 1.0 + 0.24*rim; vec3 under = diffuseColor.rgb*mix(vec3(0.86, 0.76, 0.60), vec3(1.14, 1.04, 0.86), smoothstep(0.42, 0.58, k2.a*0.6 + k3.r*0.4))*(0.78 + 0.44*k4.g);
-      diffuseColor.rgb = mix(diffuseColor.rgb, under, hole); diffuseColor.rgb *= 1.0 - 0.42*smoothstep(0.88, 1.0, td)*hole; }`;
-  const TINT = 0x9a9483;
-  const wallN = kit.wallMaterial({ tint: TINT, torn: 0.42, mold: 0.45, flake: 0.45, flakeK: 0.62, extra: stained + torn }), wallE = kit.wallMaterial({ tint: 0x9f8c72, torn: 0.35, mold: 0.55, flake: 0.3, flakeK: 0.55 });
-  const walls = kit.batch(), y = [0.07, 2.328], eps = 0.004;
-  walls.add(wallN, kit.wallPanel({ axis: 'z', at: WALL + eps, n: 1, u: [4.1, 7.1], y }));
-  walls.add(wallE, kit.wallPanel({ axis: 'z', at: -7.9 - eps, n: -1, u: [4.1, 7.1], y }));
-  walls.add(wallE, kit.wallPanel({ axis: 'x', at: 7.1 - eps, n: -1, u: [-10.3, -7.9], y }));
-  walls.add(wallE, kit.wallPanel({ axis: 'x', at: 4.1 + eps, n: 1, u: [-10.3, -7.9], y, holes: [[-9.56, 0, -8.64, 2.06]] }));
+  /* ------------------------------------------------------------ 벽 */
+  // 벽지는 골격이 바른 공통 벽지다. 보드 자리의 묵은 때와 찢긴 자리는 core/wallpaper.js 의 WALL_LOOKS.board 에 있다
+  const paper = materials.walls.look('board'), walls = kit.batch();
   { // 몰딩은 목표 이미지처럼 가늘다. 골격의 두꺼운 몰딩은 천장을 2.3 cm 내려 덮는다
     const T = 2.377, HP = Math.PI/2, prof = [[0, 2.322], [0.012, 2.322], [0.015, 2.328], [0.013, 2.332], [0.028, 2.340], [0.034, 2.352], [0.050, 2.358], [0.062, 2.362], [0.064, T]], n = -10.3, s = -7.9, w = 4.1, e = 7.1;
     const crown = kit.wood(0x776148, { roughness: 0.70, streak: 0.16, grime: 0.30, extra: '{ float cy = kp.y; for (int i = 0; i < 4; i++) { float ly = i == 0 ? 2.3300 : i == 1 ? 2.3410 : i == 2 ? 2.3535 : 2.3625; diffuseColor.rgb *= 1.0 - 0.42*exp(-abs(cy - ly)/0.0012); diffuseColor.rgb *= 1.0 + 0.22*exp(-abs(cy - ly - 0.0030)/0.0014); } }' });
@@ -142,11 +119,6 @@ export function createRoom(ctx) {
     walls.add(ceil, sheet(e - w, s - n, { nx: 1, ny: 1 }), { p: [(e + w)/2, T, (s + n)/2], r: [HP, 0, 0] });
   }
   walls.build(group, { cast: false, name: 'board_walls' });
-  { // 말려 일어난 벽지 (목표 이미지의 자리)
-    const b = kit.batch(), strip = kit.aged(null, { color: 0xa79b80, roughness: 0.92, side: THREE.DoubleSide, grime: 0.7 });
-    for (const [px, py, w, h, dir, turn] of [[314, 160, 0.034, 0.27, 1, 2.6], [905, 118, 0.070, 0.13, -1, 2.2], [345, 108, 0.060, 0.09, 1, 1.8], [1096, 200, 0.030, 0.32, 1, 2.0], [1093, 560, 0.034, 0.26, -1, 2.3], [309, 690, 0.034, 0.19, -1, 2.6]]) b.add(strip, kit.peel(w, h, { dir, curl: turn }), { p: [X(px), Y(py), WALL + 0.005] });
-    b.build(group, { name: 'peels' });
-  }
 
   /* ------------------------------------------------------------ 보드 */
   const LAMP = [5.605, 1.885, -9.45];
@@ -377,7 +349,7 @@ export function createRoom(ctx) {
     get boardProgress() { return progress; },
     setCenterPhoto(on) { me.visible = !!on; lamp.shadow.needsUpdate = true; },
     setLoop(n) {
-      loop = n; kit.age.value = Math.min(1, (n - 1)*0.24);
+      loop = n; kit.age.value = Math.min(1, (n - 1)*0.24); paper.set(kit.age.value);
       for (const [k, g] of Object.entries(stages)) g.visible = n >= Number(k);
       memo.visible = n === 4; me.visible = false; ledMat.emissiveIntensity = n >= 4 ? 5 : 0; spin = 0;
       board.rotation.z = 0; board.position.set(0, 0, 0); if (n >= 4) { const a = (n - 3)*-0.9*deg; board.rotation.z = a; board.position.set(5.6 - Math.cos(a)*5.6 + Math.sin(a)*1.5, 1.5 - Math.sin(a)*5.6 - Math.cos(a)*1.5, 0); } // 보드가 조금씩 기운다
