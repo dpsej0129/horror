@@ -516,7 +516,7 @@ export function createRoom(ctx) {
     }
     if (!group.visible) return;
     if (L.lamp > 0) {
-      const calm = state.settings?.reduceFlicker; // 점멸 줄이기
+      const calm = state.settings?.reduceFlashing; // 점멸 줄이기
       if (!calm && current > 1 && dip <= 0 && Math.random() < dt*(current === 2 ? 0.10 : 0.35)) dip = 0.12 + Math.random()*0.5;
       dip -= dt; const want = dip > 0 ? (Math.sin(time*61) > 0.2 ? 0.25 : 0.8) : 1 + 0.02*Math.sin(time*9.1)*Math.sin(time*2.3);
       flick += (want - flick)*Math.min(1, dt*(calm ? 3 : 26)); applyLamp(flick);

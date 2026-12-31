@@ -230,17 +230,20 @@ export function createPlayer(ctx, { scene, camera, container, world, floorOf }) 
   const canvas = container.querySelector('canvas');
   let dragging = null, lockFailed = false;
   const locked = () => document.pointerLockElement === canvas;
+  let failedAt = -1e9; const failLook = () => { lockFailed = true; failedAt = performance.now(); };
   function requestLook() {
-    if (isTouch || locked() || lockFailed || !canvas.requestPointerLock) return;
+    // Esc 직후 1초 남짓은 브라우저가 잠금을 거부한다. 한 번 거부됐다고 포기하지 않고, 잠시 뒤 다시 누르면 또 시도한다
+    if (isTouch || locked() || !canvas.requestPointerLock || lockFailed && performance.now() - failedAt < 1500) return;
     // iframe 등에서 거부되면 드래그로 둘러보는 방식으로 대신한다
-    try { canvas.requestPointerLock()?.catch?.((err) => { if (err?.name !== 'InvalidStateError' && err?.name !== 'AbortError') lockFailed = true; }); } catch { lockFailed = true; }
+    try { canvas.requestPointerLock()?.catch?.((err) => { if (err?.name !== 'InvalidStateError' && err?.name !== 'AbortError') failLook(); }); } catch { failLook(); }
   }
   const turn = (dx, dy, k) => {
     if (blocked()) return;
     lookX -= dx*k*state.settings.sensitivity; lookY -= dy*k*state.settings.sensitivity*(state.settings.invertY ? -1 : 1);
   };
   listen(document, 'mousemove', (e) => { if (locked()) turn(e.movementX, e.movementY, 0.0021); });
-  listen(document, 'pointerlockerror', () => { lockFailed = true; });
+  listen(document, 'pointerlockerror', failLook);
+  listen(document, 'pointerlockchange', () => { if (locked()) { lockFailed = false; dragging = null; } });
 
   function releaseTouch() {
     stick.id = look.id = null; stick.x = stick.y = 0; ui.stick.classList.remove('on', 'run'); ui.knob.style.transform = '';

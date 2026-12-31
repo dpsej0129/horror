@@ -61,13 +61,14 @@ export function createSystem(ctx, engine) {
   const K = kit(ctx, engine), { events, state, el } = K; K.css('ending', CSS);
   const flag = () => state.flags.story_ending, setFlag = (v) => { state.flags.story_ending = v; K.progressChanged(); K.parts.hud?.refresh(true); };
   let run = 0, form = null, talk = null, end = null, walking = false, clock = null, raf = 0;
-  const alive = (n) => n === run, ghost = () => ending.actors;
+  const alive = (n) => n === run, ghost = () => ending.actors ?? engine?.ghost ?? null;
 
   const ending = {
     // 서연을 화면에 세우는 쪽이 채운다(귀신 담당 또는 통합). { showSeoyeon({ position, lookAt }), hideSeoyeon() }
+    // 비워 두면 engine.ghost 를 쓴다
     actors: null,
     goal: () => (flag() === 'exit' ? { text: GOALS.exit, title: ' ' } : flag() === 'testimony' && !form?.isOpen ? { text: GOALS.testimony, title: ' ' } : null),
-    reset() { run++; walking = false; cancelAnimationFrame(raf); [form, talk, end].forEach((l) => l?.close({ look: false })); hide(); dawn(false); },
+    reset() { run++; walking = false; if (peace && engine?.player) engine.player.frozen = false; peace = null; cancelAnimationFrame(raf); [form, talk, end].forEach((l) => l?.close({ look: false })); hide(); dawn(false); },
     get stage() { return flag() || null; },
   };
   const hide = () => { try { ghost()?.hideSeoyeon?.(); } catch (err) { console.warn('[ending]', err); } };
@@ -82,10 +83,24 @@ export function createSystem(ctx, engine) {
     await K.fade(0, 1.8); if (!alive(n)) return;
     if (flag() === 'testimony') { await K.parts.hud?.say(ENDING.arrive, { delay: 0.3 }); if (!alive(n)) return; await testimony(); if (!alive(n)) return; setFlag('apology'); await K.parts.hud?.say(ENDING.corrected, { delay: 0.4 }); if (!alive(n)) return; }
     await apology(n); if (!alive(n)) return;
-    setFlag('exit'); await K.fade(1, 0.9, '#120c06'); if (!alive(n)) return; hide(); openDoor(); await K.wait(1.0); if (!alive(n)) return;
-    await K.fade(0, 2.6); if (!alive(n)) return; walking = true; K.resumeLook(); await K.parts.hud?.say(ENDING.leave, { delay: 0.6 }); if (alive(n) && walking) K.parts.hud?.say(ENDING.exitHint, { delay: 5 });
+    setFlag('exit'); await farewell(n); if (!alive(n)) return; walking = true; K.resumeLook(); await K.parts.hud?.say(ENDING.leave, { delay: 0.6 }); if (alive(n) && walking) K.parts.hud?.say(ENDING.exitHint, { delay: 5 });
   }
   function openDoor() { state.locks[DOOR] = false; engine?.player?.toggleFlashlight?.(false); dawn(true); events.emit('door:toggle', { id: DOOR, open: true }); K.sound('dawn'); K.parts.hud?.refresh(true); }
+
+  // 문이 열리고 새벽빛이 들어오는 동안 서연이 맑은 모습으로 돌아와 빛 속으로 흩어진다. 화면은 끊지 않는다.
+  let peace = null;
+  async function farewell(n) {
+    const g = ghost(), player = engine?.player; if (player) player.frozen = true; openDoor(); await K.wait(2.2); if (!alive(n)) return;
+    if (g?.setPeaceful) await new Promise((done) => { peace = { t: 0, n, g, done }; }); else { hide(); await K.wait(3); } // 귀신 모듈이 없으면 문만 열린다
+    if (player && alive(n)) player.frozen = false;
+  }
+  const PEACE = [[0, 0], [3.2, 0.42], [5.0, 0.56], [6.6, 0.60], [10.5, 1]]; // 초, 정도. 목표 16 의 모습에서 잠시 머문다
+  function updatePeace(dt) {
+    if (!peace) return; const p = peace; if (!alive(p.n)) { peace = null; p.done(); return; }
+    if (K.parts.menu?.isOpen) return; p.t += dt*K.speed; const k = PEACE.findIndex(([t]) => t >= p.t);
+    if (k < 0) { p.g.setPeaceful(1); hide(); peace = null; p.done(); return; }
+    const [t0, v0] = PEACE[Math.max(0, k - 1)], [t1, v1] = PEACE[k], u = t1 > t0 ? (p.t - t0)/(t1 - t0) : 0; p.g.setPeaceful(v0 + (v1 - v0)*u);
+  }
 
   /* 1. 거짓 증언 세 항목 바로잡기. 순서는 자유롭고, 틀리면 이유를 알려 준 뒤 그대로 다시 고른다. */
   function testimony() {
@@ -157,7 +172,7 @@ export function createSystem(ctx, engine) {
   const stop = events.on('ending:start', begin);
   K.parts.ending = ending;
   return {
-    update() { if (!walking || flag() !== 'exit') return; if (state.player.position.z < OUT_Z) finish(); },
+    update(dt) { updatePeace(dt); if (!walking || flag() !== 'exit') return; if (state.player.position.z < OUT_Z) finish(); },
     dispose() { stop(); ending.reset(); [form, talk, end].forEach((l) => l?.remove()); delete K.parts.ending; K.release(); },
   };
 }

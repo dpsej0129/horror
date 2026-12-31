@@ -341,7 +341,7 @@ export function createRoom(ctx) {
     // 센서등: 가까이 가면 켜지고, 떠나면 잠시 뒤 꺼진다
     const q = state.player.position, here = q.z < -11.7 && q.z > -17.7 && q.x > 2.2 && q.x < 4.4;
     if (here) { near += dt; hold = 6; } else { near = 0; hold = Math.max(0, hold - dt); }
-    let want = (here && near > L.delay) || (hold > 0 && on > 0.3) ? 1 : 0; const calm = state.settings?.reduceFlicker;
+    let want = (here && near > L.delay) || (hold > 0 && on > 0.3) ? 1 : 0; const calm = state.settings?.reduceFlashing;
     if (want && !calm) { if (near < L.delay + 0.5 && L.delay > 0.2) want = Math.sin(time*70) > 0 ? 1 : 0.15; else if (L.flicker && noise(time*3.1, current) > 1 - 0.9*L.flicker) want = Math.sin(time*58) > -0.2 ? 0.95 : 0.25; }
     on += (want - on)*Math.min(1, dt*(want > on ? 24 : 7)); if (on < 0.002) on = 0;
     const v = on*L.lamp; lamp.intensity = 3.5*v; domeMat.emissiveIntensity = 1.25*v; halo.material.opacity = 0.10*v; halo.visible = v > 0.01;

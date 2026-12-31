@@ -387,7 +387,7 @@ export function createRoom(ctx) {
     update(dt) {
       if (Math.abs(shown - progress) > 1e-4) { shown += Math.sign(progress - shown)*Math.min(Math.abs(progress - shown), dt*0.16); applyProgress(); if (group.visible) lamp.shadow.needsUpdate = true; }
       if (!group.visible) return;
-      time += dt; const calm = !!state.settings?.reduceFlicker;
+      time += dt; const calm = !!state.settings?.reduceFlashing;
       // 전구: 3회차부터 접촉 불량, 5회차에는 혼자 흔들린다
       if (!calm && loop >= 3 && (nextGutter -= dt) <= 0) { gutter = 0.35 + rnd()*0.4; nextGutter = ran(5, 14)/(loop - 1); }
       gutter = Math.max(0, gutter - dt); const k = gutter > 0 ? 0.45 + 0.55*Math.abs(Math.sin(time*43)*Math.sin(time*17)) : 1 + 0.012*Math.sin(time*9.1);

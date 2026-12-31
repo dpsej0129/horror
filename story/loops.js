@@ -62,12 +62,11 @@ export function createSystem(ctx, engine) {
     K.sound('power_out'); await K.fade(1, state.settings.reduceFlashing ? 1.4 : 0.16); await K.wait(1.5);
   }
   async function start(n) { // 거실로 되돌린 뒤 회차를 연다. 화면은 이미 어둡다.
-    toLiving(); events.emit('loop:start', { n }); await K.wait(0.9); await K.fade(0, 1.6);
+    events.emit('loop:start', { n }); toLiving(); await K.wait(0.9); await K.fade(0, 1.6);
   }
   function toLiving() {
-    const s = engine?.house?.spawn || { x: 3.4, z: -0.75, yaw: 0.45 };
     engine?.shell?.doors?.forEach((d) => { if (d.id !== 'door_front') engine.shell.setDoor(d.id, false); });
-    engine?.player?.teleport?.(s.x, s.z, s.yaw);
+    engine?.toSpawn?.(state.loop); engine?.player?.toggleFlashlight?.(true);
   }
 
   /* 이벤트 */
@@ -100,7 +99,7 @@ export function createSystem(ctx, engine) {
       if (!playing || moving || state.flags.story_ending) return; moving = true; const mine = ++run, n = state.loop, before = lastStart; K.parts.hud?.clear();
       K.layers.slice().reverse().forEach((l) => l.close({ look: false }));
       await K.wait(0.7); await K.fade(1, 0.35); await K.wait(1.1); if (mine !== run) return;
-      if (lastStart === before) { toLiving(); events.emit('loop:start', { n }); }
+      if (lastStart === before) { events.emit('loop:start', { n }); toLiving(); }
       await K.fade(0, 1.4); if (mine !== run) return; moving = false;
       K.parts.hud?.refresh(true); K.parts.hud?.say(CAUGHT[caught++ % CAUGHT.length]);
     }),

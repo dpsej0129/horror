@@ -443,7 +443,7 @@ export function createRoom(ctx) {
       cold.color.set([0, 0xd2efe8, 0xbfeaf2, 0xb4ecd8, 0xa8e8b8, 0x9ce8a0][n]); lamp.color.set([0, 0xfff0d4, 0xffeccc, 0xffe6c0, 0xf4e4bc, 0xffcc98][n]); lamp.shadow.needsUpdate = true;
     },
     update(dt) {
-      if (!group.visible) return; time += dt; const calm = !!state.settings?.reduceFlicker;
+      if (!group.visible) return; time += dt; const calm = !!state.settings?.reduceFlashing;
       if (!calm && loop >= 2 && (next -= dt) <= 0) { blink = ran(0.2, 0.7); next = ran(5, 15)/(loop - 0.5); } blink = Math.max(0, blink - dt);
       const k = blink > 0 ? 0.35 + 0.65*Math.abs(Math.sin(time*39)*Math.sin(time*13)) : 1; lamp.intensity = POWER[loop]*k; kit.glow.value = k*POWER[loop]/POWER[1]; shadeMat.emissiveIntensity = 0.8*k;
       const hum = calm ? 1 : loop >= 4 ? 0.75 + 0.25*Math.sin(time*2.1) : 1 + 0.03*Math.sin(time*50); cold.intensity = 0.62*hum;

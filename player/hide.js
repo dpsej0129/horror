@@ -9,7 +9,7 @@ export function createSystem(ctx, engine) {
   const { events, state } = ctx, { player } = engine, P = state.player, fx = screenFx(engine);
   // 문살 가장자리와 옷에 닿는 차가운 빛, 안쪽을 겨우 알아볼 만한 빛
   const group = new THREE.Group(), rim = new THREE.PointLight(0xccd6da, 0, 7, 1.8), inner = new THREE.PointLight(0xe0bd98, 0, 6, 2); group.add(rim, inner);
-  engine.registerRoom({ id: 'hide_fx', group, lights: [rim, inner] }); // 조명을 켜기 위한 이름뿐인 방
+  engine.registerRoom({ id: 'hide_fx', virtual: true, group, lights: [rim, inner] }); // 조명을 켜기 위한 이름뿐인 방
   let spot = null, t = 0, inside = 0, clock = 0, breath = 0, outT = 1, tint = new THREE.Vector3(1, 1, 1);
   const spots = () => [...engine.rooms.values()].flatMap((r) => r.hideSpots), sound = (id, p) => events.emit('sound:play', { id, position: p.clone() });
 

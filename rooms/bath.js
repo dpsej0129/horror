@@ -280,7 +280,7 @@ edge(0, 0, w*0.17, 0, 1); edge(w, 0, w*0.88, 0, 0.75); edge(0, 0, 0, h*0.15, 1);
       lamp.color.set(COLORS[n]); tubeMat.emissive.set(n >= 5 ? 0xffc79a : 0xeaf6e6); lamp.shadow.needsUpdate = true;
     },
     update(dt) {
-      if (!group.visible) return; time += dt; const calm = !!state.settings?.reduceFlicker;
+      if (!group.visible) return; time += dt; const calm = !!state.settings?.reduceFlashing;
       // 수명이 다한 형광등: 잔떨림, 회차가 갈수록 잦은 깜빡임
       if (!calm && (next -= dt) <= 0) { blink = ran(0.15, 0.5) + loop*0.08; next = ran(7, 18)/(0.5 + loop*0.5); if (loop >= 4 && rnd() < 0.35) dead = ran(0.3, 0.9); }
       blink = Math.max(0, blink - dt); dead = Math.max(0, dead - dt);

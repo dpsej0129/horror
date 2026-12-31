@@ -296,7 +296,7 @@ export function createRoom(ctx) {
     time += dt;
     if (!group.visible) return;
     // 접촉이 나쁜 스탠드. 점멸 줄이기를 켜면 밝기만 천천히 바뀐다
-    const calm = !!(state.settings.reduceFlicker ?? state.settings.reduceFlashing);
+    const calm = !!state.settings.reduceFlashing;
     if ((nextFlick -= dt) <= 0) { nextFlick = 3 + Math.random()*9/(0.4 + stage[2]); burst = stage[2] > 0 ? 0.25 + Math.random()*0.5*stage[2] : 0; }
     let goal = 1; if (burst > 0) { burst -= dt; goal = calm ? 0.8 : Math.random() < 0.5 ? 0.25 : 0.95; }
     flick += (goal - flick)*Math.min(1, dt*(calm ? 3 : 30));

@@ -17,6 +17,15 @@ const FLOOR_SOUND = { woodFloor: 'wood', tileEntry: 'tile', tileGreenFloor: 'til
 /* ------------------------------------------------------------------ 조명 배분
  * 화면에 켜진 조명 개수가 바뀌면 모든 셰이더를 다시 컴파일하느라 멈칫한다.
  * 그래서 개수가 고정된 조명을 미리 켜 두고, 지금 필요한 방 조명의 값을 매 프레임 복사한다. */
+// three 의 점광원 그림자는 오차(bias)가 거리의 제곱으로 커져, 3m 만 떨어져도 가구 밑의 그늘이 사라진다.
+// 오차를 m 단위로 바꿔 가까운 빛과 먼 빛에서 똑같이 닿은 자리까지 그림자가 지게 한다.
+{
+  const C = THREE.ShaderChunk, from = 'float lightDistance = length( lightToPosition );';
+  if (C.shadowmap_pars_fragment.includes(from)) C.shadowmap_pars_fragment = C.shadowmap_pars_fragment.replace(from, 'float lightDistance = length( lightToPosition ); lightDistance = max( shadowCameraNear, lightDistance*( 1.0 + shadowBias ) + shadowBias );');
+  // 위에서 이미 쓴 shadowBias 를 깊이에 또 더하지 않는다
+  C.shadowmap_pars_fragment = C.shadowmap_pars_fragment.replace('float depthA = shadowCameraFar / depthRange + shadowBias;', 'float depthA = shadowCameraFar / depthRange;');
+}
+
 class LightPool {
   constructor(scene) { this.scene = scene; this.slots = []; this.sources = []; this.dirty = true; }
 
@@ -29,7 +38,7 @@ class LightPool {
         light.position.y = -50; light.castShadow = shadow;
         if (shadow) {
           light.shadow.autoUpdate = false; light.shadow.needsUpdate = false; light.shadow.mapSize.set(shadowSize, shadowSize);
-          light.shadow.camera.near = 0.06; light.shadow.bias = kind === 'spot' ? -0.0008 : -0.0018; light.shadow.normalBias = 0.015; light.shadow.radius = 2.5;
+          light.shadow.camera.near = 0.06; light.shadow.bias = kind === 'spot' ? -0.0008 : -0.010; light.shadow.normalBias = 0.015; light.shadow.radius = 2.5;
         }
         this.scene.add(light); if (light.target) this.scene.add(light.target);
         this.slots.push({ kind, shadow, light, source: null, last: new THREE.Vector4() });
@@ -43,6 +52,7 @@ class LightPool {
     if (!light.isPointLight && !light.isSpotLight) { console.warn(`[engine] ${room}: PointLight/SpotLight 만 지원합니다 (${light.type} 은 꺼짐)`); light.visible = false; return; }
     if (this.sources.some((s) => s.light === light)) return;
     light.layers.set(SOURCE_LAYER);
+    // userData.shadowOnly: 그림자 자리를 얻지 못하면 벽을 뚫고 새므로 아예 켜지 않는다
     this.sources.push({ light, room, slot: null, pos: new THREE.Vector3(), score: 0, shadow: light.castShadow });
   }
   remove(light) {
@@ -75,7 +85,7 @@ class LightPool {
     for (const kind of ['point', 'spot']) {
       const mine = active.filter((s) => (kind === 'spot' ? s.light.isSpotLight : s.light.isPointLight));
       const spill = take(kind, true, mine.filter((s) => s.light.castShadow));
-      const rest = [...mine.filter((s) => !s.light.castShadow), ...spill].sort((a, b) => a.score - b.score);
+      const rest = [...mine.filter((s) => !s.light.castShadow), ...spill.filter((s) => { if (s.light.userData.shadowOnly && s.slot) { s.slot.source = null; s.slot = null; } return !s.light.userData.shadowOnly; })].sort((a, b) => a.score - b.score);
       for (const s of take(kind, false, rest)) if (s.slot) { s.slot.source = null; s.slot = null; }
     }
     for (const slot of this.slots) {
@@ -244,13 +254,13 @@ export async function createEngine({
     if (!room || !room.id || !room.group) throw new Error('registerRoom: createRoom(ctx) 는 { id, group, ... } 를 돌려줘야 합니다');
     if (rooms.has(room.id)) unregisterRoom(room.id);
     room.colliders ??= []; room.interactables ??= []; room.lights ??= []; room.hideSpots ??= [];
-    if (!HOUSE.rooms[room.id]) console.warn(`[engine] '${room.id}' 는 공통 좌표에 없는 방 이름이라 항상 표시됩니다`);
+    if (!HOUSE.rooms[room.id] && !room.virtual) console.warn(`[engine] '${room.id}' 는 공통 좌표에 없는 방 이름이라 항상 표시됩니다`);
     room.colliders.forEach((c, i) => { if (!c?.isBox3) console.warn(`[engine] ${room.id}: colliders[${i}] 가 THREE.Box3 가 아닙니다`); });
     room.interactables.forEach((t) => { if (!t.id || !t.object) console.warn(`[engine] ${room.id}: interactable 에 id 와 object 가 필요합니다`, t); });
     scene.add(room.group);
     const found = new Set(room.lights); room.group.traverse((o) => { if (o.isLight) found.add(o); });
     for (const l of found) { if (!l.parent) room.group.add(l); pool.add(l, room.id); }
-    rooms.set(room.id, room); boxLists.push(room.colliders);
+    rooms.set(room.id, room); boxLists.push(room.colliders); guard(room, 'attach', engine);
     guard(room, 'setLoop', state.loop);
     refreshVisibility(true);
     return room;
@@ -366,17 +376,20 @@ export async function createEngine({
   let saveTimer = 0;
   const queueSave = () => { if (autosave && started) saveTimer = 0.6; };
   const saveNow = () => { if (autosave && started) state.save(); saveTimer = 0; };
+  // 회차를 시작하는 자리. 방 모듈이 spawns[회차] 로 정할 수 있다 (5회차의 길어진 거실)
+  function spawnOf(n = state.loop) { for (const r of rooms.values()) if (r.spawns?.[n]) return r.spawns[n]; return HOUSE.spawn; }
+  function toSpawn(n) { const s = spawnOf(n); player.teleport(s.x, s.z, s.yaw); state.player.room = 'living'; refreshVisibility(true); }
   function newGame({ loop = 1 } = {}) {
     state.clearSave(); state.reset(); shell.doors.forEach((d) => shell.setDoor(d.id, false));
-    const s = HOUSE.spawn; player.teleport(s.x, s.z, s.yaw); player.toggleFlashlight(true);
-    started = true; afterMove(); events.emit('loop:start', { n: loop });
+    toSpawn(1); player.toggleFlashlight(true);
+    started = true; afterMove(); events.emit('loop:start', { n: loop }); toSpawn(loop); // 회차가 벽을 바꾼 다음에 옮긴다
   }
   function loadGame() {
     const data = state.load(); if (!data) return false;
     const open = { ...state.doors }; shell.doors.forEach((d) => shell.setDoor(d.id, !!open[d.id]));
     const p = data.player || HOUSE.spawn, ok = Number.isFinite(p.x) && Number.isFinite(p.z) && roomAt(p.x, p.z);
-    if (ok) player.teleport(p.x, p.z, p.yaw || 0); else player.teleport(HOUSE.spawn.x, HOUSE.spawn.z, HOUSE.spawn.yaw);
-    started = true; afterMove(); events.emit('loop:start', { n: state.loop });
+    if (ok) player.teleport(p.x, p.z, p.yaw || 0); else toSpawn(1);
+    started = true; afterMove(); events.emit('loop:start', { n: state.loop }); if (!ok) toSpawn(state.loop);
     return true;
   }
   function afterMove() { state.player.room = roomAt(state.player.position.x, state.player.position.z, 0.12) || state.player.room; refreshVisibility(true); }
@@ -450,7 +463,7 @@ export async function createEngine({
     ctx, THREE, scene, camera, renderer, events, state, materials, shell, player, postfx, rooms, scaler, world, house: HOUSE,
     get quality() { return level; }, get target() { return target; }, get visibleRooms() { return visible; }, get running() { return running; },
     registerRoom, unregisterRoom, registerSystem, setQuality, interact, lineOfSight, roomAt,
-    startLoop: (n) => events.emit('loop:start', { n }),
+    startLoop: (n) => events.emit('loop:start', { n }), spawnOf, toSpawn,
     newGame, loadGame, saveGame: () => state.save(), hasSave: () => state.hasSave(),
     // 방에 속하지 않는 충돌 상자(귀신이 막는 길 등)
     colliders: extraBoxes,

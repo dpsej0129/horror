@@ -98,7 +98,7 @@ function createHallScene(ctx, engine) {
 export function createSystem(ctx, engine) {
   const { events, state } = ctx, { player, shell, camera } = engine, P = state.player, fx = screenFx(engine), flicker = createFlicker(ctx, engine), hall = createHallScene(ctx, engine);
   // 조명은 방에 속해야 켜지므로 이름만 있는 방으로 등록한다. 엔진이 "공통 좌표에 없는 방 이름"이라고 한 번 알리는 것은 정상이다
-  engine.registerRoom({ id: 'ghost_fx', group: hall.group, lights: [hall.light] });
+  engine.registerRoom({ id: 'ghost_fx', virtual: true, group: hall.group, lights: [hall.light] });
   let loop = 1, clock = 0, jumps = 0, lastJump = -99, sight = null, sightings = 0, sightWait = 20, caught = null, pop = null, turn = null, uiAgo = 9, shake = 0, freed = true;
   const calmScare = () => !!state.settings.reduceScares, sound = (id, p, extra) => events.emit('sound:play', { id, position: p ? new THREE.Vector3(p.x, p.y ?? 1.3, p.z) : null, ...extra });
   const ghost = () => engine.ghost, busy = () => state.uiOpen || player.frozen || uiAgo < 1.5;
@@ -172,7 +172,7 @@ export function createSystem(ctx, engine) {
       else { fx.set('catch', { vignette: 0.6*clamp(c.t/0.6), saturation: -0.5*clamp(c.t/0.8), fade: ease(clamp((c.t - 0.25)/1.1)) }); if (c.t > 1.45) next('dark'); }
     } else if (c.step === 'dark') {
       fx.set('catch', { fade: 1 }); if (!c.gone) { c.gone = true; g.dismiss({ fade: 0.01 }); sound('caught_dark'); }
-      if (c.reopened) next('back'); else if (c.t > 1.5) { if (g.restartOnCatch) { const s = engine.house.spawn; shell.doors.forEach((d) => shell.setDoor(d.id, false)); player.teleport(s.x, s.z, s.yaw); player.toggleFlashlight(true); const n = state.loop, keep = { jumps, lastJump, sightings }; caught = null; events.emit('loop:start', { n }); ({ jumps, lastJump, sightings } = keep); caught = c; } next('back'); }
+      if (c.reopened) next('back'); else if (c.t > 1.5) { if (g.restartOnCatch) { shell.doors.forEach((d) => shell.setDoor(d.id, false)); player.toggleFlashlight(true); const n = state.loop; engine.toSpawn(n); const keep = { jumps, lastJump, sightings }; caught = null; events.emit('loop:start', { n }); ({ jumps, lastJump, sightings } = keep); caught = c; } next('back'); }
     } else { fx.set('catch', { fade: 1 - ease(clamp(c.t/1.4)) }); if (c.t > 0.5 && !freed) { freed = true; player.frozen = false; } if (c.t > 1.4) { fx.set('catch', null); caught = null; } }
     function next(step) { c.step = step; c.t = 0; }
   }
