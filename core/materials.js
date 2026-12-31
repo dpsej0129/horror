@@ -646,7 +646,7 @@ export function createMaterials(renderer, { textureSize = 1024, anisotropy = 4 }
   const variants = [];
 
   const sizeOf = (def) => {
-    const px = Math.max(128, Math.min(maxSize, def.max || maxSize, base*(def.res || 1)));
+    const px = Math.max(def.min || 128, Math.min(maxSize, def.max || maxSize, base*(def.res || 1)));
     return Math.round(px);
   };
 

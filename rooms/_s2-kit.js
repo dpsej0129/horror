@@ -403,7 +403,7 @@ export function createKit(ctx) {
     return out;
   }
 
-  /* 벽 위에 덧씌우는 손상 */
+  /* 천장 위에 덧씌우는 손상. 벽지의 손상은 core/wallpaper.js 가 맡는다 */
   function ruinOverlay(level, flat = false) {
     const m = track(new THREE.MeshStandardMaterial({ roughness: 0.95, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
     m.name = 'ruin'; return applyRuin(THREE, m, { noiseMap: materials.noise, level, flat, overlay: true });
@@ -413,20 +413,6 @@ export function createKit(ctx) {
     const g = new THREE.PlaneGeometry(u1 - u0, y1 - y0, Math.max(1, Math.round((u1 - u0)/0.6)), 4), a = at + n*lift;
     if (axis === 'x') { g.rotateY(n > 0 ? Math.PI/2 : -Math.PI/2); g.translate(a, (y0 + y1)/2, (u0 + u1)/2); } else { if (n < 0) g.rotateY(Math.PI); g.translate((u0 + u1)/2, (y0 + y1)/2, a); }
     return materials.boxUV(g) ?? g;
-  }
-
-  // 벽에서 말려 떨어진 벽지 조각. 위쪽이 붙어 있고 아래로 늘어진다(side -1), 또는 옆으로 말린다
-  function flap(w, h, { curl = 1.7, seed = 1, n = [6, 12] } = {}) {
-    const g = new THREE.PlaneGeometry(w, h, ...n), P = g.attributes.position, r = random(seed*131 + 5), jag = r()*9, tw = r.range(-0.5, 0.5);
-    for (let i = 0; i < P.count; i++) {
-      const x = P.getX(i)/w, t = Math.max(0, 0.5 - P.getY(i)/h); // t: 위 0 -> 아래 1
-      const ang = curl*t**1.5*(1 + tw*x), R = h/Math.max(curl, 0.2);
-      const y = -Math.sin(Math.min(ang, 2.6))*R*0.86 - 0.02*t*h, z = (1 - Math.cos(ang))*R*0.62;
-      const taper = 1 - 0.55*t*t - 0.16*noise(t*5 + jag, x*2)*t;
-      P.setXYZ(i, x*w*taper + 0.10*w*noise(t*3 + jag, 3), y, z + 0.004 + 0.012*noise(x*4 + jag, t*4)*t);
-    }
-    const U = g.attributes.uv; for (let i = 0; i < U.count; i++) U.setXY(i, U.getX(i)*w + jag, U.getY(i)*h);
-    g.computeVertexNormals(); return g;
   }
 
   // 공용 재질을 밝히거나 물들인 복제본
@@ -506,7 +492,7 @@ export function createKit(ctx) {
 
   return {
     THREE, low, V, track, own, rbox, cushion, tube, lathe, post, extrude, sheet, crumple, drape, smoothNormals, merge, Parts, mat, phys, canvas, blots,
-    clock, clocks, scatter, ruinOverlay, wallQuad, flap, plank, PLANK, tinted, grime, mist, glow, boxOf,
+    clock, clocks, scatter, ruinOverlay, wallQuad, plank, PLANK, tinted, grime, mist, glow, boxOf,
     ruin: (material, o) => applyRuin(THREE, material, { noiseMap: materials.noise, ...o }),
     // group 안의 지오메트리와 이 도구가 만든 재질, 텍스처를 지운다. 공용 재질은 엔진이 정리한다
     dispose(group) { group.traverse((o) => { if (!o.userData.shared) o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); }); own.forEach((x) => x.dispose()); own.clear(); },

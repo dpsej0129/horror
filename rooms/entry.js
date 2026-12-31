@@ -196,7 +196,7 @@ export function createRoom(ctx) {
     Q('x', DOOR[0], 1, Z[0] - 0.01, FZ + 0.004, 0.10, HEAD, 0); Q('x', DOOR[1], -1, Z[0] - 0.01, FZ + 0.004, 0.10, HEAD, 0); { const g = new THREE.PlaneGeometry(DOOR[1] - DOOR[0], 0.064); g.rotateX(Math.PI/2); g.translate(3.3, HEAD, Z[0] + 0.022); p.add(wall, g, { c: 0.7 }); }
     p.add(wall, rbox(0.070, 0.115, 0.010, 0.003), { p: [4.02, 1.10, FZ + 0.006], c: 0.86 }); // 벽과 같은 색으로 칠해진 스위치
     Q('x', 2.6, 1, Z[1], -13.145, 0.09, 2.34, 0.004, [{ u: -13.55, y: 1.75, w: 0.04, h: 0.6, hinge: 0, side: -1 }]); Q('x', 4.0, -1, Z[1], -12.145, 0.09, 2.34, 0.004, [{ u: -13.35, y: 1.05, w: 0.045, h: 0.62, hinge: 0, side: 1 }, { u: -12.75, y: 1.9, w: 0.04, h: 0.40, hinge: 0, side: -1 }]);
-    dawn.add(...sheet.meshes(dawnPaper, { name: 'dawn_paper', coarse: kit.low }));
+    dawn.add(...sheet.meshes(dawnPaper, { name: 'dawn_paper', coarse: kit.low, front: true }));
     for (const [x, n, a, b] of [[2.6, 1, Z[1], -13.145], [4.0, -1, Z[1], -12.145]]) p.add(wood, rbox(0.044, 0.152, b - a, 0.005), { p: [x + n*0.022, 0.076, (a + b)/2], c: (q, y) => 0.62 + 0.35*smooth(-0.06, 0.06, y) });
     p.add(wood, rbox(1.40, 0.020, 0.135, 0.006), { p: [3.3, 0.031, -14.215], c: (x, y, z) => 0.70 + 0.30*fbm(x*6, y*9, z*22, 3) }); // 문턱
     { // 타일 걸레받이: 잿빛 타일을 한 줄로 두른다

@@ -11,7 +11,7 @@ const DOHYUN_DOOR = { x: 2.6, y: 1.2, z: -12.6 };
 
 /* 회차별 상태 */
 const LOOPS = {
-  //    스탠드 밝기, 색, 갓 기울기  벽 손상   시계  들뜬 벽지  창빛   안개   사진 기울기
+  //    스탠드 밝기, 색, 갓 기울기  벽 손상   시계  창빛   안개   사진 기울기
   1: { lamp: 1.00, warm: 0xffc68c, tilt: 0,    ruin: 0.00, clocks: 0,  cold: 0.0, mist: 0,    photo: 0.018, planks: 0 },
   2: { lamp: 0.72, warm: 0xffb478, tilt: 0.05, ruin: 0.22, clocks: 2,  cold: 0.5, mist: 0.10, photo: 0.075, planks: 0 },
   3: { lamp: 0.44, warm: 0xff9455, tilt: 0.16, ruin: 0.46, clocks: 8,  cold: 1.1, mist: 0.20, photo: 0.17,  planks: 7 },

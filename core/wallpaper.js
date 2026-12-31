@@ -146,16 +146,16 @@ vec2 fields(vec2 uv, vec2 m, out vec4 A){
   float t = fbm1(q, ivec2(17, 4), 5, 5)*0.80 + ridge(q, ivec2(44, 9), 3, 29)*0.16;
   t += 0.21*seam + 0.15*smoothstep(1.60, 2.40, m.y) + 0.10*smoothstep(0.55, 0.0, m.y) - 0.03;
   // 물 자국: 천장에서 구름처럼 번진 것과 줄지어 흘러내린 것. 같은 값의 줄이 마른 테두리가 된다
-  float depth = 2.4 - m.y, cloud = fbm1(q, ivec2(15, 5), 5, 41), wob = fbm(uv, ivec2(150, 9), 3, 47);
+  float depth = 2.4 - m.y, cloud = fbm1(q, ivec2(15, 5), 4, 41), wob = fbm(uv, ivec2(150, 9), 2, 47);
   float sway = uv.x + 0.0026*fbm(uv, ivec2(34, 7), 3, 51), run1 = fbm1(vec2(sway, 0.2), ivec2(58, 1), 4, 53), reach = fbm1(vec2(uv.x, 0.6), ivec2(13, 1), 3, 59);
   float w1 = cloud*0.95 + 0.34 - depth*0.62, w2 = 0.02 + 1.22*run1 + 0.60*(reach - 0.5) - depth*(0.22 + 0.30*fbm1(vec2(uv.x, 0.3), ivec2(40, 1), 2, 67)) + 0.10*(cloud - 0.5);
-  float pool = fbm1(q + 0.31, ivec2(20, 6), 5, 71) - 0.16;                       // 벽 가운데의 묵은 얼룩
+  float pool = fbm1(q + 0.31, ivec2(20, 6), 4, 71) - 0.16;                       // 벽 가운데의 묵은 얼룩
   float w = max(max(w1, w2), pool) + 0.05*wob;
   // 곰팡이: 바닥에서 들쭉날쭉 타고 오르고, 구석진 자리에 무리 지어 앉는다
   float climb = 0.07 + 0.62*pow(fbm1(vec2(uv.x, 0.1), ivec2(24, 1), 4, 83), 1.7) + 0.22*pow(fbm1(vec2(uv.x, 0.7), ivec2(120, 1), 3, 89), 2.0);
   float mo = 1.0 - m.y/max(climb, 0.02)*0.5, colony = fbm1(q + 0.17, ivec2(26, 8), 5, 97)*1.02 - 0.12 + 0.10*smoothstep(1.9, 2.4, m.y);
-  mo = max(mo, colony) + 0.40*fbm(uv, ivec2(210, 26), 3, 101) + 0.22*fbm(uv, ivec2(420, 120), 2, 104);
-  float fadeF = fbm1(q, ivec2(21, 7), 6, 107);
+  mo = max(mo, colony) + 0.40*fbm(uv, ivec2(210, 26), 2, 101) + 0.20*fbm(uv, ivec2(420, 120), 1, 104);
+  float fadeF = fbm1(q, ivec2(21, 7), 5, 107);
   A = vec4(t, w*0.62, mo*0.72, fadeF);
   // 들뜸: 풀이 떨어져 완만하게 운 자리, 가는 주름, 젖었던 곳의 잔물결, 작은 공기 방울
   float crease = smoothstep(0.952, 1.0, 1.0 - abs(gn((uv + vec2(0.012, 0.02)*vec2(fbm(uv, ivec2(20, 7), 2, 113), 0.0))*vec2(18, 9), ivec2(18, 9), 109)))*smoothstep(0.50, 0.70, fbm1(uv, ivec2(12, 5), 2, 119));
@@ -177,8 +177,8 @@ export const WALLPAPER_DEFS = {
   wallpaperBead: { desc: '가는 줄과 작은 꽃 벽지 (도현의 방). 이음매 53cm', size: [ROLL*2, H], res: 1, tall: 2, max: 1536, normal: 1, seed: 7, print: true, glsl: print('wallpaperBead', PATTERN_BEAD, [0.745, 0.728, 0.665], [0.700, 0.680, 0.605]) },
 };
 export const WALLPAPER_LAYERS = {
-  wallpaperFiber: { size: [FIBER, FIBER], res: 1, max: 1024, aniso: 4, normal: 1, glsl: FIBERS },
-  wallpaperAge: { size: AGE, res: 2, tall: 0.5, max: 3072, aniso: 2, normal: 1, age: true, glsl: AGEING },
+  wallpaperFiber: { size: [FIBER, FIBER], res: 0.75, min: 512, max: 1024, aniso: 4, normal: 1, glsl: FIBERS },
+  wallpaperAge: { size: AGE, res: 1.5, tall: 0.5, min: 1024, max: 3072, aniso: 2, normal: 1, age: true, glsl: AGEING },
 };
 
 // 굽기 두 번째 단계: 섬유는 [기울기, 밝기, AO] 한 장으로, 낡은 흔적은 값과 기울기 두 장으로 정리한다.
@@ -454,9 +454,9 @@ export class WallSheet {
     g.setIndex(this.i); g.computeBoundingSphere(); g.computeBoundingBox(); return g;
   }
   // 벽 한 장과, 같은 때 나타나는 종이 조각끼리 묶은 메시들. look 은 createWallpaper().look(방)
-  meshes(look, { name = 'paper', coarse = false, material = {} } = {}) {
+  meshes(look, { name = 'paper', coarse = false, front = false, material = {} } = {}) { // front: 골격의 벽 바로 앞을 덮는 벽. 먼저 그려 뒤의 벽을 칠하지 않게 한다
     const out = [], add = (g, m, tag) => { const o = new THREE.Mesh(g, m); o.name = `${name}|${tag}`; o.receiveShadow = true; o.matrixAutoUpdate = false; o.matrixWorldNeedsUpdate = true; out.push(o); return o; };
-    if (!this.empty) add(this.build(), look.material(material), 'wall');
+    if (!this.empty) add(this.build(), look.material(material), 'wall').renderOrder = front ? -1 : 0;
     const groups = new Map(); for (const c of this.curls) { if (!groups.has(c.from)) groups.set(c.from, []); groups.get(c.from).push(c); }
     for (const [from, list] of groups) { const g = mergeSheets(list.map((c) => onWall(paperCurl({ ...c.shape, ...(coarse ? { nx: 5, ny: 13 } : {}) }), c.place))); look.curl(add(g, look.material({ ...material, kind: 'curl' }), 'peel'), from).castShadow = true; }
     return out;

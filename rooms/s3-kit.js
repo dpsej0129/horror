@@ -366,17 +366,6 @@ export function createKit(ctx, { seed = 1, beyond = '' } = {}) {
     return geometry(p, null, uv, idx);
   }
 
-  // 벽지가 말려 일어난 조각. 앞면(+z)이 방 안쪽을 보는 로컬 좌표. dir: 말리는 방향(1 오른쪽, -1 왼쪽)
-  function peel(w, h, { curl: turn = 2.4, dir = 1, nx = 6, ny = 10, jag = 0.12 } = {}) {
-    const p = [], uv = [], c = [], idx = [], W = nx + 1, ph = rnd()*9;
-    for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
-      const a = i/nx, v = j/ny, k = Math.max(0.03, Math.sin(Math.PI*Math.min(1, v*1.12))**0.75*(0.72 + 0.28*Math.sin(v*13 + ph))), an = a*turn*k, R = w/turn/k;
-      p.push(dir*(R*Math.sin(an) + jag*w*Math.sin(v*31 + ph)*a), (v - 0.5)*h + 0.012*a*Math.sin(v*17 + ph), 0.002 + R*(1 - Math.cos(an))*0.8); uv.push(a*w, v*h); const s = 0.62 + 0.5*a; c.push(s, s, s);
-    }
-    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const q = j*W + i; dir > 0 ? idx.push(q, q + 1, q + W + 1, q, q + W + 1, q + W) : idx.push(q, q + W + 1, q + 1, q, q + W, q + W + 1); }
-    const g = geometry(p, null, uv, idx); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); return g;
-  }
-
   /* 얇은 물체의 그림자. 엔진의 그림자는 3cm 보다 얇은 틈을 못 잡으므로 정해진 광원에서 비춘 자리를 어두운 판으로 깐다. */
   let shade = null;
   function shadowMaterial() {
@@ -429,7 +418,7 @@ export function createKit(ctx, { seed = 1, beyond = '' } = {}) {
   return {
     THREE, low, high, age, clock, rnd, ran, own, Batch, batch: () => new Batch(),
     rbox, lathe, cyl, ball, bend, curve, pipe, sheet, loft, oval, geometry, wallPanel,
-    aged, patch, shiny, glow, wallMaterial, tile, wood, mould, peel, castQuad, contact, shadowMaterial, canvas, box3, linear, keep,
+    aged, patch, shiny, glow, wallMaterial, tile, wood, mould, castQuad, contact, shadowMaterial, canvas, box3, linear, keep,
     mat(params) { const m = new THREE.MeshStandardMaterial({ vertexColors: true, ...params }); own.push(m); return m; },
     dispose(group) { group.traverse((o) => o.geometry?.dispose()); own.forEach((o) => o.dispose()); },
   };
