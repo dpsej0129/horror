@@ -787,7 +787,7 @@ export function createShell(ctx, { surfaces = {}, hallFixtures = true, detail = 
       B(u0 + JAMB, y1 - st, da, u1 - JAMB, y1 - JAMB, db, { c: 0.7 });
       doors.push(makeDoor(o, { openAngle: o.swing ? THREE.MathUtils.degToRad(o.swing) : OPEN_ANGLE, pivot, leaf, w, h, t, hinge, closed, openDir, phi0, cross, sign }));
     }
-    for (const m of batch.meshes(shellMat)) g.add(m);
+    for (const m of batch.meshes(shellMat, { cast: !o.iron })) g.add(m); // 문틀도 그림자를 드리워야 문짝과 벽 사이의 5cm 틈으로 빛이 새지 않는다. 현관문은 결말의 새벽빛을 가리므로 뺀다
   }
 
   // 현관문 밖 계단참: 열렸을 때만 보인다

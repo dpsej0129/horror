@@ -132,7 +132,8 @@ class LightPool {
       if (!s.light.visible || !(s.light.intensity > 0.001) || HOUSE.rooms[s.room] && !visible.has(s.room)) continue;
       let on = true; for (let p = s.light.parent; on && p; p = p.parent) on = p.visible;
       if (!on) continue;
-      s.on = true; s.kind = B.kind(s); s.light.userData.baked = !!s.kind; s.score = s.pos.distanceTo(eye) - (s.light.distance || 12)*0.6 - (s.room === room ? 3 : 0) - (s.slot ? 0.8 : 0) - Math.min(3, s.light.intensity*0.3);
+      s.on = true; s.kind = B.kind(s); s.light.userData.baked = !!s.kind; if (s.kind === 'baked' && s.room !== room) continue; // 번들거림은 그림자가 없어 벽을 넘으므로 지금 있는 방의 것만
+      s.score = s.pos.distanceTo(eye) - (s.light.distance || 12)*0.6 - (s.room === room ? 3 : 0) - (s.slot ? 0.8 : 0) - Math.min(3, s.light.intensity*0.3);
       if (s.light.isSpotLight) continue; // 구운 조명과 함께 쓰는 집중광 자리는 없다
       if (s.kind === 'main' || !s.kind && s.light.castShadow) { if (s.kind && s.room !== room && !openLinked(s.room, room)) s.score -= 1.5; big.push(s); } // 열린 문 너머의 빛은 구운 자료에 없으므로 먼저 켠다
       else { s.score -= !s.kind ? 100 + 8*Math.min(3, s.light.intensity) : s.light.userData.sheen ?? 0; small.push(s); } // sheen: 마루에 비치는 번들거림이 중요한 조명

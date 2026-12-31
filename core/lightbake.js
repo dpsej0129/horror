@@ -12,6 +12,8 @@ const REAL_IN = { seoyeon: 0.55 }; // 창살 그림자가 침대에 또렷하게
 const GAMMA = 2.6;              // 그림에 담을 때의 감마. 어두운 쪽을 촘촘하게 담는다
 const ROOMS = 10;               // 셰이더 배열의 길이: 방 아홉과, 현관 불이 닿는 복도 끝
 const NEAR = 0.032;             // 벽면에서 이만큼 안에 있는 면은 벽의 라이트맵을 쓴다
+const BLEND = 0.35;             // 복도를 둘로 나눠 구운 경계에서 이만큼씩 양쪽을 섞는다(m)
+const WIDE = 0.09;              // 문이 선 벽 두께는 복도로 본다(m). 방으로 보면 닫힌 문의 틈이 방 빛으로 반짝인다
 const FADE = 0.35;              // 주광원 자리가 바뀔 때 실시간 몫을 옮기는 시간(초)
 export { GAMMA, NEAR };
 
@@ -19,12 +21,12 @@ export { GAMMA, NEAR };
 
 const U = {
   uHbWall: { value: null }, uHbVol: { value: null }, uHbDir: { value: null },
-  uHb: { value: new Float32Array(ROOMS*5*4) }, uHbGrid: { value: new Float32Array(2*4) },
+  uHb: { value: new Float32Array(ROOMS*5*4) }, uHbMore: { value: new Float32Array(2*4) }, uHbGrid: { value: new Float32Array(2*4) },
   uHbBox: { value: new Float32Array(ROOMS*3*4) }, uHbRect: { value: new Float32Array(ROOMS*6*4) },
 };
 let installed = false;
 // 방 하나를 둘로 나눠 구운 곳(복도와, 현관 불이 닿는 복도 끝). 벽 하나가 두 쪽에 걸치므로 픽셀마다 고른다
-const split = (rooms, set) => { const id = rooms.find((k) => set.rooms[k].home && set.rooms[k].home !== k); return { half: rooms.indexOf(id), whole: rooms.indexOf(set.rooms[id]?.home), z: (set.rooms[id]?.hi[2] ?? -99).toFixed(3) }; };
+const split = (rooms, set) => { const id = rooms.find((k) => set.rooms[k].home && set.rooms[k].home !== k); const w = set.rooms[set.rooms[id]?.home], h = set.rooms[id], n = (v) => v.toFixed(3); return { half: rooms.indexOf(id), whole: rooms.indexOf(h?.home), z: n(h?.hi[2] ?? -99), x0: n(w ? w.lo[0] - WIDE : 1e3), x1: n(w ? w.hi[0] + WIDE : 1e3), z0: n(h?.lo[2] ?? 1e3), z1: n(w?.hi[2] ?? 1e3) }; };
 
 const VERT_PARS = ({ half, whole }) => /* glsl */`
 #ifdef STANDARD
@@ -48,32 +50,45 @@ const VERT = /* glsl */`
   homeSurface( cameraPosition + mvPosition.xyz*mat3( viewMatrix ), normalize( transformedNormal*mat3( viewMatrix ) ) );
 #endif
 `;
-const FRAG_PARS = ({ half, whole, z }) => /* glsl */`
+const FRAG_PARS = ({ half, whole, z, x0, x1, z0, z1 }) => /* glsl */`
 #define HOME_BAKED
 flat varying int vHbRoom; flat varying int vHbFace; flat varying vec4 vHbRect; flat varying vec2 vHbHalf; varying float vHbOn;
 uniform sampler2D uHbWall; uniform highp sampler3D uHbVol; uniform mediump sampler3D uHbDir;
-uniform vec4 uHb[ ${ROOMS*5} ]; uniform vec4 uHbGrid[ 2 ];
+uniform vec4 uHb[ ${ROOMS*5} ]; uniform vec4 uHbMore[ 2 ]; uniform vec4 uHbGrid[ 2 ];
 vec3 homeAt() { return cameraPosition - vViewPosition*mat3( viewMatrix ); }
-bool homeHalf( const in vec3 p ) { return vHbRoom == ${whole} && p.z < ${z}; }
+// 이 픽셀의 방. 문틀처럼 벽 두께에 걸친 면은 삼각형 하나가 두 방에 닿으므로 픽셀의 자리로 다시 고른다
+int homeRoom( const in vec3 p ) { bool here = vHbRoom == ${whole} || vHbOn < 0.999 && p.x > ${x0} && p.x < ${x1} && p.z > ${z0} && p.z < ${z1}; return here ? ( p.z < ${z} ? ${half} : ${whole} ) : vHbRoom; }
+// 점광원 하나의 확산광. lamp: 자리와 닿는 거리
+float homeLamp( const in vec4 lamp, const in float decay, const in vec3 p, const in vec3 n ) {
+  vec3 v = lamp.xyz - p; float dist = max( length( v ), 1e-3 ), fall = 1.0/max( pow( dist, decay ), 0.01 );
+  if ( lamp.w > 0.0 ) { float c = dist/lamp.w; c *= c; fall *= pow2( saturate( 1.0 - c*c ) ); }
+  return fall*max( dot( n, v ), 0.0 )/dist;
+}
 // 구운 빛. n 은 요철까지 들어간 월드 법선
-vec3 homeLight( const in vec3 n ) {
-  vec3 p = homeAt(); bool other = homeHalf( p ); int k = ( other ? ${half} : vHbRoom )*5; vec4 bs = uHb[ k ], mc = uHb[ k + 1 ], mp = uHb[ k + 2 ], lo = uHb[ k + 3 ], hi = uHb[ k + 4 ];
+vec3 homeRead( const in int room, const in vec3 at, const in vec3 p, const in vec3 n ) {
+  int k = room*5; vec4 bs = uHb[ k ], mc = uHb[ k + 1 ], mp = uHb[ k + 2 ], lo = uHb[ k + 3 ], hi = uHb[ k + 4 ];
   vec4 L;
-  if ( vHbOn > 0.999 ) L = textureLod( uHbWall, vHbRect.xy + ( vHbFace < 2 ? p.xz : vHbFace < 4 ? p.zy : p.xy )*vHbRect.zw + ( other ? vHbHalf : vec2( 0.0 ) ), 0.0 ); // 자리는 픽셀마다 구한다: 두 방에 걸친 삼각형에서 좌표가 섞이지 않게
+  if ( vHbOn > 0.999 ) L = textureLod( uHbWall, vHbRect.xy + ( vHbFace < 2 ? at.xz : vHbFace < 4 ? at.zy : at.xy )*vHbRect.zw + ( room == ${half} ? vHbHalf : vec2( 0.0 ) ), 0.0 ); // 자리는 픽셀마다 구한다: 두 방에 걸친 삼각형에서 좌표가 섞이지 않게
   else {
-    vec3 s = ( clamp( p + n*uHbGrid[ 1 ].w, lo.xyz, hi.xyz ) - uHbGrid[ 0 ].xyz )*uHbGrid[ 1 ].xyz;
+    vec3 s = ( clamp( at + n*uHbGrid[ 1 ].w, lo.xyz, hi.xyz ) - uHbGrid[ 0 ].xyz )*uHbGrid[ 1 ].xyz;
     L = textureLod( uHbVol, s, 0.0 ); vec3 d = textureLod( uHbDir, s, 0.0 ).xyz*2.0 - 1.0;
     // 방향이 있는 간접광을 법선에 맞게 편다 (Geomerics 의 비선형 L1)
     float m = min( length( d ), 0.98 ), q = max( 0.5 + 0.5*dot( n, d )/max( m, 1e-3 ), 1e-3 ), e = 1.0 + 2.0*m, a = ( 1.0 - m )/( 1.0 + m );
     L.rgb *= a + ( 1.0 - a )*( e + 1.0 )*pow( q, e );
   }
-  if ( mc.w < 0.0 ) L.a = 1.0; // 자리를 못 얻은 동적 조명을 대신 켠 것. 가림을 구운 자료가 없다
-  vec3 v = mp.xyz - p; float dist = max( length( v ), 1e-3 );
-  float fall = 1.0/max( pow( dist, abs( mc.w ) ), 0.01 ); if ( mp.w > 0.0 ) { float c = dist/mp.w; c *= c; fall *= pow2( saturate( 1.0 - c*c ) ); }
-  return L.rgb*bs.rgb + mc.rgb*( L.a*fall*max( dot( n, v ), 0.0 )/dist );
+  return L.rgb*bs.rgb + mc.rgb*( L.a*homeLamp( mp, mc.w, p, n ) );
+}
+vec3 homeLight( const in vec3 n ) {
+  vec3 p = homeAt(); int room = homeRoom( p ); vec3 sum = homeRead( room, p, p, n );
+  if ( room == ${half} || room == ${whole} ) { // 복도를 둘로 나눠 구운 경계는 양쪽을 섞어 이음새가 보이지 않게 한다
+    float e = p.z - ( ${z} ), w = 0.5 - 0.5*abs( e )/${BLEND.toFixed(2)};
+    if ( w > 0.0 ) sum = mix( sum, homeRead( room == ${half} ? ${whole} : ${half}, vec3( p.xy, ${z} - sign( e )*0.02 ), p, n ), w );
+  }
+  if ( uHbMore[ 0 ].w > 0.0 ) sum += uHbMore[ 0 ].rgb*homeLamp( uHbMore[ 1 ], uHbMore[ 0 ].w, p, n ); // 실시간 자리를 못 얻은 동적 조명 하나
+  return sum;
 }
 // 실시간 점광원이 이 방의 바탕색에 주는 몫. 이미 구운 빛은 빼고 번들거림만 남긴다
-float homeShare( const in int slot ) { int k = ( homeHalf( homeAt() ) ? ${half} : vHbRoom )*5; return slot < NUM_POINT_LIGHT_SHADOWS ? ( slot == 0 ? uHb[ k + 3 ].w : uHb[ k + 4 ].w ) : uHbGrid[ 0 ].w; }
+float homeShare( const in int slot ) { int k = homeRoom( homeAt() )*5; return slot < NUM_POINT_LIGHT_SHADOWS ? ( slot == 0 ? uHb[ k + 3 ].w : uHb[ k + 4 ].w ) : uHbGrid[ 0 ].w; }
 `;
 
 // 재질을 만들기 전에 한 번 부른다. 모든 MeshStandardMaterial 이 구운 빛을 읽게 된다
@@ -140,10 +155,9 @@ export async function createBakedLight(renderer, data) {
   function use(n) {
     loop = n; const k = n === 5 && data.sets[5] ? 5 : 1; if (k === key) return; key = k; set = data.sets[k]; const t = made.get(k), G = U.uHbGrid.value, { origin, cell } = set.vol, [W, H, ...N] = T.size, fw = t.wB.width/W, fh = t.wB.height/H; T.load(t);
     G.set(origin, 0); G.set([1/(N[0]*cell[0]), 1/(N[1]*cell[1]), 1/(N[2]*cell[2]), cell[0]*0.6], 4);
-    data.rooms.forEach((id, i) => { const r = set.rooms[id], cut = data.rooms.map((k) => set.rooms[k]).find((q, j) => j !== i && q.home === id), away = r.home && r.home !== id ? 1e5 : 0; const wide = cut ? 0.09 : 0; U.uHbBox.value.set([r.lo[0] + away - wide, 0, cut ? cut.lo[2] : r.lo[2], r.near ?? NEAR, r.hi[0] + away + wide, 0, r.hi[2], 0, ...r.planes], i*12); U.uHbRect.value.set(r.rects.flatMap(([a, b, c, d]) => [a*fw, b*fh, c*fw, d*fh]), i*24); U.uHb.value.set(r.clampLo, i*20 + 12); U.uHb.value.set(r.clampHi, i*20 + 16); });
+    data.rooms.forEach((id, i) => { const r = set.rooms[id], cut = data.rooms.map((k) => set.rooms[k]).find((q, j) => j !== i && q.home === id), away = r.home && r.home !== id ? 1e5 : 0; const wide = cut ? WIDE : 0; U.uHbBox.value.set([r.lo[0] + away - wide, 0, cut ? cut.lo[2] : r.lo[2], r.near ?? NEAR, r.hi[0] + away + wide, 0, r.hi[2], 0, ...r.planes], i*12); U.uHbRect.value.set(r.rects.flatMap(([a, b, c, d]) => [a*fw, b*fh, c*fw, d*fh]), i*24); U.uHb.value.set(r.clampLo, i*20 + 12); U.uHb.value.set(r.clampHi, i*20 + 16); });
     served.clear();
   }
-  // wide: 문이 선 벽 두께는 복도로 본다. 방으로 보면 닫힌 문의 틈이 방 빛으로 반짝인다
   use(1);
 
   return {
@@ -152,7 +166,6 @@ export async function createBakedLight(renderer, data) {
     kind(source) { const r = set.rooms[source.room]; if (!r) return null; return r.main === source.key ? 'main' : set.loops[loop]?.[source.room]?.lights[source.key] ? 'baked' : null; },
     served: (source) => served.get(source.key) ?? 0,
     serve(source, v) { served.set(source.key, v); }, FADE,
-    // slots.extra: 자리를 얻지 못한 동적 조명(엔딩의 새벽빛은 셋이다). 주광원이 꺼진 방에서는 주광원의 계산을 빌려 켠다
     // 조명의 지금 세기로 구운 빛의 배율을 정한다. 깜빡임, 정전, 회차별 색이 모두 여기로 들어온다
     update(byKey, slots, linked) {
       const A = U.uHb.value;
@@ -160,12 +173,14 @@ export async function createBakedLight(renderer, data) {
         const r = set.rooms[id], L = set.loops[loop]?.[id], o = i*20; if (!L) { if (!missing.has(id)) { missing.add(id); console.warn(`[lightbake] ${id}: 구운 자료가 없습니다`); } return; }
         let k = L.env; for (const name in L.lights) { const [I0, w] = L.lights[name], s = byKey.get(name); if (s && I0 > 0) k += w*(s.light.visible ? s.light.intensity : 0)/I0; else if (!s) k += w; }
         A[o] = L.tint[0]*k; A[o + 1] = L.tint[1]*k; A[o + 2] = L.tint[2]*k;
-        const own = byKey.get(r.main), dark = slots.extra && !(own?.on), m = dark ? slots.extra : own, l = m?.light, part = REAL_IN[m?.room] ?? REAL, real = dark ? 1 : 1 - part*(served.get(r.main) ?? 0);
-        if (l) { const v = (l.visible ? l.intensity : 0)*real; A[o + 4] = l.color.r*v; A[o + 5] = l.color.g*v; A[o + 6] = l.color.b*v; A[o + 7] = dark ? -Math.max(l.decay, 1e-3) : l.decay; A[o + 8] = m.pos.x; A[o + 9] = m.pos.y; A[o + 10] = m.pos.z; A[o + 11] = l.distance; } else A[o + 4] = A[o + 5] = A[o + 6] = 0;
+        const m = byKey.get(r.main), l = m?.light, part = REAL_IN[m?.room] ?? REAL, real = 1 - part*(served.get(r.main) ?? 0);
+        if (l) { const v = (l.visible ? l.intensity : 0)*real; A[o + 4] = l.color.r*v; A[o + 5] = l.color.g*v; A[o + 6] = l.color.b*v; A[o + 7] = l.decay; A[o + 8] = m.pos.x; A[o + 9] = m.pos.y; A[o + 10] = m.pos.z; A[o + 11] = l.distance; } else A[o + 4] = A[o + 5] = A[o + 6] = 0;
         // 실시간 그림자 조명의 확산광 몫: 자기 방은 REAL, 문 없이 이어진 방은 이미 구웠으니 0, 문 너머는 온전히
         for (let j = 0; j < 2; j++) { const s = slots.shadow[j]; A[o + 15 + j*4] = !s || !s.baked ? 1 : s.key === r.main ? part : linked(s.room, r.home) ? 0 : 1; }
       });
       U.uHbGrid.value[3] = slots.point?.baked ? 0 : 1;
+      // 실시간 자리는 하나뿐인데 동적 조명이 더 있을 때(옷장 속, 엔딩의 새벽빛) 확산광만 셰이더에서 더한다. 없으면 계산도 하지 않는다
+      const M = U.uHbMore.value, x = slots.extra; if (x) { const { color: c, intensity: v, decay, distance } = x.light; M.set([c.r*v, c.g*v, c.b*v, Math.max(decay, 1e-3), x.pos.x, x.pos.y, x.pos.z, distance]); } else M[3] = 0;
     },
     dispose() { T.dispose(); made.forEach((t) => [t.wB, t.wV, t.vB, t.vV, t.vD].forEach((b) => b.close())); },
   };

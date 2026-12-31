@@ -16,12 +16,12 @@ const MAIN = {                                                        // 방마�
   5: { living: 'living:moon', kitchen: 'kitchen:#0', hall: 'hall:hallRed', jihun: 'jihun:jihun_lamp', dohyun: 'dohyun:dohyun_dim', bath: 'bath:#0', board: 'board:#0', seoyeon: 'seoyeon:seoyeon_moon', entry: 'entry:entryLamp', hallEnd: 'entry:entryLamp' },
 };
 const END = -13.0;                                                    // 현관 센서등이 닿는 복도 끝(hallEnd)은 따로 다룬다. 켜지고 꺼질 때 복도도 함께 밝아지게
-const LIVE = /chink|patch|dawn/;                                      // 굽지 않는 조명: 숨었을 때와 엔딩에만 켜진다
+const LIVE = /chink|patch|dawn|fridge/;                               // 굽지 않는 조명: 숨었을 때와 엔딩에만 켜지는 것, 얇은 문짝 너머로 번지면 안 되는 냉장고 속 등
 const RADIUS = { lampBeam: 0.06, moon: 0.10, seoyeon_moon: 0.018, entryLamp: 0.07 }; // 주광원의 크기. 클수록 그림자가 부드럽다
 // 예전 엔진이 방마다 다르게 주던 주변광의 비율 [벽과 천장, 바닥, 가구]
 const AMBIENT = { hall: [0.32, 0.32, 0.32], hallEnd: [0.32, 0.32, 0.32], entry: [0.32, 0.32, 0.32], dohyun: [0.42, 0.28, 0.28], seoyeon: [0.72, 0.60, 0.60] };
 // 목표 이미지에 맞춘 값
-const GAIN = { hall: 1.10, hallEnd: 0.95, entry: 0.85, jihun: 0.90, kitchen: 0.90, bath: 0.78 }; // 구운 빛(B)의 방별 배율
+const GAIN = { hall: [1.35, 1.10], hallEnd: [1.05, 0.95], entry: [0.85, 0.85], jihun: [0.82, 1.05], kitchen: [0.90, 0.90], bath: [0.78, 0.78] }; // 구운 빛(B)의 방별 배율 [1~4회차, 5회차]
 const BOUNCE = { hall: 0.7, hallEnd: 0.25, entry: 0.2 };              // 되튄 빛의 몫. 없으면 예전 화면의 평균에 맞춘 값
 const SOFT = { seoyeon: 0.30, living: 1.30 };                         // 가구가 받는 되튄 빛은 이만큼만. 창을 등진 옷장이 붉게 뜨지 않게
 const CLOSET = 1.2;                                                   // 옷장 속에 남기는 주변광
@@ -176,7 +176,7 @@ async function bakeSet(key, engine, crew, shots, nominal, average) {
     const total = [0, 1, 2].map((c) => s.env[c]*(1 + kappa[c])), mine = {}; lights.forEach((l, k) => { const p = power(n, k), own = mainOf[r] === k, w = [0, 1, 2].map((c) => p[c]*((own ? 0 : 1) + kappa[c])); for (let c = 0; c < 3; c++) total[c] += w[c]; if (lum(w) > 0) mine[l.key] = [lamp(l, n).intensity, w]; });
     const L = lum(total); let rest = 1; for (const k in mine) { const share = lum(mine[k][1])/L; if (share < 0.004 && !k.startsWith(`${id}:`)) { delete mine[k]; continue; } mine[k][1] = +share.toFixed(4); mine[k][0] = +mine[k][0].toFixed(4); rest -= share; }
     for (const l of lights) if (l.room === r && !mine[l.key] && lamp(l, n)) mine[l.key] = [+lamp(l, n).intensity.toFixed(4), 0];
-    table[n][id] = { tint: total.map((v, c) => v/Math.max(at0[c], 1e-9)*(GAIN[id] ?? 1)), env: +Math.max(0, rest).toFixed(4), lights: mine };
+    table[n][id] = { tint: total.map((v, c) => v/Math.max(at0[c], 1e-9)*(GAIN[id]?.[key === 5 ? 1 : 0] ?? 1)), env: +Math.max(0, rest).toFixed(4), lights: mine };
   }); }
 
   /* 5. 그림으로 담는다: 빈 칸을 이웃으로 메우고, 방마다 밝기를 맞춰 8비트로 */
