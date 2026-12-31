@@ -263,10 +263,10 @@ export function createKit(ctx, { seed = 1, beyond = '' } = {}) {
 
   // 낡은 아이보리 벽지: 물 얼룩, 흘러내린 자국, 이음매, 찢긴 자리. 골격 벽 바로 앞에 얇게 덧댄다.
   // tint 는 sRGB 색, torn 찢김, mold 곰팡이, stain 얼룩의 세기, extra 는 덧붙일 셰이더
-  function wallMaterial({ tint = 0xa89c80, torn = 0.5, mold = 0.6, stain = 1, flake = 0, flakeLess = '0.0', flakeK = 1, extra = '' } = {}) {
+  function wallMaterial({ tint = 0xa89c80, torn = 0.5, mold = 0.6, stain = 1, flake = 0, flakeLess = '0.0', flakeK = 1, extra = '', emissive = '' } = {}) {
     const m = new THREE.MeshStandardMaterial({ color: tint, roughness: 0.93 }); own.push(m);
     return patch(m, {
-      head: flake ? 'float kFl(vec2 p) { return texture2D(uKNoise, p*vec2(0.83, 0.47) + 0.37).g*0.52 + texture2D(uKNoise, mat2(0.966, 0.259, -0.259, 0.966)*p*vec2(2.9, 1.7) + 0.11).r*0.30 + texture2D(uKNoise, p*vec2(9.1, 6.7)).b*0.18; }' : '',
+      head: (emissive ? 'uniform float uGlow; ' : '') + (flake ? 'float kFl(vec2 p) { return texture2D(uKNoise, p*vec2(0.83, 0.47) + 0.37).g*0.52 + texture2D(uKNoise, mat2(0.966, 0.259, -0.259, 0.966)*p*vec2(2.9, 1.7) + 0.11).r*0.30 + texture2D(uKNoise, p*vec2(9.1, 6.7)).b*0.18; }' : ''),
       color: /* glsl */`
         vec4 wA = texture2D(uKNoise, ku*vec2(0.17, 0.15) + 0.23), wB = texture2D(uKNoise, ku*vec2(0.71, 0.47) + 0.61), k5 = texture2D(uKNoise, mat2(0.707, -0.707, 0.707, 0.707)*ku*39.0);
         float wTop = smoothstep(1.50, 2.40, ku.y + (wA.g - 0.5)*0.9), wLow = 1.0 - smoothstep(0.0, 0.75, ku.y + (wA.r - 0.5)*0.8);
@@ -281,7 +281,7 @@ export function createKit(ctx, { seed = 1, beyond = '' } = {}) {
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*0.18 + vec3(0.004, 0.0042, 0.003), smoothstep(0.62, 0.84, wm)*0.80);
         // 벽지 이음매, 세로로 갈라진 틈, 찢겨 들뜬 가장자리
         float sx = 0.265 - abs(fract(ku.x/0.53 + 0.31) - 0.5)*0.53, sg = texture2D(uKNoise, vec2(floor(ku.x/0.53 + 0.31)*0.37, ku.y*0.42)).a;
-        float seam = (1.0 - smoothstep(0.0005, 0.0024, sx + 0.0012*k4.b))*smoothstep(0.36, 0.60, sg); diffuseColor.rgb *= 1.0 - 0.60*seam;
+        float sf = fwidth(ku.x) + 0.4*fwidth(ku.y), seam = (1.0 - smoothstep(0.0005, 0.0024 + sf*1.2, sx + 0.0012*k4.b))*min(1.0, 0.0030/max(sf, 0.0030))*smoothstep(0.36, 0.60, sg); diffuseColor.rgb *= 1.0 - 0.60*seam;
         diffuseColor.rgb *= 1.0 + 0.10*exp(-abs(sx - 0.006)/0.004)*sg; kH += 0.0011*exp(-sx/0.010)*smoothstep(0.42, 0.72, sg);
         float tf = wB.r*0.44 + k2.b*0.27 + k3.r*0.18 + k4.b*0.11 + 0.10*exp(-sx/0.05)*sg + 0.05*wTop, tl = ${fl(0.830 - 0.12*torn)} - uAge*0.050;
         float tn = smoothstep(tl, tl + 0.006, tf), lip = smoothstep(tl - 0.022, tl - 0.003, tf)*(1.0 - tn);
@@ -293,7 +293,7 @@ export function createKit(ctx, { seed = 1, beyond = '' } = {}) {
           diffuseColor.rgb = mix(diffuseColor.rgb, i == 0 ? diffuseColor.rgb*vec3(1.10, 1.06, 0.98) + 0.008 : diffuseColor.rgb*vec3(0.88, 0.82, 0.70), s0*${fl(0.8*flakeK)});
           diffuseColor.rgb *= 1.0 - ${fl(0.46*flakeK)}*max(s0 - s1, 0.0); diffuseColor.rgb *= 1.0 + ${fl(0.20*flakeK)}*max(s1 - s0, 0.0); }` : ''}
         ${extra}`,
-      rough: 'roughnessFactor = clamp(roughnessFactor + 0.06*(k3.g - 0.5), 0.0, 1.0);',
+      rough: 'roughnessFactor = clamp(roughnessFactor + 0.06*(k3.g - 0.5), 0.0, 1.0);', emissive, uniforms: emissive ? { uGlow: glow } : {},
     });
   }
 
