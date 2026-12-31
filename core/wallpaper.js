@@ -160,7 +160,7 @@ vec2 fields(vec2 uv, vec2 m, out vec4 A){
   // 들뜸: 풀이 떨어져 완만하게 운 자리, 가는 주름, 젖었던 곳의 잔물결, 작은 공기 방울
   float crease = smoothstep(0.952, 1.0, 1.0 - abs(gn((uv + vec2(0.012, 0.02)*vec2(fbm(uv, ivec2(20, 7), 2, 113), 0.0))*vec2(18, 9), ivec2(18, 9), 109)))*smoothstep(0.50, 0.70, fbm1(uv, ivec2(12, 5), 2, 119));
   vec3 vo = voro(uv + vec2(0.003, 0.010)*fbm(uv, ivec2(60, 18), 2, 121), ivec2(64, 18), 127); float bub = smoothstep(0.42, 0.05, vo.x)*step(0.80, vo.z);
-  float hh = 0.0050*fbm(uv, ivec2(18, 6), 3, 131) + 0.0006*crease + 0.0010*bub + 0.0010*smoothstep(0.55, 0.80, w)*fbm(uv, ivec2(230, 14), 2, 137);
+  float hh = 0.0072*fbm(uv, ivec2(18, 6), 3, 131) + 0.0006*crease + 0.0010*bub + 0.0010*smoothstep(0.55, 0.80, w)*fbm(uv, ivec2(230, 14), 2, 137);
   return vec2(t, hh);
 }`;
 
@@ -210,6 +210,7 @@ varying vec2 vWu, vWa; varying vec4 vRip, vRipK; varying float vHand;
 uniform sampler2D uAgeA, uAgeB, uFiber, uWNoise;
 uniform vec4 uWear;    // x 뜯김, y 물 자국, z 곰팡이, w 때
 uniform vec4 uSheet;   // x 남은 무늬, y 이음매 벌어짐, z 요철, w 속지만 남는 비율
+uniform float uSkin;   // 인쇄된 겉지만 얇게 벗겨진 자리의 양
 uniform float uRuin;   // 회차에 따라 0~1. 큰 찢김이 언제 벌어지는지 정한다
 uniform vec3 uInk, uPlaster, uBack, uStain, uTone;
 vec2 wG; float wAO, wRough, wSheen; // 색을 정하면서 구한 기울기, 그늘, 거칠기, 물 자국의 윤기
@@ -235,11 +236,24 @@ const COLOR = /* glsl */`{
   float keep = wsat(uSheet.x + cloud*min(uSheet.x*1.1, 0.75));
   vec3 c = diffuseColor.rgb/mix(vec3(1.0), uInk, ink)*mix(vec3(1.0), uInk, ink*keep);
   c *= 0.74 + 0.52*fb.z;                                                                  // 섬유
-  c *= mix(uTone, vec3(1.06, 1.05, 1.03), smoothstep(-0.75, 0.60, cloud*0.55 + (n2.r - 0.5)*1.0)); // 멀리서 보이는 고르지 않은 바랜 자리
-  c *= 0.95 + 0.10*texture2D(uWNoise, vec2(wa.x*8.3 + 0.2, wa.y*0.55)).r;                 // 세로로 쓸린 결
+  c *= mix(uTone, vec3(1.06, 1.05, 1.03), smoothstep(-0.75, 0.60, cloud*0.70 + (texture2D(uWNoise, wa*vec2(0.37, 0.21) + 0.13).r - 0.5)*0.9 + (n2.r - 0.5)*0.22)); // 멀리서 보이는 고르지 않은 바랜 자리
+  c *= 0.86 + 0.28*texture2D(uWNoise, vec2(wa.x*5.1 + 0.2, wa.y*0.33)).r;                 // 세로로 쓸린 결
   float nick = smoothstep(0.755, 0.80, n1.a*0.55 + n2.r*0.15 + n1.r*0.15 + fb.z*0.15)*smoothstep(0.52, 0.66, n2.g); c *= 1.0 - 0.55*nick*wsat(uWear.w); // 자잘한 흠집
-  float fox = smoothstep(0.66, 0.80, n1.a*0.55 + n2.g*0.45); c *= mix(vec3(1.0), vec3(0.66, 0.50, 0.31), fox*0.40*wsat(uWear.w*1.6));
+  float fox = smoothstep(0.66, 0.80, n1.a*0.55 + n2.g*0.45); c *= mix(vec3(1.0), vec3(0.66, 0.50, 0.31), fox*0.22*wsat(uWear.w*1.6));
   wRough = orm.g; wSheen = 0.0; wAO = nm.a*mix(1.0, fb.a, 0.8); float flat_ = 1.0;
+
+#ifndef WALL_FLAP
+  /* 겉지만 얇게 벗겨진 자리: 색은 조금만 다르고, 얇은 턱이 가장자리에 그늘과 빛을 만든다 */
+  float skin = 0.0; vec2 gSkin = vec2(0.0);
+  if (uSkin > 0.0) {
+    vec4 n3 = texture2D(uWNoise, wa*vec2(1.90, 0.66) + vec2(0.21, 0.55)); float sf = A.a*0.20 + A.r*0.18 + n3.g*0.36 + n3.r*0.12 + n1.r*0.10 + n1.a*0.04 + (fb.z - 0.5)*0.030; vec2 du = dFdx(wu), dv = dFdy(wu); float dx = dFdx(sf), dy = dFdy(sf), det = du.x*dv.y - du.y*dv.x;
+    vec2 gs = vec2(dx*dv.y - dy*du.y, dy*du.x - dx*dv.x)/(abs(det) < 1e-12 ? 1e-12 : det); float gl = max(length(gs), 0.35), ds = (sf - mix(0.68, 0.45, uSkin))/gl; vec2 sd_ = gs/gl;
+    skin = smoothstep(-aa, aa, ds); float rimS = exp(-abs(ds)/(0.0006 + px*0.50))*min(1.0, 0.0026/px)*smoothstep(0.42, 0.72, n1.b*0.7 + n2.a*0.5), topS = wsat(0.30 - 0.80*sd_.y + 0.35*sd_.x), under = exp(-max(ds, 0.0)/0.0035)*skin*wsat(0.55 - 0.65*sd_.y)*min(1.0, 0.006/px);
+    float bare = 0.35 + 0.65*smoothstep(0.35, 0.60, n2.a); // 자리마다 벗겨진 깊이가 다르다
+    c = mix(c, diffuseColor.rgb*mix(vec3(1.0), uInk, ink*keep*0.35)*vec3(0.98, 0.93, 0.84)*(0.70 + 0.45*fb.z)*mix(1.02, 0.84, bare), skin*0.55); c *= 1.0 - (0.62*topS - 0.10*(1.0 - topS))*rimS - 0.24*under; wAO *= 1.0 - 0.25*under - 0.2*rimS*topS;
+    gSkin = sd_*rimS*0.42; flat_ = 1.0 - 0.35*skin;
+  }
+#endif
 
   /* 물 자국: 안은 누렇고 마른 테두리가 짙다. 풀이 굳어 살짝 매끈하다 */
   float wv = A.g + (n1.g - 0.5)*0.035 + (n1.b - 0.5)*0.015, wt = mix(0.86, 0.34, uWear.y), wet = smoothstep(wt, wt + 0.030, wv);
@@ -253,7 +267,7 @@ const COLOR = /* glsl */`{
   c *= mix(vec3(1.0), vec3(0.62, 0.56, 0.45), smoothstep(0.52, 0.80, streak + cloud*0.12)*uWear.w*0.62);
 #ifndef WALL_FLAP
   float hand = wsat(vHand*(0.35 + 1.1*smoothstep(0.30, 0.66, n1.r*0.45 + n2.a*0.55)));
-  c *= mix(vec3(1.0), vec3(0.50, 0.415, 0.295), hand*0.80); wRough = mix(wRough, 0.76, hand*0.7); flat_ = 1.0 - 0.6*hand; wSheen = max(wSheen, hand*0.3);
+  c *= mix(vec3(1.0), vec3(0.50, 0.415, 0.295), hand*0.80); wRough = mix(wRough, 0.76, hand*0.7); flat_ *= 1.0 - 0.6*hand; wSheen = max(wSheen, hand*0.3);
 #endif
 
   /* 곰팡이: 옅게 번진 자리 위에 검푸른 점이 모인다. 보풀이 일어 빛을 먹는다 */
@@ -266,7 +280,7 @@ const COLOR = /* glsl */`{
 
 #ifdef WALL_FLAP
   if (!gl_FrontFacing) { // 말려 올라간 종이의 뒷면: 인쇄가 없는 누런 속지와 풀 자국
-    c = uBack*(0.66 + 0.50*fb.z)*(0.76 + 0.44*n2.g)*(0.86 + 0.28*n1.r)*mix(vec3(1.0), vec3(0.74, 0.63, 0.45), smoothstep(0.45, 0.75, n1.g*0.5 + n2.b*0.5)*0.5); wRough = 0.97; wSheen = 0.0; wG = -fg*1.6;
+    c = uBack*(0.50 + 0.42*fb.z)*(0.58 + 0.50*n2.g)*(0.72 + 0.40*n1.r)*mix(vec3(1.0), vec3(0.66, 0.53, 0.36), smoothstep(0.34, 0.66, n1.g*0.5 + n2.b*0.5)*0.75); wRough = 0.97; wSheen = 0.0; wG = -fg*1.6;
   }
 #else
   /* 뜯긴 곳까지의 거리 d(m). 0 보다 크면 벽지가 없다 */
@@ -286,7 +300,7 @@ const COLOR = /* glsl */`{
   /* 이음매: 53cm 마다. 구간에 따라 들뜨고 벌어진다 */
   float sid = floor(wu.x/${ROLL} + 0.5), sy = wa.y + floor(wa.x/${AGE[0].toFixed(3)})*0.7;
   vec4 s1 = textureLod(uWNoise, vec2(sid*0.3719 + 0.11, sy*0.47), 0.0), s2 = textureLod(uWNoise, vec2(sid*0.2113 + 0.53, sy*2.3), 0.0);
-  float sd = wu.x - sid*${ROLL} + (s1.a - 0.5)*0.004 + (s2.g - 0.5)*0.0022, asd = abs(sd), side = s1.b > 0.5 ? 1.0 : -1.0;
+  float sd = wu.x - sid*${ROLL} + (s1.a - 0.5)*0.004 + (s2.g - 0.5)*0.0022, asd = abs(sd), side = fract(sin(sid*12.99)*43758.5) > 0.5 ? 1.0 : -1.0;
   float open_ = smoothstep(0.66 - 0.30*uSheet.y, 0.92 - 0.34*uSheet.y, s1.g*0.80 + s2.r*0.26)*step(0.001, uSheet.y);
   float gap = open_*open_*(0.0008 + 0.0060*s2.b)*uSheet.y - 0.0006, near_ = sign(sd)*side > 0.0 ? 1.0 : 0.35;
   if (gap - asd > d) { d = gap - asd; td = vec2(-sign(sd), 0.0); lift = 0.5 + open_; }
@@ -309,7 +323,7 @@ const COLOR = /* glsl */`{
   c = mix(c*(1.0 + 0.10*lip), under*mix(1.0, shade, 0.7), torn); c = mix(c, uBack*1.10, rimE*0.62*step(-0.02, d));
   wAO *= mix(1.0, shade, torn); wRough = mix(wRough, 0.98, torn); wSheen *= 1.0 - torn;
   wG = mix(wG, -fg*2.2 + gH*0.5 + (n1.rg - 0.5)*0.35*deep, torn);
-  wG += td*lip*0.42 - td*exp(-max(d, 0.0)/0.003)*torn*0.25*min(1.0, 0.006/px);
+  wG += gSkin*(1.0 - torn); wG += td*lip*0.42 - td*exp(-max(d, 0.0)/0.003)*torn*0.25*min(1.0, 0.006/px);
   wG.x += -sign(sd)*curl*0.36*min(1.0, 0.02/px);
 #endif
   diffuseColor.rgb = c;
@@ -341,54 +355,54 @@ function inject(shader, uniforms, extra, head) {
 // 값은 [처음, 가장 나빠졌을 때]. 회차가 정하는 ruin(0~1)으로 사이를 잇는다.
 const LOOK = {
   pattern: 'wallpaper', paper: [1, 1, 1], tone: [0.86, 0.84, 0.78], keep: [0.62, 0.40], tear: [0.10, 0.62], water: [0.42, 0.72], mold: [0.18, 0.78], dirt: [0.55, 0.95], seam: [0.55, 1.0],
-  relief: 1, inner: 0.30, plaster: [0.300, 0.265, 0.200], back: [0.560, 0.530, 0.440], stain: [0.72, 0.58, 0.36],
+  relief: 1.45, inner: 0.30, skin: [0.30, 0.55], plaster: [0.300, 0.265, 0.200], back: [0.560, 0.530, 0.440], stain: [0.72, 0.58, 0.36],
 };
 // rips, hands 는 골격이 바르는 벽에만 쓴다. 벽(wall: 방 안에서 본 방위)과 월드 좌표로 자리를 정한다. 자리는 목표 이미지에서 눈에 띄는 곳이다
 export const WALL_LOOKS = {
   living: {
     paper: [0.98, 1.02, 1.16], keep: [1.15, 0.62], tear: [0.04, 0.62], water: [0.36, 0.74], mold: [0.05, 0.80], dirt: [0.62, 1.0], seam: [0.72, 1.0],
-    tints: { north: [1.0, 0.90, 0.78] },
+    tints: { north: [0.88, 0.77, 0.64] },
     hands: [{ wall: 'west', u: -1.685, y: 1.16, w: 0.22, h: 0.26, k: 1 }],
     rips: [
       { wall: 'west', u: -1.72, y: 1.47, w: 0.17, h: 0.28, hinge: 2 }, { wall: 'west', u: -2.42, y: 1.02, w: 0.05, h: 0.46, hinge: 0, side: 1 }, { wall: 'west', u: -4.30, y: 1.02, w: 0.05, h: 0.30, hinge: 0, side: -1 }, { wall: 'west', u: -4.92, y: 2.02, w: 0.13, h: 0.46, hinge: 2 },
-      { wall: 'north', u: 5.18, y: 0.92, w: 0.045, h: 0.62, hinge: 0, side: 1 }, { wall: 'north', u: 4.42, y: 2.16, w: 0.15, h: 0.34, hinge: -1, from: 0.2 },
-      { wall: 'west', u: -4.86, y: 2.06, w: 0.24, h: 0.52, hinge: -1, taper: 0.85, from: 0.2 }, { wall: 'west', u: -1.58, y: 2.05, w: 0.20, h: 0.54, hinge: -1, from: 0.2 }, { wall: 'north', u: 1.10, y: 2.02, w: 0.26, h: 0.62, hinge: -1, taper: 0.8, from: 0.2 },
-      { wall: 'west', u: -2.55, y: 2.12, w: 0.20, h: 0.40, hinge: 1, from: 0.4 }, { wall: 'north', u: 2.24, y: 0.62, w: 0.22, h: 0.56, hinge: 1, from: 0.4 }, { wall: 'west', u: -3.95, y: 2.14, w: 0.28, h: 0.36, hinge: -1, from: 0.4 }, { wall: 'north', u: 5.55, y: 1.90, w: 0.24, h: 0.66, hinge: -1, from: 0.4 }, { wall: 'south', u: 3.60, y: 2.02, w: 0.26, h: 0.62, hinge: -1, from: 0.4 },
-      { wall: 'west', u: -3.30, y: 2.05, w: 0.34, h: 0.62, hinge: -1, taper: 0.9, from: 0.7 }, { wall: 'north', u: 0.42, y: 1.55, w: 0.26, h: 0.70, hinge: 1, from: 0.7 }, { wall: 'north', u: 1.72, y: 1.45, w: 0.06, h: 0.80, hinge: 0, side: -1, from: 0.7 }, { wall: 'west', u: -5.25, y: 1.30, w: 0.22, h: 0.60, hinge: 1, from: 0.7 }, { wall: 'south', u: 1.20, y: 1.92, w: 0.28, h: 0.78, hinge: -1, from: 0.7 }, { wall: 'south', u: 4.90, y: 1.40, w: 0.24, h: 0.62, hinge: 1, from: 0.7 },
+      { wall: 'north', u: 5.71, y: 0.92, w: 0.045, h: 0.62, hinge: 0, side: 1 }, { wall: 'north', u: 4.42, y: 2.16, w: 0.15, h: 0.34, hinge: -1, from: 0.2 },
+      { wall: 'west', u: -5.26, y: 2.06, w: 0.24, h: 0.52, hinge: -1, taper: 0.85, from: 0.2 }, { wall: 'west', u: -1.58, y: 2.10, w: 0.17, h: 0.38, hinge: -1, from: 0.2 }, { wall: 'north', u: 1.00, y: 1.57, w: 0.26, h: 0.62, hinge: -1, taper: 0.8, from: 0.2 },
+      { wall: 'west', u: -2.55, y: 2.12, w: 0.2, h: 0.40, hinge: 1, from: 0.4 }, { wall: 'north', u: 2.24, y: 0.62, w: 0.22, h: 0.56, hinge: 1, from: 0.4 }, { wall: 'west', u: -4.25, y: 1.54, w: 0.28, h: 0.36, hinge: -1, from: 0.4 }, { wall: 'north', u: 5.55, y: 1.90, w: 0.24, h: 0.66, hinge: -1, from: 0.4 }, { wall: 'south', u: 3.60, y: 2.02, w: 0.26, h: 0.62, hinge: -1, from: 0.4 },
+      { wall: 'west', u: -3.30, y: 1.25, w: 0.34, h: 0.62, hinge: -1, taper: 0.9, from: 0.7 }, { wall: 'north', u: 0.42, y: 1.65, w: 0.26, h: 0.70, hinge: 1, from: 0.7 }, { wall: 'north', u: 1.92, y: 1.45, w: 0.06, h: 0.80, hinge: 0, side: -1, from: 0.7 }, { wall: 'west', u: -5.25, y: 1.30, w: 0.22, h: 0.60, hinge: 1, from: 0.7 }, { wall: 'south', u: 1.20, y: 1.92, w: 0.28, h: 0.78, hinge: -1, from: 0.7 }, { wall: 'south', u: 4.90, y: 1.40, w: 0.24, h: 0.62, hinge: 1, from: 0.7 },
     ],
   },
   hall: {
-    pattern: 'wallpaperHall', paper: [1.05, 1.06, 1.14], tone: [0.84, 0.83, 0.79], keep: [1.25, 0.80], tear: [0.06, 0.58], water: [0.30, 0.66], mold: [0.36, 0.86], dirt: [0.62, 1.0], seam: [0.35, 0.95], plaster: [0.285, 0.280, 0.245],
+    pattern: 'wallpaperHall', paper: [1.05, 1.06, 1.14], tone: [0.84, 0.83, 0.79], keep: [1.25, 0.80], tear: [0.06, 0.58], water: [0.30, 0.66], mold: [0.50, 0.88], dirt: [0.62, 1.0], seam: [0.35, 0.95], plaster: [0.285, 0.280, 0.245],
     rips: [
-      { wall: 'west', u: -7.92, y: 0.40, w: 0.26, h: 0.52, hinge: 2 }, { wall: 'east', u: -7.36, y: 0.46, w: 0.20, h: 0.62, hinge: 2 }, { wall: 'west', u: -9.24, y: 1.90, w: 0.10, h: 0.44, hinge: 2 }, { wall: 'east', u: -5.98, y: 1.84, w: 0.15, h: 0.30, hinge: 1 }, { wall: 'west', u: -11.92, y: 0.36, w: 0.22, h: 0.46, hinge: 2 }, { wall: 'east', u: -10.40, y: 0.42, w: 0.28, h: 0.50, hinge: 2 }, { wall: 'east', u: -12.40, y: 2.04, w: 0.22, h: 0.46, hinge: -1 },
-      { wall: 'west', u: -6.40, y: 2.04, w: 0.24, h: 0.52, hinge: -1, from: 0.48 }, { wall: 'east', u: -8.30, y: 2.02, w: 0.24, h: 0.58, hinge: -1, from: 0.48 }, { wall: 'west', u: -10.70, y: 1.20, w: 0.06, h: 0.70, hinge: 0, side: 1, from: 0.48 },
-      { wall: 'west', u: -7.35, y: 1.40, w: 0.24, h: 0.62, hinge: 1, from: 0.7 }, { wall: 'east', u: -11.0, y: 1.98, w: 0.30, h: 0.70, hinge: -1, from: 0.7 }, { wall: 'west', u: -11.35, y: 2.0, w: 0.28, h: 0.66, hinge: -1, from: 0.7 }, { wall: 'east', u: -6.55, y: 1.05, w: 0.24, h: 0.60, hinge: 1, from: 0.7 },
+      { wall: 'west', u: -7.92, y: 0.40, w: 0.26, h: 0.52, hinge: 2 }, { wall: 'east', u: -7.36, y: 0.46, w: 0.20, h: 0.62, hinge: 2 }, { wall: 'west', u: -9.24, y: 1.90, w: 0.10, h: 0.44, hinge: 2 }, { wall: 'east', u: -5.98, y: 2.04, w: 0.16, h: 0.30, hinge: 1 }, { wall: 'west', u: -11.92, y: 0.36, w: 0.22, h: 0.46, hinge: 2 }, { wall: 'east', u: -10.40, y: 0.42, w: 0.28, h: 0.50, hinge: 2 }, { wall: 'east', u: -12.62, y: 2.04, w: 0.22, h: 0.46, hinge: 2 }, { wall: 'east', u: -12.42, y: 0.78, w: 0.20, h: 0.42, hinge: 1 },
+      { wall: 'west', u: -6.25, y: 1.84, w: 0.24, h: 0.52, hinge: -1, from: 0.48 }, { wall: 'east', u: -8.30, y: 1.22, w: 0.24, h: 0.58, hinge: -1, from: 0.48 }, { wall: 'west', u: -10.55, y: 1.10, w: 0.06, h: 0.70, hinge: 0, side: 1, from: 0.48 },
+      { wall: 'west', u: -7.55, y: 1.20, w: 0.24, h: 0.56, hinge: 2, from: 0.7 }, { wall: 'east', u: -10.32, y: 1.98, w: 0.3, h: 0.56, hinge: 2, from: 0.7 }, { wall: 'west', u: -11.35, y: 1.55, w: 0.28, h: 0.66, hinge: -1, from: 0.7 }, { wall: 'east', u: -7.86, y: 0.78, w: 0.24, h: 0.60, hinge: 1, from: 0.7 },
     ],
   },
   entry: {
-    pattern: 'wallpaperHall', paper: [0.70, 0.69, 0.62], keep: [0.24, 0.12], tear: [0.24, 0.62], water: [0.44, 0.74], mold: [0.20, 0.80], dirt: [0.72, 1.0], seam: [0.75, 1.0],
-    rips: [{ wall: 'south', u: 2.735, y: 1.12, w: 0.17, h: 0.66, hinge: 2 }, { wall: 'south', u: 2.72, y: 0.50, w: 0.19, h: 0.56, hinge: 1 }, { wall: 'south', u: 3.98, y: 0.60, w: 0.20, h: 0.50, hinge: 2 }, { wall: 'east', u: -15.38, y: 1.80, w: 0.06, h: 0.86, hinge: 0, side: 1 }, { wall: 'east', u: -15.18, y: 0.52, w: 0.15, h: 0.60, hinge: 2 }, { wall: 'east', u: -15.72, y: 1.10, w: 0.24, h: 0.58, hinge: 1 }, { wall: 'west', u: -15.30, y: 2.0, w: 0.26, h: 0.60, hinge: -1, from: 0.4 }, { wall: 'east', u: -14.75, y: 2.02, w: 0.24, h: 0.60, hinge: -1, from: 0.7 }],
+    skin: [0.50, 0.62], pattern: 'wallpaperHall', paper: [0.63, 0.58, 0.505], keep: [0.24, 0.12], tear: [0.24, 0.62], water: [0.44, 0.74], mold: [0.20, 0.80], dirt: [0.72, 1.0], seam: [0.75, 1.0],
+    rips: [{ wall: 'south', u: 2.735, y: 1.12, w: 0.17, h: 0.66, hinge: 2 }, { wall: 'south', u: 2.72, y: 0.50, w: 0.19, h: 0.56, hinge: 1 }, { wall: 'south', u: 3.98, y: 0.60, w: 0.20, h: 0.50, hinge: 2 }, { wall: 'east', u: -16.08, y: 1.90, w: 0.06, h: 0.73, hinge: 0, side: 1 }, { wall: 'east', u: -15.18, y: 0.52, w: 0.15, h: 0.60, hinge: 2 }, { wall: 'east', u: -15.82, y: 0.90, w: 0.24, h: 0.58, hinge: 2 }, { wall: 'east', u: -14.65, y: 1.22, w: 0.24, h: 0.60, hinge: -1, from: 0.7 }],
   },
-  jihun: { paper: [0.80, 0.76, 0.66], keep: [0.40, 0.22], tear: [0.12, 0.55], water: [0.40, 0.72], mold: [0.0, 0.82], dirt: [0.72, 1.0], seam: [0.62, 1.0], rips: [{ wall: 'north', u: 1.55, y: 2.02, w: 0.20, h: 0.42, hinge: -1 }, { wall: 'east', u: -7.25, y: 1.55, w: 0.18, h: 0.44, hinge: 1 }, { wall: 'south', u: 0.35, y: 1.98, w: 0.26, h: 0.60, hinge: -1, from: 0.45 }, { wall: 'west', u: -6.35, y: 1.95, w: 0.24, h: 0.60, hinge: -1, from: 0.7 }] },
+  jihun: { skin: [0.55, 0.66], paper: [0.86, 0.755, 0.66], keep: [0.34, 0.20], tear: [0.24, 0.58], water: [0.40, 0.72], mold: [0.0, 0.82], dirt: [0.72, 1.0], seam: [0.62, 1.0], rips: [{ wall: 'north', u: 1.55, y: 2.02, w: 0.20, h: 0.42, hinge: -1 }, { wall: 'east', u: -7.25, y: 1.55, w: 0.18, h: 0.44, hinge: 1 }, { wall: 'south', u: 0.35, y: 1.98, w: 0.26, h: 0.60, hinge: -1, from: 0.45 }, { wall: 'west', u: -6.35, y: 1.95, w: 0.24, h: 0.60, hinge: -1, from: 0.7 }] },
   seoyeon: {
-    paper: [0.90, 0.905, 0.95], tone: [0.84, 0.84, 0.85], keep: [0.16, 0.08], tear: [0.20, 0.56], water: [0.34, 0.68], mold: [0.0, 0.80], dirt: [0.70, 1.0], seam: [0.95, 1.0], plaster: [0.42, 0.43, 0.42], back: [0.60, 0.61, 0.60], stain: [0.76, 0.66, 0.48],
+    skin: [0.50, 0.62], paper: [0.90, 0.905, 0.95], tone: [0.84, 0.84, 0.85], keep: [0.16, 0.08], tear: [0.20, 0.56], water: [0.34, 0.68], mold: [0.0, 0.80], dirt: [0.70, 1.0], seam: [0.95, 1.0], plaster: [0.42, 0.43, 0.42], back: [0.60, 0.61, 0.60], stain: [0.76, 0.66, 0.48],
     rips: [
       { wall: 'north', u: 4.78, y: 2.02, w: 0.11, h: 0.24, hinge: 2 }, { wall: 'north', u: 7.02, y: 1.98, w: 0.045, h: 0.56, hinge: 0, side: 1 }, { wall: 'north', u: 4.86, y: 1.02, w: 0.17, h: 0.12, hinge: 2 }, { wall: 'north', u: 5.24, y: 0.80, w: 0.05, h: 0.62, hinge: 0, side: -1 }, { wall: 'north', u: 6.34, y: 0.62, w: 0.18, h: 0.20, hinge: 1 }, { wall: 'east', u: -13.52, y: 1.98, w: 0.20, h: 0.34, hinge: 2 }, { wall: 'east', u: -11.05, y: 1.90, w: 0.05, h: 0.44, hinge: 0, side: 1 },
       { wall: 'north', u: 5.95, y: 2.08, w: 0.26, h: 0.50, hinge: -1, from: 0.45 }, { wall: 'east', u: -13.70, y: 1.05, w: 0.22, h: 0.56, hinge: 1, from: 0.45 }, { wall: 'north', u: 7.35, y: 1.30, w: 0.26, h: 0.66, hinge: 1, from: 0.7 }, { wall: 'south', u: 6.40, y: 1.98, w: 0.30, h: 0.70, hinge: -1, from: 0.7 },
     ],
   },
   kitchen: {
-    paper: [0.98, 0.92, 0.88], tone: [0.86, 0.83, 0.77], keep: [0.10, 0.05], tear: [0.30, 0.60], water: [0.50, 0.76], mold: [0.10, 0.80], dirt: [0.72, 1.0], seam: [0.60, 1.0],
+    paper: [0.90, 0.895, 0.90], tone: [0.86, 0.835, 0.78], skin: [0.56, 0.68], keep: [0.10, 0.05], tear: [0.30, 0.60], water: [0.50, 0.76], mold: [0.10, 0.80], dirt: [0.72, 1.0], seam: [0.60, 1.0],
   },
   board: {
-    paper: [0.80, 0.725, 0.64], tone: [0.84, 0.82, 0.77], keep: [0.08, 0.04], tear: [0.14, 0.50], water: [0.40, 0.70], mold: [0.06, 0.72], dirt: [0.70, 1.0], seam: [0.90, 1.0],
+    skin: [0.50, 0.62], paper: [0.77, 0.69, 0.615], tone: [0.84, 0.82, 0.77], keep: [0.08, 0.04], tear: [0.14, 0.50], water: [0.40, 0.70], mold: [0.06, 0.72], dirt: [0.70, 1.0], seam: [0.70, 1.0],
     // 보드 둘레의 묵은 때: 가운데는 등 빛에 바래 말갛고 둘레는 누렇다
     tints: { north: (u, y) => { const a = (u - 5.615)/1.05, b = (y - 1.50)/0.62, d = Math.hypot(a, b), k = Math.exp(-(((d - 0.85)/0.42)**2)); return [1 - 0.10*k, 1 - 0.20*k, 1 - 0.34*k]; } }, fine: ['north'],
-    rips: [{ wall: 'north', u: 4.55, y: 2.18, w: 0.24, h: 0.16, hinge: 2 }, { wall: 'north', u: 4.59, y: 1.98, w: 0.05, h: 0.40, hinge: 0, side: -1 }, { wall: 'north', u: 4.79, y: 2.21, w: 0.23, h: 0.11, hinge: 2 }, { wall: 'north', u: 6.19, y: 2.17, w: 0.22, h: 0.14, hinge: 2 }, { wall: 'north', u: 4.53, y: 0.59, w: 0.25, h: 0.19, hinge: 2 }, { wall: 'north', u: 4.21, y: 0.82, w: 0.19, h: 0.10, hinge: 2 }, { wall: 'north', u: 6.74, y: 0.95, w: 0.07, h: 0.33, hinge: 0, side: 1 }, { wall: 'north', u: 6.76, y: 1.92, w: 0.07, h: 0.33, hinge: 0, side: 1 }, { wall: 'north', u: 4.61, y: 1.03, w: 0.07, h: 0.33, hinge: 0, side: 1 }, { wall: 'east', u: -9.55, y: 1.95, w: 0.24, h: 0.56, hinge: -1, from: 0.45 }, { wall: 'south', u: 5.4, y: 1.95, w: 0.26, h: 0.60, hinge: -1, from: 0.7 }],
+    rips: [{ wall: 'north', u: 4.55, y: 2.18, w: 0.24, h: 0.16, hinge: 2 }, { wall: 'north', u: 4.59, y: 1.98, w: 0.05, h: 0.40, hinge: 0, side: -1 }, { wall: 'north', u: 4.79, y: 2.21, w: 0.23, h: 0.11, hinge: 2 }, { wall: 'north', u: 6.19, y: 2.17, w: 0.22, h: 0.14, hinge: 2 }, { wall: 'north', u: 4.53, y: 0.59, w: 0.25, h: 0.19, hinge: 2 }, { wall: 'north', u: 4.21, y: 0.82, w: 0.19, h: 0.10, hinge: 2 }, { wall: 'north', u: 6.74, y: 0.95, w: 0.07, h: 0.33, hinge: 0, side: 1 }, { wall: 'north', u: 6.76, y: 1.92, w: 0.07, h: 0.33, hinge: 0, side: 1 }, { wall: 'north', u: 4.61, y: 1.03, w: 0.07, h: 0.33, hinge: 0, side: 1 }, { wall: 'east', u: -8.16, y: 1.90, w: 0.22, h: 0.50, hinge: -1, from: 0.45 }, { wall: 'south', u: 5.4, y: 1.95, w: 0.26, h: 0.60, hinge: -1, from: 0.7 }],
   },
   dohyun: { pattern: 'wallpaperBead', paper: [1.0, 0.98, 1.0], keep: [1.30, 0.75], tear: [0.05, 0.55], water: [0.34, 0.70], mold: [0.0, 0.80], dirt: [0.62, 1.0], seam: [0.45, 1.0], plaster: [0.46, 0.44, 0.38], back: [0.66, 0.63, 0.55] },
   // 엔딩의 현관(목표 이미지 12): 무늬가 다 바래 새벽빛에 누런 회벽처럼 보인다
-  dawn: { paper: [0.88, 0.76, 0.68], tone: [0.90, 0.87, 0.82], keep: [0.0, 0.0], tear: [0.48, 0.48], water: [0.22, 0.22], mold: [0.0, 0.0], dirt: [0.22, 0.22], seam: [0.80, 0.80], relief: 1.15, inner: 1.0, plaster: [0.46, 0.37, 0.27], back: [0.52, 0.42, 0.32], stain: [0.78, 0.64, 0.46] },
+  dawn: { skin: [0.42, 0.42], paper: [0.95, 0.835, 0.765], tone: [0.93, 0.90, 0.86], keep: [0.0, 0.0], tear: [0.48, 0.48], water: [0.22, 0.22], mold: [0.0, 0.0], dirt: [0.22, 0.22], seam: [0.80, 0.80], relief: 1.15, inner: 1.0, plaster: [0.46, 0.37, 0.27], back: [0.52, 0.42, 0.32], stain: [0.78, 0.64, 0.46] },
   // 5회차의 늘어난 거실(목표 이미지 02): 푸른 잿빛, 천장 밑으로 크게 늘어진 종이와 검은 곰팡이
   stretch: { paper: [0.72, 0.735, 0.83], tone: [0.76, 0.77, 0.80], keep: [0.62, 0.62], tear: [0.50, 0.50], water: [0.60, 0.60], mold: [0.72, 0.72], dirt: [1.0, 1.0], seam: [0.90, 0.90], plaster: [0.20, 0.185, 0.165], back: [0.33, 0.32, 0.305] },
 };
@@ -459,9 +473,9 @@ function grid(lo, hi, extra, step, near) {
 export function paperCurl({ u = 0, y = 1, w = 0.2, h = 0.3, hinge = 1, taper = 0.5, turn = null, length = 0.92, side = 1, seed = 1, off = 0, age = 0, nx = 8, ny = 22 }) {
   const P = [], U = [], C = [], A = [], I = [], hash = (k) => { const v = Math.sin(k*127.1 + seed*311.7)*43758.5453; return v - Math.floor(v); };
   const wave = (t, f, s) => { const x = t*f + s*7.3, i = Math.floor(x), r = x - i, e = r*r*(3 - 2*r); return hash(i + s*31) + (hash(i + 1 + s*31) - hash(i + s*31))*e; };
-  const lean = (hash(3) - 0.5)*(hinge < 0 ? 0.55 : 0.30), cone = hash(5) < 0.5 ? 1 : -1, T = turn ?? (hinge > 0 ? 6.4 : hinge < 0 ? 3.0 : 3.4), cols = hinge ? nx : Math.max(5, nx - 1), rows = ny;
+  const lean = (hash(3) - 0.5)*0.30, cone = hash(5) < 0.5 ? 1 : -1, T = turn ?? (hinge > 0 ? 6.4 : hinge < 0 ? 3.0 : 3.4), cols = hinge ? nx : Math.max(5, nx - 1), rows = ny;
   const paths = Array.from({ length: cols + 1 }, (_, i) => { // 세로 줄마다 말린 길을 따로 적분한다
-    const t = i/cols, x0 = t*2 - 1, L = h*length*(hinge < 0 ? 0.62 + 0.42*wave(t, 6, 1) + 0.16*cone*(t - 0.5) : 0.80 + 0.24*wave(t, 5, 1)), n = 64, out = [[0, 0, 0]]; let a = 0, b = 0;
+    const t = i/cols, x0 = t*2 - 1, L = h*length*(hinge < 0 ? 0.50 + 0.28*hash(7) + 0.12*wave(t, 4, 1) + 0.14*cone*(t - 0.5) : 0.80 + 0.24*wave(t, 5, 1)), n = 64, out = [[0, 0, 0]]; let a = 0, b = 0;
     if (hinge) for (let k = 1; k <= n; k++) {
       const s = (k - 0.5)/n, f = hinge > 0 ? T*(0.80 + 0.20*wave(t, 2.2, 2) + 0.42*(cone > 0 ? t : 1 - t))*(0.10*s + 0.90*s**2.6) : Math.min(T, 0.12 + 7.5*s**0.9)*(1 - 0.05*wave(t, 3, 3)) + 0.9*Math.max(0, s - 0.72)*(wave(t, 2, 4) - 0.2)*3;
       a += (hinge > 0 ? -Math.cos(f) : Math.cos(f))*L/n; b += Math.sin(f)*L/n; out.push([a, b, s]);
@@ -473,8 +487,9 @@ export function paperCurl({ u = 0, y = 1, w = 0.2, h = 0.3, hinge = 1, taper = 0
     let x, yy, z, ou, oy, shade;
     if (hinge) {
       const q = paths[i], e = Math.min(q.n, v*q.n), k = Math.min(q.n - 1, Math.floor(e)), r = e - k, a = q.out[k][0] + (q.out[k + 1][0] - q.out[k][0])*r, b = q.out[k][1] + (q.out[k + 1][1] - q.out[k][1])*r;
-      const hw = w/2*(taper + (1 - taper)*v*length)*(1 + 0.10*(wave(v, 9, i ? 5 : 6) - 0.5)*Math.abs(q.x0));
-      x = q.x0*hw + lean*w*v + 0.018*(wave(v, 2.5, 8) - 0.5)*v; yy = hinge*h/2 + a; z = 0.0016 + b*(1 + 0.5*(t - 0.5)*cone) + 0.010*(wave(t, 2.6, 9) - 0.3)*v; ou = q.x0*hw; oy = hinge*h/2 - hinge*v*q.L; shade = 0.72 + 0.28*Math.min(1, v*3);
+      const left = q.x0 < 0, narrow = 1 - (0.42 + 0.44*hash(left ? 11 : 12))*v**(0.7 + 1.1*hash(left ? 13 : 14)); // 두 가장자리가 따로 좁아진다
+      const hw = w/2*(hinge < 0 ? narrow*(1 + 0.34*(wave(v, 7, left ? 5 : 6) - 0.5)*Math.abs(q.x0)) : (taper + (1 - taper)*v*length)*(1 + 0.10*(wave(v, 9, i ? 5 : 6) - 0.5)*Math.abs(q.x0)));
+      x = q.x0*hw + lean*w*v + 0.018*(wave(v, 2.5, 8) - 0.5)*v; yy = hinge*h/2 + a; z = 0.0016 + b*(1 + 0.5*(t - 0.5)*cone) + 0.010*(wave(t, 2.6, 9) - 0.3)*v + (hinge < 0 ? (0.020*q.x0*q.x0 + 0.022*v*v)*v : 0); ou = q.x0*hw; oy = hinge*h/2 - hinge*v*q.L; shade = 0.72 + 0.28*Math.min(1, v*3);
     } else { // 이음매에서 옆으로 말린 좁은 띠. 위아래 끝은 벽에 붙어 있다
       const lens = Math.max(0.03, 1 - (2*v - 1)**2)**0.6, k = lens*(0.72 + 0.40*wave(v, 5, 2)), f = T*k + 1e-3, s = w*lens*(0.86 + 0.28*wave(v, 7, 3))*t, R = w*lens/f;
       x = side*(R*Math.sin(f*s/(w*lens)) - w/2); z = 0.0012 + R*(1 - Math.cos(f*s/(w*lens))); yy = (v - 0.5)*h; ou = side*(s - w/2); oy = yy; shade = 0.66 + 0.34*t;
@@ -505,7 +520,7 @@ export function createWallpaper({ variant, fiber, age, noise, lite = false }) {
   function look(id) {
     if (looks.has(id)) return looks.get(id);
     const L = { ...LOOK, ...(WALL_LOOKS[id] || {}) }, U = {
-      uAgeA: { value: age()[0] }, uAgeB: { value: age()[1] }, uFiber: { value: fiber() }, uWNoise: { value: noise() }, uWear: { value: new THREE.Vector4() }, uSheet: { value: new THREE.Vector4(0, 0, L.relief, L.inner) }, uRuin: { value: 0 },
+      uAgeA: { value: age()[0] }, uAgeB: { value: age()[1] }, uFiber: { value: fiber() }, uWNoise: { value: noise() }, uWear: { value: new THREE.Vector4() }, uSheet: { value: new THREE.Vector4(0, 0, L.relief, L.inner) }, uRuin: { value: 0 }, uSkin: { value: 0 },
       uInk: { value: V3(INK[L.pattern]) }, uPlaster: { value: V3(L.plaster) }, uBack: { value: V3(L.back) }, uStain: { value: V3(L.stain) }, uTone: { value: V3(L.tone) },
     };
     const mats = new Map(), curls = [], o = {
@@ -513,7 +528,7 @@ export function createWallpaper({ variant, fiber, age, noise, lite = false }) {
       // over: { mold, water, tear, dirt, keep, seam } 중 따로 정하고 싶은 값(0~1 로 처음과 끝 사이)
       set(ruin, over = {}) {
         o.ruin = ruin; const at = (k) => mix(L[k], over[k] ?? ruin); U.uRuin.value = ruin;
-        U.uWear.value.set(at('tear'), at('water'), at('mold'), at('dirt')); U.uSheet.value.x = at('keep'); U.uSheet.value.y = at('seam');
+        U.uWear.value.set(at('tear'), at('water'), at('mold'), at('dirt')); U.uSheet.value.x = at('keep'); U.uSheet.value.y = at('seam'); U.uSkin.value = at('skin');
         return o.show(o.shown);
       },
       // 종이 조각을 모두 숨기거나(골격의 벽을 감출 때) 회차에 맞춰 다시 보인다

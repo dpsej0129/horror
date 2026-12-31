@@ -24,7 +24,7 @@ export function createRoom(ctx) {
     // 공통 벽지(core/wallpaper.js)를 살짝 운 벽에 바른다. 찢긴 자리는 목표 이미지에서 눈에 띄는 곳이다
     const sheet = new WallSheet().wall({ axis: 'x', at: WALL, n: 1, u: [z0, z1], seed: 41, off: 0.21, step: 0.16, stepY: 0.18, tint: [1.16, 1.17, 1.20], ao: cornerShade(z0, z1, { top: 0.50 }), map: (z, y) => [WALL + 0.0035*noise3(z*1.1, y*1.0, 4), y, z],
       rips: [{ u: -10.93, y: 2.13, w: 0.22, h: 0.34, hinge: -1, taper: 0.7 }, { u: -13.12, y: 2.16, w: 0.24, h: 0.32, hinge: -1, taper: 0.7 }, { u: -12.05, y: 0.22, w: 0.34, h: 0.22, hinge: 2 }, { u: -11.60, y: 0.24, w: 0.30, h: 0.24, hinge: 1 }, { u: -10.25, y: 1.42, w: 0.05, h: 0.40, hinge: 0, side: 1 },
-        { u: -11.45, y: 2.04, w: 0.26, h: 0.44, hinge: -1, from: 0.45 }, { u: -13.35, y: 1.10, w: 0.24, h: 0.56, hinge: 1, from: 0.7 }, { u: -10.45, y: 0.70, w: 0.24, h: 0.60, hinge: 1, from: 0.7 }] });
+        { u: -11.45, y: 2.04, w: 0.26, h: 0.44, hinge: -1, from: 0.45 }, { u: -13.35, y: 1.10, w: 0.24, h: 0.56, hinge: 1, from: 0.7 }, { u: -12.46, y: 1.20, w: 0.22, h: 0.40, hinge: 2, from: 0.7 }] });
     group.add(...sheet.meshes(paper, { name: 'west_paper', coarse: detail < 1 }));
     // 걸레받이와 천장 몰딩을 새 벽 앞으로 옮긴다
     b.add(rbox(0.016, 0.095, W, 0.003), 'wood', { at: [WALL + 0.008, 0.0475, (z0 + z1)/2] }); b.add(rbox(0.024, 0.012, W, 0.003), 'wood', { at: [WALL + 0.012, 0.098, (z0 + z1)/2] });

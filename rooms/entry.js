@@ -206,7 +206,7 @@ export function createRoom(ctx) {
       row(X[0] + CAB.w, DOOR[0], (u, w, k) => p.add(t, kit.wallQuad('z', FZ, 1, u - w/2, u + w/2, 0, H2, 0.010), { c: k })); row(DOOR[1], X[1], (u, w, k) => p.add(t, kit.wallQuad('z', FZ, 1, u - w/2, u + w/2, 0, H2, 0.010), { c: k })); row(Z[0] + 0.05, Z[1], (u, w, k) => p.add(t, kit.wallQuad('x', X[1], -1, u - w/2, u + w/2, 0, H2, 0.026), { c: k }));
       p.add(t, rbox(0.052, 0.034, CAB.z0 - CAB.z1 + 0.10, 0.004), { p: [CAB.x + CAB.w + 0.011, 0.017, (CAB.z0 + CAB.z1)/2], c: 0.7 });
     }
-    const c = new THREE.PlaneGeometry(2, 2); c.rotateX(Math.PI/2); c.translate(3.3, 2.396, -15.2); p.add(wall, c, { c: 0.75 });
+    const c = new THREE.PlaneGeometry(2, 2); c.rotateX(Math.PI/2); c.translate(3.3, 2.396, -15.2); p.add(wall, c, { c: 1.30 });
     p.build(dawn, { cast: false });
     { // 햇빛의 윤곽을 만드는, 보이지 않는 가림판. 엔진의 점광원 그림자는 멀수록 오차가 커서(8m 에서 2m) 벽이 바로 뒤 바닥을 가리지 못한다.
       // 문 구멍을 해 쪽으로 1.4m 당겨 투영한 자리에 둔다
