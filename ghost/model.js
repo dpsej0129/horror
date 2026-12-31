@@ -58,7 +58,7 @@ function bodyMaterial(params, shared, { color, bump = '', kind = 'skin', own = {
       // 스스로 희미하게 빛난다. 앞쪽 위에서 비치는 듯이 음영을 남긴다
       .replace('#include <emissivemap_fragment>', /* glsl */`#include <emissivemap_fragment>
         { float k = dot(normal, normalize(uKey)); float wrap = pow(clamp(k*0.62 + 0.38, 0.0, 1.0), 1.35);
-          totalEmissiveRadiance += ownColor*uGlow*mix(0.08 + 0.92*wrap*wrap, 0.13 + 0.87*wrap*sqrt(wrap), uPeace)*crease; ${glow} }`);
+          totalEmissiveRadiance += ownColor*uGlow*mix(0.08 + 0.92*wrap*wrap, 0.13 + 0.87*wrap*sqrt(wrap), uPeace)*crease*(1.0 + 2.4*(1.0 - uPeace)*smoothstep(0.62, 0.10, vBind.y)); ${glow} }`);
     // 손전등 바로 앞에서도 번들거리지 않게 누르고, 살아 있지 않은 동안에는 색을 덜어 낸다
     s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `${hair ? 'outgoingLight /= 1.0 + 9.0*max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)); float grain = mix(gn(vec3(0.0, vBind.y*6.0, vBind.z*250.0) + 5.0), gn(vec3(vBind.x*250.0, vBind.y*6.0, vBind.z*250.0) + 5.0), smoothstep(1.615, 1.54, vBind.y)); outgoingLight *= mix((0.05 + 5.6*pow(hs.r, 3.0)*hs.b)*(0.60 + 0.80*grain), 1.20*(0.12 + 2.3*grain*grain), lod);' : `outgoingLight /= 1.0 + ${{ eye: 'mix(1.6, 1.2, uPeace)', teeth: '2.4' }[params.name] ?? 'mix(0.60, 0.25, uPeace)'}*max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b));`}
       outgoingLight = mix(vec3(dot(outgoingLight, vec3(0.30, 0.55, 0.15))), outgoingLight, mix(${hair || params.name === 'teeth' ? '0.35' : params.name === 'eye' ? '0.50' : '0.62'}, 1.0, uPeace))*mix(vec3(0.985, 1.0, 1.035), vec3(1.0), uPeace);\n#include <opaque_fragment>`);
@@ -103,7 +103,7 @@ function createMaterialsFor(shared, detail) {
   const cloth = bodyMaterial({ name: 'cloth', color: 0xffffff, roughness: 0.95, metalness: 0, side: THREE.DoubleSide }, shared, { kind: 'cloth', color: /* glsl */`
       // 해진 끝: 들쭉날쭉한 가장자리, 늘어진 실, 작은 구멍
       { float u = vUv.x*(vUv.x > 1.5 ? 0.6 : 1.0), rough = 1.0 - 0.93*uPeace, e = vEdge, tear = gn(vec3(u*46.0, 3.0, 1.0)), jag = (0.004 + 0.017*gn(vec3(u*150.0, 1.0, 2.0)) + 0.048*smoothstep(0.62, 0.95, tear))*(vUv.x > 1.5 ? 0.5 : 1.0), thread = step(0.66, gn(vec3(u*1500.0, vEdge*40.0, 5.0)))*step(jag*0.15, e);
-        if (vEdge < 0.5) { if (e < jag*rough && thread*rough < 0.5) discard; float hole = gn(vec3(u*62.0, e*95.0, 9.0)); if (hole > 0.950 - 0.06*smoothstep(0.07, 0.02, e) && e < 0.08 && rough > 0.5) discard; } }
+        if (vEdge < 0.5) { if (e < jag*rough && thread*rough < 0.5 && (gl_FrontFacing || vUv.x < 1.5)) discard; float hole = gn(vec3(u*62.0, e*95.0, 9.0)); if (hole > 0.950 - 0.06*smoothstep(0.07, 0.02, e) && e < 0.08 && rough > 0.5) discard; } }
       vec3 clean = vec3(0.700, 0.590, 0.450), c = mix(vec3(0.452, 0.432, 0.362), clean, uPeace); float dirt = 1.0 - uPeace*0.94;
       float weave = 0.5 + 0.25*(sin(vUv.x*5200.0) + sin(vUv.y*5200.0)); { vec2 fw = fwidth(vUv); weave = mix(weave, 0.5, smoothstep(0.0002, 0.0007, max(fw.x, fw.y))); c *= 0.93 + 0.14*weave; c *= 1.0 + (0.10*gn(vec3(vUv.x*900.0, vUv.y*60.0, 1.0)) - 0.05)*smoothstep(0.0011, 0.0004, fw.x); }
       float cloud = gf(b*vec3(7.0, 7.0, 7.0) + 2.0), blot = gf(b*vec3(13.0, 14.0, 13.0) + 9.0), speck = gf(b*vec3(60.0, 46.0, 60.0));
@@ -113,7 +113,7 @@ function createMaterialsFor(shared, detail) {
       float grime = smoothstep(0.56, 0.76, gf(b*vec3(24.0, 15.0, 24.0) + 21.0)); c = mix(c, vec3(0.118, 0.090, 0.062), grime*(0.10 + 0.50*soil)*dirt);
       float seam = exp(-pow(b.x*620.0, 2.0))*step(b.z, -0.05)*(1.0 - sleeve); seam = max(seam, exp(-pow((vEdge - 0.018)*620.0, 2.0))*0.6*uPeace); c *= 1.0 - 0.42*seam; crease *= 1.0 - 0.25*seam;
       if (sleeve < 0.5 && vEdge > 1.0) { float r = vEdge - 1.0; c *= 1.0 - 0.36*exp(-pow((r - 0.013)*520.0, 2.0)); c = mix(c, c*0.55, (1.0 - smoothstep(0.0, 0.004, r))); }
-      if (!gl_FrontFacing) { c *= mix(0.42, 0.60, sleeve); crease *= 0.50; }
+      if (!gl_FrontFacing) { c *= mix(0.42, 0.88, sleeve); crease *= mix(0.50, 0.85, sleeve); }
       c *= 1.0 - uPeace*(1.0 - sleeve)*0.30*smoothstep(0.42, 0.72, gn(vec3(b.x*30.0, b.y*1.3, b.z*30.0) + 3.0))*smoothstep(1.24, 0.92, b.y);
       diffuseColor.rgb = c;`, bump: BUMP('(1.0 - 0.20*uPeace)*(0.0046*(1.0 - abs(gn(vBind*vec3(15.0, 12.0, 15.0) + gn(vBind*7.0)*2.4)*2.0 - 1.0)) + 0.0019*(1.0 - abs(gn(vBind*vec3(40.0, 34.0, 40.0) + gn(vBind*19.0)*1.6)*2.0 - 1.0))) + 0.0002*gn(vBind*vec3(420.0, 320.0, 420.0))') });
   cloth.defines = { ...cloth.defines, USE_UV: '' };
