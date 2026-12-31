@@ -16,6 +16,9 @@ export const LOOPS = Object.freeze({
   5: { hunt: false },
 });
 
+// 목표 이미지 15 의 달려드는 모습. 추격할 때와 연출할 때 같이 쓴다
+export const CHASE_LOOK = Object.freeze({ soft: 0.08, halo: 0.15, gloom: 0.30, double: 0, mist: 1.35, glow: 0xd8d0c0, glowK: 0.30, pose: { gait: 1, lean: 0.42, reach: 1, run: 1, jaw: 0.24, stir: 1, hunch: 0.35, headTilt: -0.34, headYaw: 0, headPitch: -0.27, spread: 0.6 } });
+
 const RADIUS = 0.22, CELL = 0.1, CATCH = 0.74, PACE = 2.9; // PACE: 달리기 3.1 에서 모퉁이를 도는 만큼 뺀 속도
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const rand = (a, b) => a + Math.random()*(b - a);
@@ -325,19 +328,19 @@ export function createSystem(ctx, engine) {
   ];
 
   function reset(n) {
-    loop = n; rule = LOOPS[n] || LOOPS[4]; staged = null; witnessed = null; chaseInfo = null; visited = []; enabledCatch = true; api.caught = null; badDoor = {}; const was = now.state; now.state = 'hidden'; setState('hidden', { rest: rule.hunt ? rule.grace : 1e9 }); if (was !== 'hidden') events.emit('ghost:state', { state: 'hidden' });
+    loop = n; rule = LOOPS[n] || LOOPS[4]; staged = null; body.setPeaceful(0); witnessed = null; chaseInfo = null; visited = []; enabledCatch = true; api.caught = null; badDoor = {}; const was = now.state; now.state = 'hidden'; setState('hidden', { rest: rule.hunt ? rule.grace : 1e9 }); if (was !== 'hidden') events.emit('ghost:state', { state: 'hidden' });
     now.opacity = 0; now.seenAgo = 99; nav.refresh(); findWaypoints();
   }
 
   function applyLook(dt) {
     body.setForm(staged?.form || 'gown');
     const st = now.state, near = flat(pos, playerAt()), s = staged, c = chaseInfo, wind = c && c.windup > 0;
-    if (s) { body.pose.set({ gait: 1, lean: 0, reach: 0, jaw: 0, stir: 0.2, hunch: 0.1, headTilt: 0.06, headPitch: 0.08, headYaw: 0, crouch: 0, ...s.pose }); Object.assign(veil.params, { soft: s.soft ?? 1, shade: s.shade ?? 0, halo: s.halo ?? 0.4, gloom: s.gloom ?? 0.55, double: s.double ?? 0, glitch: s.glitch ?? 0 }); body.setGlow(s.glow ?? 0xc2c6c2, s.glowK ?? 0.21); return; }
+    if (s) { body.pose.set({ gait: 1, lean: 0, reach: 0, run: 0, spread: 0.35, jaw: 0, stir: 0.2, hunch: 0.1, headTilt: 0.06, headPitch: 0.08, headYaw: 0, crouch: 0, ...s.pose }); Object.assign(veil.params, { soft: s.soft ?? 1, shade: s.shade ?? 0, halo: s.halo ?? 0.4, gloom: s.gloom ?? 0.55, double: s.double ?? 0, glitch: s.glitch ?? 0, mist: s.mist ?? 0.4 }); body.setGlow(s.glow ?? 0xc2c6c2, s.glowK ?? 0.21); return; }
     const run = st === 'chase' && !wind && now.speed > rule.suspect + 0.2, hold = st === 'chase' && !wind && now.speed < 0.2;
     // 플레이어 쪽으로 고개를 돌린다
     const seen = st !== 'wander' && (now.seenAgo < 1.5 || st === 'search'), dy = seen ? clamp(wrap(Math.atan2(P.position.x - pos.x, P.position.z - pos.z) - now.yaw), -0.9, 0.9) : Math.sin(now.clock*0.45)*0.35;
-    body.pose.set({ gait: 1, lean: run ? 0.42 : st === 'suspect' ? 0.10 : 0.04, reach: run ? clamp(1.25 - near*0.18, 0.25, 1) : st === 'chase' && !wind ? clamp(1.1 - near*0.30, 0.1, 0.8) : wind ? 0.10 : 0, jaw: wind ? 0.95 : run ? 0.55 : hold ? 0.35 : 0.06, stir: st === 'chase' ? 1 : 0.25, hunch: st === 'search' ? 0.55 : run ? 0.35 : 0.14, headTilt: wind || hold ? 0.42 : st === 'suspect' ? 0.26 : 0.07, headYaw: dy, headPitch: st === 'search' ? 0.18 : wind ? -0.10 : 0.10, crouch: 0 });
-    Object.assign(veil.params, { soft: clamp(0.35 + near*0.28, 0.35, 1.1), shade: 0, halo: st === 'chase' ? 0.7 : 0.35, gloom: st === 'chase' ? 0.65 : 0.55, double: st === 'chase' ? 0.55 : st === 'vanish' ? 0.8 : 0.16, glitch: st === 'vanish' ? (state.settings.reduceFlashing ? 0 : 0.55) : wind && !state.settings.reduceFlashing ? 0.30 : 0 }); body.setGlow(0xc2c6c2, st === 'chase' ? 0.24 : 0.18);
+    body.pose.set({ gait: 1, lean: run ? 0.42 : st === 'suspect' ? 0.10 : 0.04, reach: run ? clamp(1.35 - near*0.12, 0.45, 1) : st === 'chase' && !wind ? clamp(1.1 - near*0.30, 0.1, 0.8) : wind ? 0.10 : 0, run: run ? 1 : 0, spread: run ? 0.6 : 0.35, jaw: wind ? 0.95 : run ? 0.45 : hold ? 0.35 : 0.06, stir: st === 'chase' ? 1 : 0.25, hunch: st === 'search' ? 0.55 : run ? 0.35 : 0.14, headTilt: run ? -0.42 : wind || hold ? -0.36 : st === 'suspect' ? 0.26 : 0.07, headYaw: dy, headPitch: st === 'search' ? 0.18 : wind ? -0.10 : run ? -0.05 : 0.10, crouch: 0 });
+    Object.assign(veil.params, { soft: clamp(0.35 + near*0.28, 0.35, 1.1), shade: 0, halo: st === 'chase' ? 0.7 : 0.35, gloom: st === 'chase' ? 0.65 : 0.55, double: st === 'chase' ? 0.55 : st === 'vanish' ? 0.8 : 0.16, mist: st === 'chase' ? 1 : 0.5, glitch: st === 'vanish' ? (state.settings.reduceFlashing ? 0 : 0.55) : wind && !state.settings.reduceFlashing ? 0.30 : 0 }); body.setGlow(0xc2c6c2, st === 'chase' ? 0.24 : 0.18);
   }
 
   const api = {
@@ -363,8 +366,10 @@ export function createSystem(ctx, engine) {
     },
     dismiss({ fade = 1, rest } = {}) { if (!staged) return; staged = { ...staged, fade, leaving: true, rest }; now.wantOpacity = 0; now.fade = Math.max(0.01, fade); if (fade <= 0.01) now.opacity = 0; },
     // 결말에서 서연을 세운다. 위치는 [x, y, z] 나 Vector3. 문서나 대화 화면이 열려 있어도 나타난다
-    showSeoyeon({ position, lookAt, fade = 2.4 }) { const at = (p) => (Array.isArray(p) ? { x: p[0], y: p[1], z: p[2] } : p); return api.stage({ form: 'gown', actor: true, always: true, position: at(position), lookAt: lookAt ? at(lookAt) : playerAt(), fade, opacity: 0.94, soft: 0.35, shade: 0, halo: 0.35, gloom: 0, glitch: 0, double: 0, pose: { headTilt: 0.05, headPitch: 0.02, stir: 0.4 } }); },
+    showSeoyeon({ position, lookAt, fade = 2.4 }) { const at = (p) => (Array.isArray(p) ? { x: p[0], y: p[1], z: p[2] } : p); return api.stage({ form: 'gown', actor: true, always: true, position: at(position), lookAt: lookAt ? at(lookAt) : playerAt(), fade, opacity: 1, soft: 0.10, shade: 0, halo: 0.15, gloom: 0, glitch: 0, double: 0, pose: { headTilt: 0.05, headPitch: 0.02, stir: 0.4 } }); },
     hideSeoyeon({ fade = 2 } = {}) { if (staged?.actor) api.dismiss({ fade, rest: 1e9 }); },
+    // 성불: 0 → 1 로 천천히 올리면 맑은 모습으로 바뀌며 금빛 입자가 되어 사라진다. showSeoyeon 으로 세운 뒤 부른다
+    setPeaceful(progress) { const p = body.setPeaceful(progress); if (p >= 1 && staged) api.dismiss({ fade: 0.01, rest: 1e9 }); return p; }, get peaceful() { return body.peaceful; }, CHASE_LOOK,
     canEscape, pickSpawn, sees, lineClear,
     dispose() { stops.forEach((f) => f()); veil.dispose(); body.dispose(); if (engine.ghost === api) engine.ghost = null; },
   };
@@ -376,13 +381,13 @@ export function createSystem(ctx, engine) {
     const paused = (state.uiOpen && !staged?.always) || (player.frozen && !staged && now.state !== 'caught');
     if (!paused) {
       now.clock += dt; now.t += dt; now.seenAgo += dt; now.uiAgo += dt;
-      if (staged) { if (staged.walkTo && !staged.leaving) { if (travel(staged.walkTo, staged.speed ?? 0.7, dt)) staged.walkTo = null; } else if (staged.follow) faceTo(playerAt()); if (staged.leaving && now.opacity <= 0.002) { const rest = staged.rest; staged = null; now.state = 'hidden'; now.rest = rest ?? (rule.hunt ? Math.max(now.rest < 1e8 ? now.rest : 0, rand(...rule.rest)*0.6) : 1e9); } } else act[now.state]?.(dt);
+      if (staged) { if (staged.walkTo && !staged.leaving) { if (travel(staged.walkTo, staged.speed ?? 0.7, dt)) staged.walkTo = null; } else if (staged.follow) faceTo(playerAt()); if (staged.leaving && now.opacity <= 0.002) { const rest = staged.rest; staged = null; body.setPeaceful(0); now.state = 'hidden'; now.rest = rest ?? (rule.hunt ? Math.max(now.rest < 1e8 ? now.rest : 0, rand(...rule.rest)*0.6) : 1e9); } } else act[now.state]?.(dt);
       const step = dt/Math.max(0.01, now.fade); now.opacity = now.opacity < now.wantOpacity ? Math.min(now.wantOpacity, now.opacity + step) : Math.max(now.wantOpacity, now.opacity - step);
       now.yaw = wrap(now.yaw + clamp(wrap(now.wantYaw - now.yaw), -1, 1)*(1 - Math.exp(-dt*(now.state === 'chase' ? 9 : 4))));
       if (now.speed > 0.15 && now.opacity > 0.2) { walked += now.speed*dt; if (walked > (now.state === 'chase' ? 0.62 : 0.46)) { walked = 0; emitSound(now.state === 'chase' ? 'ghost_step_run' : 'ghost_step', pos, { y: 0.05 }); } }
     }
     if (now.opacity > 0.002) {
-      body.root.position.copy(pos); body.root.rotation.y = now.yaw; applyLook(dt); veil.params.opacity = now.opacity; if (!paused) body.pose.update(dt, now.speed);
+      body.root.position.copy(pos); body.root.rotation.y = now.yaw; applyLook(dt); veil.params.opacity = now.opacity; if (!paused) body.pose.update(staged?.hold ? 0 : dt, staged?.moving ?? now.speed);
     } else veil.params.opacity = 0;
     veil.render(dt);
   }

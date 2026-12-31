@@ -7,6 +7,7 @@ import { createSystem as ghost } from '../ghost/ai.js';
 import { createSystem as scares } from '../ghost/scares.js';
 import { previewRooms } from './s6_rooms.js';
 import { checkPaths, checkChase } from './s6_check.js';
+import { createStudio } from './s6_studio.js';
 
 const $ = (s) => document.querySelector(s), query = new URLSearchParams(location.search);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -18,7 +19,7 @@ async function main() {
   window.engine = engine; const { events, state, player, shell } = engine;
   for (const f of Object.values(previewRooms)) engine.registerRoom(f);
   for (const url of query.getAll('room')) engine.registerRoom((await import(new URL(url, new URL('..', import.meta.url)).href)).createRoom);
-  for (const s of [audio, hide, ghost, scares]) engine.registerSystem(s);
+  const studio = createStudio(engine); window.studio = studio; for (const s of [studio.system, audio, hide, ghost, scares]) engine.registerSystem(s);
   await engine.ghost.body.ready; $('#bar i').style.width = '100%';
 
   const button = (text, onclick, props = {}) => el('button', { type: 'button', textContent: text, onclick, ...props });
@@ -33,12 +34,17 @@ async function main() {
   $('#loops').replaceChildren(...[1, 2, 3, 4, 5].map((n) => button(`${n}회차`, () => loop(n), { id: `l-${n}` })));
 
   /* 목표 이미지와 같은 자리 */
-  const over = $('#target'); function target(n) { over.hidden = !n; if (n) over.src = `../docs/target/${n}.png`; $('#mix').disabled = !n; over.style.opacity = $('#mix').value; }
+  const over = $('#target'); function target(n, view = null) { if (!view) { studio.clear(); G().setPeaceful?.(0); } over.hidden = !n; if (n) over.src = `../docs/target/${n}.png`; $('#mix').disabled = !n; over.style.opacity = $('#mix').value; }
   const scenes = {
     '04': () => { loop(1); player.teleport(3.3, -5.0, 0); player.pitch = -0.02; engine.scares.startSight(); target('04'); },
     10: () => { loop(3); const s = spots().find((q) => q.type === 'wardrobe'); shell.setDoor('door_jihun', true); player.teleport(s.exitPosition.x, s.exitPosition.z, Math.atan2(-s.viewDirection.x, -s.viewDirection.z)); player.hide(s); setTimeout(() => G().stage({ position: { x: 2.22, z: -8.40 }, yaw: -Math.PI/2 - 0.12, fade: 1.2, soft: 0.75, gloom: 0.75 }), 900); target('10'); },
+    13: () => { loop(3); studio.full(); target('13', true); }, 14: () => { loop(3); studio.face(); target('14', true); },
+    // 추격하는 순간을 복도에서 멈춰 세워 본다. 한 걸음의 가장 큰 자세에서 멈춘다
+    15: () => { loop(3); player.teleport(3.3, -9.9, 0); player.pitch = -0.20; const g = G(); let t = 0; g.stage({ position: { x: 3.3, z: -15.0 }, lookAt: { x: 3.3, z: -8 }, fade: 0.2, ...g.CHASE_LOOK }); studio.show({ eye: [3.3, 1.40, -9.9], look: [3.3, 0.86, -11.8], fov: 52, tick(dt) { t += dt; const z = Math.min(-11.92, -15 + t*2.4); g.stage({ position: { x: 3.32, z }, moving: 2.4, hold: z >= -11.92 }); if (z >= -11.92) g.body.pose.phase = Math.PI/2; } }); target('15', true); },
+    16: () => { loop(5); player.teleport(3.3, -12.6, 0); player.toggleFlashlight(false); const g = G(); engine.rooms.get('entry')?.setEnding?.(true, { instant: true }); shell.setDoor('door_front', true, { instant: true }); g.showSeoyeon({ position: [3.3, 0, -15.1], lookAt: [3.3, 1.5, -12], fade: 0.5 }); g.setPeaceful(0.56); $('#peace').value = 0.56; studio.show({ eye: [3.3, 1.40, -9.6], look: [3.3, 0.90, -15.1], fov: 21 }); target('16', true); },
   };
-  $('#scenes').replaceChildren(button('복도 끝의 형체 (04)', scenes['04']), button('옷장 안에서 (10)', scenes[10]), button('귀신 세워 보기', () => { target(null); leave(); G().dismiss({ fade: 0.01 }); const f = state.player.forward, p = state.player.position; G().stage({ position: { x: p.x + f.x*1.7, z: p.z + f.z*1.7 }, lookAt: p, fade: 0.4, soft: 0.2, follow: true }); }), button('치우기', () => { target(null); G().dismiss({ fade: 0.5 }); }));
+  $('#scenes').replaceChildren(button('복도 끝의 형체 (04)', scenes['04']), button('옷장 안에서 (10)', scenes[10]), button('전신 (13)', scenes[13]), button('얼굴 (14)', scenes[14]), button('추격 (15)', scenes[15]), button('성불 (16)', scenes[16]), button('귀신 세워 보기', () => { target(null); leave(); G().dismiss({ fade: 0.01 }); const f = state.player.forward, p = state.player.position; G().stage({ position: { x: p.x + f.x*1.7, z: p.z + f.z*1.7 }, lookAt: p, fade: 0.4, soft: 0.2, follow: true }); }), button('치우기', () => { target(null); G().dismiss({ fade: 0.5 }); }));
+  $('#peace').oninput = () => { if (!G().staged) scenes[16](); G().setPeaceful(Number($('#peace').value)); };
   $('#mix').oninput = () => { over.style.opacity = $('#mix').value; };
 
   /* 숨기 */
