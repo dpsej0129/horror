@@ -42,7 +42,7 @@ export function createBoardScene(K, stage) {
   const wallMat = stage.material('wall', { size: [3, 2.4], px: 2048, bump: 1.5, seed: 0 }, { roughness: 0.94 });
   const sideMat = stage.material('wall', { size: [2.4, 2.4], px: 1024, bump: 1.4, seed: 3 }, { roughness: 0.94 });
   const ceilMat = stage.material('ceiling', { size: [3, 2.4], px: 1024, bump: 1.2, seed: 1 }, { roughness: 0.96 });
-  const trimMat = own(T.M.wood().clone()); trimMat.roughness = 0.82; trimMat.color.set(0xfff0e2);
+  const trimMat = own(T.M.wood().clone()); trimMat.roughness = 0.82; trimMat.color.setRGB(1.55, 1.42, 1.26);
   // 벽은 표면을 0~1 로 구웠으므로 그대로 붙인다(반복 없음)
   const plane = (w, h) => new THREE.PlaneGeometry(w, h);
   add(plane(3, 2.4), wallMat, [0, 1.2, 0]).castShadow = false;
@@ -50,13 +50,24 @@ export function createBoardScene(K, stage) {
   add(plane(2.4, 2.4), leftMat, [-1.5, 1.2, 1.2], [0, Math.PI/2, 0]).castShadow = false;
   const rightMat = own(sideMat.clone()); rightMat.color.setScalar(0.98); add(plane(2.4, 2.4), rightMat, [1.5, 1.2, 1.2], [0, -Math.PI/2, 0]).castShadow = false;
   ceilMat.color.setScalar(0.80); add(plane(3, 2.4), ceilMat, [0, 2.373, 1.2], [Math.PI/2, 0, 0]).castShadow = false;
+  // 들뜬 벽지: 벗겨진 자리에 어두운 회벽이 보이고, 찢긴 조각이 말려 그림자를 만든다. 좌표는 목표 이미지의 화소다.
+  const bare = own(wallMat.clone()); bare.color.setRGB(0.66, 0.63, 0.60); const flapMat = own(wallMat.clone()); flapMat.color.setRGB(1.10, 1.08, 1.04); flapMat.side = THREE.DoubleSide; const flapDim = own(flapMat.clone()); flapDim.color.setRGB(0.86, 0.84, 0.80);
+  const torn = (pts, mat, lift, seed) => {
+    const r = rng(seed), out = []; pts.forEach(([x, y], k) => { const [u, v] = pts[(k + 1) % pts.length], n = Math.max(1, Math.round(Math.hypot(u - x, v - y)/5)); for (let i = 0; i < n; i++) { const j = i ? 2.2 : 0; out.push(new THREE.Vector2(X(x + (u - x)*i/n + (r() - 0.5)*j), Y(y + (v - y)*i/n + (r() - 0.5)*j))); } });
+    const g = new THREE.ShapeGeometry(new THREE.Shape(out)), p = g.attributes.position, uv = g.attributes.uv; let top = -9, low = 9; for (let i = 0; i < p.count; i++) { top = Math.max(top, p.getY(i)); low = Math.min(low, p.getY(i)); }
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), d = (top - y)/(top - low); uv.setXY(i, (x + 1.5)/3, y/2.4); p.setZ(i, lift ? 0.003 + lift*Math.pow(d, 1.4)*(0.75 + 0.5*r()) : 0.0012); } g.computeVertexNormals();
+    const m = add(g, mat, [0, 0, 0]); m.castShadow = !!lift; return m;
+  };
+  torn([[826, 88], [950, 88], [928, 100], [912, 110], [906, 132], [900, 154], [894, 128], [880, 112], [856, 104], [838, 96]], bare, 0, 1); torn([[830, 90], [862, 97], [884, 103], [902, 108], [905, 126], [901, 156], [893, 132], [876, 119], [850, 113], [838, 104]], flapMat, 0.034, 2); torn([[908, 106], [926, 92], [952, 88], [944, 101], [924, 113]], flapMat, 0.016, 3);
+  torn([[311, 90], [346, 88], [388, 97], [356, 106], [337, 124], [326, 158], [320, 214], [312, 206]], bare, 0, 4); torn([[340, 90], [386, 97], [366, 108], [349, 101]], flapMat, 0.014, 5); torn([[314, 112], [324, 118], [325, 160], [320, 212], [311, 209], [313, 160]], flapMat, 0.022, 6);
+  torn([[1091, 520], [1098, 524], [1098, 560], [1103, 640], [1076, 642], [1088, 610]], bare, 0, 7); torn([[1088, 540], [1097, 560], [1100, 612], [1094, 640], [1074, 645], [1086, 604]], flapDim, 0.020, 8); torn([[312, 640], [320, 655], [322, 712], [300, 716], [280, 708], [306, 690]], flapDim, 0.018, 9);
   // 천장 몰딩: 단면을 따라 길게 뽑는다
-  const profile = new THREE.Shape(); [[0, 0], [0.012, 0], [0.012, 0.012], [0.018, 0.020], [0.018, 0.032], [0.030, 0.042], [0.034, 0.052], [0.034, 0.058], [0, 0.058]].forEach(([x, y], k) => profile[k ? 'lineTo' : 'moveTo'](x, y));
+  const profile = new THREE.Shape(); [[0, 0], [0.008, 0], [0.008, 0.009], [0.013, 0.011], [0.013, 0.020], [0.018, 0.022], [0.018, 0.032], [0.026, 0.038], [0.026, 0.043], [0.033, 0.048], [0.034, 0.058], [0, 0.058]].forEach(([x, y], k) => profile[k ? 'lineTo' : 'moveTo'](x, y));
   const crown = (len) => { const g = new THREE.ExtrudeGeometry(profile, { depth: len, bevelEnabled: false }); g.translate(0, 0, -len/2); const q = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, q.getZ(i), q.getY(i) + q.getX(i)*0.7); return g; };
   const CH = 2.373, cb = add(crown(3), trimMat, [0, CH - 0.064, 0]); cb.rotation.y = -Math.PI/2;
   add(crown(2.4), trimMat, [-1.5, CH - 0.064, 1.2]); const cr = add(crown(2.4), trimMat, [1.5, CH - 0.064, 1.2]); cr.rotation.y = Math.PI;
   // 오른쪽 벽의 문틀
-  const darkTrim = own(trimMat.clone()); darkTrim.color.setScalar(1.15); add(T.uvm(T.rounded(0.070, 1.25, 0.034, 0.006), true), darkTrim, [1.490, 1.60, 0.375], [0, Math.PI/2, 0]); add(T.rounded(0.9, 0.070, 0.034, 0.006), darkTrim, [1.490, 2.190, 0.78], [0, Math.PI/2, 0]); add(T.rounded(0.96, 0.030, 0.075, 0.006), darkTrim, [1.470, 0.965, 0.80], [0, Math.PI/2, 0]);
+  const darkTrim = own(trimMat.clone()); darkTrim.color.setRGB(1.15, 1.08, 1.0); add(T.uvm(T.rounded(0.070, 1.25, 0.034, 0.006), true), darkTrim, [1.490, 1.60, 0.375], [0, Math.PI/2, 0]); add(T.rounded(0.9, 0.070, 0.034, 0.006), darkTrim, [1.490, 2.190, 0.78], [0, Math.PI/2, 0]); add(T.rounded(0.96, 0.030, 0.075, 0.006), darkTrim, [1.470, 0.965, 0.80], [0, Math.PI/2, 0]);
 
   /* 사진을 붙인 바탕: 가장자리가 찢긴 두꺼운 종이 */
   const x0 = X(398), x1 = X(987), y0 = Y(545), y1 = Y(236), bw = x1 - x0, bh = y1 - y0;
@@ -126,7 +137,7 @@ export function createBoardScene(K, stage) {
   {
     const head = T.lathe([[0, 0.0235], [0.0036, 0.0232], [0.0056, 0.0215], [0.0064, 0.0190], [0.0058, 0.0165], [0.0036, 0.0148], [0.0032, 0.0105], [0.0052, 0.0092], [0.0050, 0.0080], [0.0009, 0.0074], [0.0009, 0]], 16); head.rotateX(Math.PI/2);
     const im = new THREE.InstancedMesh(head, T.std({ color: 0xffffff, roughness: 0.42, metalness: 0.15 }), pins.length), r = rng(3), m = new THREE.Matrix4(), c = new THREE.Color();
-    pins.forEach(([x, y, z], k) => { m.compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler((r() - 0.5)*0.5 - 0.15, (r() - 0.5)*0.5, 0)), V(0.9, 0.9, 0.9)); im.setMatrixAt(k, m); im.setColorAt(k, c.set(['#8a5c40', '#6e4530', '#8d4a34', '#5a3a28'][k % 4])); }); im.castShadow = true; im.frustumCulled = false; scene.add(im);
+    pins.forEach(([x, y, z], k) => { m.compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler((r() - 0.5)*0.5 - 0.15, (r() - 0.5)*0.5, 0)), V(0.9, 0.9, 0.9)); im.setMatrixAt(k, m); im.setColorAt(k, c.set(['#8f6a4a', '#70503a', '#84583e', '#5e4430'][k % 4])); }); im.castShadow = true; im.frustumCulled = false; scene.add(im);
   }
   // 장식 실: 하나의 물체로 합치고, 앞에서부터 필요한 만큼만 그린다
   const threads = new THREE.Mesh(new THREE.BufferGeometry(), threadMat()); threads.castShadow = threads.receiveShadow = true; threads.frustumCulled = false; scene.add(threads);

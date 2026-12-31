@@ -129,7 +129,7 @@ function createModels(stage) {
       paint(g, w, h, seed, { base: '#c6bcaa', stain: '#8b7b60', wear: 0.5 }); g.strokeStyle = 'rgba(92,84,86,.42)'; g.lineWidth = Math.max(1, h*0.007); for (let k = 2; k < 12; k++) { g.beginPath(); g.moveTo(0, h*k/12); g.lineTo(w, h*k/12); g.stroke(); }
       g.strokeStyle = 'rgba(150,60,46,.55)'; g.beginPath(); g.moveTo(w*0.14, 0); g.lineTo(w*0.14, h); g.stroke(); inner?.(g, 0, 0, w, h);
     } else {
-      paint(g, w, h, seed, { base: type === 'grey' ? '#ada594' : '#b6aa8e', stain: type === 'grey' ? '#7a6f5a' : '#7a623c', wear: 1.2 });
+      paint(g, w, h, seed, { base: type === 'grey' ? '#bab3a4' : '#c6bca4', stain: type === 'grey' ? '#857a66' : '#86704c', wear: 1.7 });
       if (inner) inner(g, 0, 0, w, h); else if (seed % 3 === 0) { g.strokeStyle = 'rgba(58,42,22,.34)'; g.lineWidth = Math.max(1, h*0.006); for (let k = 0; k < 9; k++) { const yy = h*(0.2 + k*0.075); g.beginPath(); g.moveTo(w*0.13, yy); for (let t = 0.13; t < 0.86 - (k === 8 ? 0.3 : 0); t += 0.02) g.lineTo(w*t, yy + (r() - 0.5)*h*0.014); g.stroke(); } }
     }
     g.restore();

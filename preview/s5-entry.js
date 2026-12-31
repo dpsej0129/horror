@@ -42,7 +42,7 @@ export function createRoom(ctx) {
   const small = ctx.quality === 'low' ? 0.5 : 1, repeat = (m, w, h) => { for (const t of [m.map, m.normalMap]) t.repeat.set(1/w, 1/h); return m; };
 
   /* 마루와 문턱: 타일은 문 앞에만 남긴다 */
-  const floorMat = bake(WOOD.floor, 2.0, Z1 - STEP, 1024*small, 0, 2.2, { roughness: 0.38, color: 0xc4bca6 });
+  const floorMat = bake(WOOD.floor, 2.0, Z1 - STEP, 1024*small, 0, 2.2, { roughness: 0.38, color: 0xb2b2a4 });
   { const f = add(new THREE.PlaneGeometry(2.0, Z1 - STEP), floorMat, 3.3, 0.012, (Z1 + STEP)/2); f.rotation.x = -Math.PI/2; f.castShadow = false; } box(2.0, 0.035, 0.055, 'woodDark', 3.3, 0.0175, STEP);
   /* 신발장 */
   const red = repeat(bake(WOOD.cabinet, 1.2, 1.2, 768*small, 1, 1.6, { roughness: 0.55 }), 1, 1), cab = new THREE.Group(); cab.position.set(X0 + 0.005, 0, -16.16); group.add(cab);
@@ -70,8 +70,8 @@ export function createRoom(ctx) {
   /* 문밖의 새벽 */
   const dawn = new THREE.Group(); dawn.visible = false; group.add(dawn);
   const sky = keep(new THREE.MeshBasicMaterial({ fog: false, toneMapped: false, color: new THREE.Color(1.42, 1.24, 1.02), map: canvas(1024, 1024, (g, w, h) => {
-    const s = g.createLinearGradient(0, 0, 0, h); s.addColorStop(0, '#d6cbc4'); s.addColorStop(0.30, '#dccfc4'); s.addColorStop(0.50, '#efd3b4'); s.addColorStop(0.68, '#fbd9a2'); s.addColorStop(0.80, '#f7c890'); s.addColorStop(1, '#c49a72'); g.fillStyle = s; g.fillRect(0, 0, w, h); g.filter = 'blur(9px)';
-    for (let k = 0; k < 46; k++) { const y = h*(0.10 + rnd()*0.52), x = rnd()*w, L = 60 + rnd()*260; g.fillStyle = `rgba(${rnd() < 0.55 ? '206,132,104' : '255,240,206'},${0.16 + rnd()*0.34})`; g.beginPath(); g.ellipse(x, y, L, 5 + rnd()*13, -0.04 + rnd()*0.05, 0, 7); g.fill(); } g.filter = 'none';
+    const s = g.createLinearGradient(0, 0, 0, h); s.addColorStop(0, '#d6cbc4'); s.addColorStop(0.30, '#dccfc4'); s.addColorStop(0.50, '#efd3b4'); s.addColorStop(0.68, '#fbd9a2'); s.addColorStop(0.80, '#f7c890'); s.addColorStop(1, '#c49a72'); g.fillStyle = s; g.fillRect(0, 0, w, h); g.filter = 'blur(4px)';
+    for (let k = 0; k < 150; k++) { const y = h*(0.38 + rnd()*0.36), x = rnd()*w, L = 16 + rnd()*74; g.fillStyle = `rgba(${rnd() < 0.55 ? '206,132,104' : '255,240,206'},${0.16 + rnd()*0.34})`; g.beginPath(); g.ellipse(x, y, L, 2 + rnd()*6, -0.04 + rnd()*0.05, 0, 7); g.fill(); } g.filter = 'none';
     // 멀리 보이는 아파트와 나무
     const base = h*0.80; for (let k = 0; k < 34; k++) { const x = rnd()*w, bw = 24 + rnd()*50, bh = 18 + rnd()*70, c = 186 + rnd()*22; g.fillStyle = `rgb(${c},${c*0.80},${c*0.68})`; g.fillRect(x, base - bh, bw, bh + 200); g.fillStyle = 'rgba(140,110,96,.12)'; for (let y = base - bh + 6; y < base; y += 8) for (let q = x + 4; q < x + bw - 4; q += 7) g.fillRect(q, y, 3, 4); }
   }) }));
@@ -83,7 +83,7 @@ export function createRoom(ctx) {
   const shade = keep(new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); box(7, 2.2, 0.06, shade, 3.3, 2.78, -16.32, dawn); box(2.4, 3.4, 0.06, shade, 1.80, 1.6, -16.75, dawn); box(2.4, 3.4, 0.06, shade, 5.19, 1.6, -16.75, dawn);
   const steel = keep(new THREE.MeshStandardMaterial({ color: 0xa8a090, roughness: 0.5, metalness: 0.35 })); for (const [y, r] of [[1.02, 0.026], [0.90, 0.012]]) { const p = add(new THREE.CylinderGeometry(r, r, 4.6, 14), steel, 3.7, y, -18.05, dawn); p.rotation.z = Math.PI/2; } for (let k = 0; k < 5; k++) add(new THREE.CylinderGeometry(0.018, 0.018, 0.24, 12), steel, 1.98 + k*0.92, 0.91, -18.05, dawn);
   // 무늬가 바랜 벽: 새벽에는 벽지 무늬가 거의 보이지 않는다
-  const walls = [3, 8, 14].map((seed) => bake(SURFACES.wall, 2.0, 2.24, 896*small, seed, 1.7, { roughness: 0.74 }));
+  const walls = [3, 8, 14].map((seed) => bake(SURFACES.wall, 2.0, 2.24, 896*small, seed, 1.7, { roughness: 0.74 })); for (const m of walls) { m.emissive.set(0xd8b88e); m.emissiveMap = m.map; m.emissiveIntensity = 0.045; }
   const wall = (mat, w, h, x, y, z, ry, u0 = 0, v0 = 0) => { const g = new THREE.PlaneGeometry(w, h), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, (u.getX(i)*w + u0)/2.0, (u.getY(i)*h + v0)/2.24); const m = add(g, mat, x, y, z, dawn); m.rotation.y = ry; m.castShadow = false; return m; };
   wall(walls[0], 2.0, 2.24, X0 + 0.003, 1.20, -15.2, Math.PI/2); wall(walls[1], 2.0, 2.24, X1 - 0.003, 1.20, -15.2, -Math.PI/2); wall(walls[2], 0.51, 2.24, 2.555, 1.20, Z0 + 0.003, 0); wall(walls[2], 0.51, 2.24, 4.045, 1.20, Z0 + 0.003, 0, 1.49); wall(walls[2], 1.02, 0.20, 3.3, 2.235, Z0 + 0.003, 0, 0.51, 2.04);
   const stone = keep(new THREE.MeshStandardMaterial({ map: M.plaster.map, normalMap: M.plaster.normalMap, roughness: 0.8, color: 0xa89c8a })); box(0.024, 0.115, 0.74, stone, X1 - 0.012, 0.058, -15.83, dawn); box(0.50, 0.115, 0.024, stone, 4.05, 0.058, Z0 + 0.012, dawn); box(0.50, 0.115, 0.024, stone, 2.55, 0.058, Z0 + 0.012, dawn);

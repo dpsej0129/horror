@@ -22,7 +22,7 @@ vec4 wall(vec2 p, float seed, float ruin){
   float h = 0.5;
   // 배어든 때: 넓고 부드럽게, 위에서 흘러내린 세로 자국
   c *= mix(0.86, 1.03, smoothstep(0.25, 0.70, fbm(p*vec2(2.4, 1.5) + 31.0)));
-  c *= mix(0.94, 1.01, smoothstep(0.26, 0.62, fbm(vec2(p.x*9.0, p.y*0.8) + 5.0)));
+  c *= mix(0.965, 1.01, smoothstep(0.26, 0.62, fbm(vec2(p.x*9.0, p.y*0.8) + 5.0)));
   c *= mix(0.96, 1.02, fbm(vec2(p.x*42.0, p.y*2.3) + 15.0));
   float rust = smoothstep(0.50, 0.74, fbm(w*1.9 + 21.0)); c = mix(c, c*vec3(0.985, 0.925, 0.835), rust*0.8);
   c *= 0.86 + 0.28*mid; c *= 0.93 + 0.14*fib; c *= 0.93 + 0.14*fine; c *= 0.95 + 0.10*grain;
@@ -37,8 +37,8 @@ vec4 wall(vec2 p, float seed, float ruin){
   float open = smoothstep(0.50, 0.86, noise(vec2(cell*3.7 + 1.0, p.y*1.7 + seed)));
   c *= 1.0 - 0.34*exp(-pow(sx/0.0013, 2.0))*(0.18 + open); h -= 0.11*exp(-pow(sx/0.0022, 2.0))*(0.25 + open); h += 0.13*exp(-pow((sx - 0.009)/0.007, 2.0))*(0.15 + open); c *= 1.0 + 0.07*exp(-pow((sx - 0.007)/0.005, 2.0))*open;
   // 이음매에서 뜯겨 나간 자리: 안쪽은 누런 회벽, 찢긴 가장자리가 들려 있다
-  float near = exp(-pow(sx/0.095, 2.0))*open, tr = fbm(w*vec2(6.0, 2.6) + 55.0) + near*0.16*(0.7 + ruin) + 0.06*(fbm(p*30.0) - 0.5), cut = 0.745, gone = smoothstep(cut, cut + 0.008, tr);
-  c = mix(c, vec3(0.590, 0.515, 0.395)*(0.80 + 0.36*fbm(p*24.0))*(0.90 + 0.2*grain), gone*0.85); c *= 1.0 - 0.24*band(tr, cut + 0.012, 0.010); c *= 1.0 + 0.09*band(tr, cut - 0.008, 0.007); h = mix(h, 0.36 + 0.16*fbm(p*30.0), gone) + 0.05*band(tr, cut - 0.008, 0.012);
+  float near = exp(-pow(sx/0.095, 2.0))*open, tr = fbm(w*vec2(6.0, 2.6) + 55.0) + near*0.16*(0.7 + ruin) + 0.13*(fbm(p*20.0) - 0.5) + 0.035*(noise(p*150.0) - 0.5), cut = 0.745, gone = smoothstep(cut, cut + 0.008, tr);
+  c = mix(c, vec3(0.610, 0.545, 0.440)*(0.80 + 0.36*fbm(p*24.0))*(0.90 + 0.2*grain), gone*0.62); c *= 1.0 - 0.22*band(tr, cut + 0.008, 0.006); c *= 1.0 + 0.10*band(tr, cut - 0.007, 0.006); h = mix(h, 0.36 + 0.16*fbm(p*30.0), gone) + 0.05*band(tr, cut - 0.008, 0.012);
   // 가는 금
   float cr = ridge(w*5.0 + 13.0), m2 = smoothstep(0.60, 0.74, fbm(p*2.7 + 47.0)), line = smoothstep(0.990, 1.0, cr)*m2; c *= 1.0 - 0.26*line; h -= 0.10*line;
   // 못 자국: 아주 드물게
