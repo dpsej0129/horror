@@ -21,14 +21,11 @@ const LOOPS = {
 
 export function createRoom(ctx) {
   const { THREE, materials, events, state } = ctx;
-  const kit = createKit(ctx), { rbox, cushion, tube, lathe, post, extrude, sheet, crumple, Parts, phys, canvas, V, boxOf } = kit;
+  const kit = createKit(ctx), { rbox, cushion, tube, lathe, post, extrude, sheet, crumple, Parts, phys, canvas, V, boxOf, tinted } = kit;
   const group = new THREE.Group(); group.name = 'living';
   const colliders = [], interactables = [], lights = [], hideSpots = [];
   const sub = (name, parent = group) => { const g = new THREE.Group(); g.name = name; parent.add(g); return g; };
   const dirt = (k = 0.35, f = 5, seed = 0) => (x, y, z) => 1 - k*0.5 + k*fbm(x*f + seed, y*f, z*f - seed, 3);
-
-  // 공용 재질을 밝히거나 물들인 복제본
-  const tinted = (name, r, g, b, o = {}) => { const m = materials.variant(name, { vertexColors: true, ...o }); m.color.setRGB(m.color.r*r, m.color.g*g, m.color.b*b); return m; };
 
   /* ---------------------------------------------------------------- 소파 (벽 쪽이 x=0, 가운데가 z=0) */
   const sofa = sub('sofa'), sofaTone = []; // 5회차에는 천의 누런 기를 뺀다

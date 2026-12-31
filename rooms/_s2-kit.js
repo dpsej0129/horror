@@ -100,6 +100,10 @@ function applyRuin(THREE, material, { noiseMap, level, flat = false, plaster = [
 
 /* ------------------------------------------------------------------ 도구 상자 */
 
+// 세 방이 함께 보는 값(엔딩 여부). ctx 마다 하나씩 둔다
+const SHARED = new WeakMap();
+export const shared = (ctx) => { if (!SHARED.has(ctx.state)) SHARED.set(ctx.state, { ending: false }); return SHARED.get(ctx.state); };
+
 export function createKit(ctx) {
   const { THREE, materials } = ctx;
   const low = ctx.quality === 'low';
@@ -396,7 +400,7 @@ export function createKit(ctx) {
   function wallQuad(axis, at, n, u0, u1, y0, y1, lift = 0.0025) {
     const g = new THREE.PlaneGeometry(u1 - u0, y1 - y0, Math.max(1, Math.round((u1 - u0)/0.6)), 4), a = at + n*lift;
     if (axis === 'x') { g.rotateY(n > 0 ? Math.PI/2 : -Math.PI/2); g.translate(a, (y0 + y1)/2, (u0 + u1)/2); } else { if (n < 0) g.rotateY(Math.PI); g.translate((u0 + u1)/2, (y0 + y1)/2, a); }
-    return g;
+    return materials.boxUV(g) ?? g;
   }
 
   // 벽에서 말려 떨어진 벽지 조각. 위쪽이 붙어 있고 아래로 늘어진다(side -1), 또는 옆으로 말린다
@@ -412,6 +416,9 @@ export function createKit(ctx) {
     const U = g.attributes.uv; for (let i = 0; i < U.count; i++) U.setXY(i, U.getX(i)*w + jag, U.getY(i)*h);
     g.computeVertexNormals(); return g;
   }
+
+  // 공용 재질을 밝히거나 물들인 복제본
+  const tinted = (name, r, g, b, o = {}) => { const m = materials.variant(name, { vertexColors: true, ...o }); m.color.setRGB(m.color.r*r, m.color.g*g, m.color.b*b); return m; };
 
   // 마루 위의 묵은 때. 널마다 다른 밝기를 눌러 어둡고 붉은 한 톤으로 가라앉힌다
   function grime({ color = 0x1d0f09, opacity = 0.46 } = {}) {
@@ -487,7 +494,7 @@ export function createKit(ctx) {
 
   return {
     low, V, track, own, rbox, cushion, tube, lathe, post, extrude, sheet, crumple, drape, smoothNormals, merge, Parts, mat, phys, canvas, blots,
-    clock, clocks, scatter, ruinOverlay, wallQuad, flap, plank, PLANK, grime, mist, glow, boxOf,
+    clock, clocks, scatter, ruinOverlay, wallQuad, flap, plank, PLANK, tinted, grime, mist, glow, boxOf,
     ruin: (material, o) => applyRuin(THREE, material, { noiseMap: materials.noise, ...o }),
     // group 안의 지오메트리와 이 도구가 만든 재질, 텍스처를 지운다. 공용 재질은 엔진이 정리한다
     dispose(group) { group.traverse((o) => { if (!o.userData.shared) o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); }); own.forEach((x) => x.dispose()); own.clear(); },

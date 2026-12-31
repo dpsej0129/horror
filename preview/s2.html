@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>거실·복도·현관 미리보기</title>
+<style>
+:root{color-scheme:dark;--ink:#ddd5c2;--dim:#9b927f;--line:rgba(221,213,194,.22);--hot:#d6a468}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:#050504;color:var(--ink);overflow:hidden;overscroll-behavior:none;font:14px/1.5 "Apple SD Gothic Neo","Pretendard","Noto Sans KR","Malgun Gothic",sans-serif}
+#game{position:fixed;inset:0}
+#bar{position:fixed;z-index:5;left:0;right:0;top:0;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;background:linear-gradient(rgba(5,5,4,.86),rgba(5,5,4,0))}
+#bar>div{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#bar span{color:var(--dim)}
+button{font:inherit;color:var(--ink);background:rgba(20,18,14,.62);border:1px solid var(--line);border-radius:4px;padding:5px 11px;min-height:34px;cursor:pointer}
+button:hover{border-color:var(--ink)}button:focus-visible{outline:2px solid var(--hot);outline-offset:2px}button[aria-pressed=true]{border-color:var(--hot);color:var(--hot)}
+#note{position:fixed;z-index:4;left:12px;bottom:calc(10px + env(safe-area-inset-bottom));color:var(--dim);max-width:70vw;text-shadow:0 1px 3px #000;pointer-events:none;white-space:pre-line}
+#target{position:fixed;z-index:3;right:12px;bottom:12px;width:min(38vw,560px);border:1px solid var(--line)}
+#load{position:fixed;inset:0;z-index:9;display:grid;place-items:center;background:#050504}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js"}}</script>
+</head>
+<body>
+<div id="game"></div>
+<div id="bar" hidden>
+  <div id="loops" role="group" aria-label="회차"><span>회차</span></div>
+  <div id="views" role="group" aria-label="목표 이미지 시점"><span>목표 시점</span></div>
+  <div id="tools" role="group" aria-label="도구"></div>
+</div>
+<img id="target" alt="목표 이미지" hidden>
+<div id="note" role="status"></div>
+<div id="load">거실을 만드는 중</div>
+<script type="module" src="./s2.js"></script>
+</body>
+</html>
