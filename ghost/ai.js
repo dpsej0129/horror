@@ -36,7 +36,7 @@ export function createNav(engine) {
     for (const s of spans) if (x > s.box[0] && x < s.box[1] && z > s.box[2] && z < s.box[3]) { inside[i] = 1; if (s.door >= 0) doorAt[i] = s.door; }
   }
 
-  let key = '', keyDoors = '';
+  let key = '', keyDoors = '', built = 0;
   function signature() { let n = 0, s = 0; for (const list of engine.world.boxes()) for (const b of list) { n++; s += b.min.x*3.1 + b.min.z*7.3 + b.max.x*1.7 + b.max.z*2.9 + b.max.y; } return `${n}:${s.toFixed(3)}`; }
   function mark(target, list) {
     for (const b of list) {
@@ -45,17 +45,25 @@ export function createNav(engine) {
       for (let c = c0; c <= c1; c++) for (let a = a0; a <= a1; a++) { const i = c*W + a, dx = X(i) - clamp(X(i), b.min.x, b.max.x), dz = Z(i) - clamp(Z(i), b.min.z, b.max.z); if (dx*dx + dz*dz < RADIUS*RADIUS) target[i] = 1; }
     }
   }
+  // 가구에 둘러싸여 복도에서 걸어갈 수 없는 빈자리를 지운다. 남겨 두면 그곳을 목적지로 골라 영영 닿지 못한다
+  const seen = new Uint8Array(N), stack = new Int32Array(N);
+  function dropIslands() {
+    let seed = -1, best = 9; for (let i = 0; i < N; i++) if (open[i]) { const d = Math.hypot(X(i) - 3.3, Z(i) + 9.9); if (d < best) { best = d; seed = i; } } if (seed < 0) return;
+    seen.fill(0); seen[seed] = 1; stack[0] = seed; let n = 1; while (n) { const i = stack[--n]; for (const k of [i - 1, i + 1, i - W, i + W]) if (k >= 0 && k < N && open[k] && !seen[k]) { seen[k] = 1; stack[n++] = k; } }
+    for (let i = 0; i < N; i++) if (!seen[i]) open[i] = 0;
+  }
   // 충돌 상자나 문이 바뀌었을 때만 다시 만든다
   function refresh() {
     const k = signature(), kd = doors.map((d) => `${d.angle.toFixed(1)}${d.locked && !d.open ? 'L' : ''}`).join();
     if (k === key && kd === keyDoors) return false;
-    if (k !== key) { wall.fill(0); for (const list of engine.world.boxes()) mark(wall, list); }
+    if (k !== key) { built++; wall.fill(0); for (const list of engine.world.boxes()) mark(wall, list); }
     key = k; keyDoors = kd;
     for (let i = 0; i < N; i++) { open[i] = inside[i] && !wall[i] ? 1 : 0; if (open[i] && doorAt[i] >= 0) { const d = doors[doorAt[i]]; if (d.locked && !d.open && d.angle < 0.05) open[i] = 0; } }
     for (const d of doors) { // 열린 문짝
       if (d.angle < 0.05) continue; const s = d.segment, r = RADIUS*0.86 + s.r;
       for (let i = idx(Math.min(s.ax, s.bx) - 0.4, Math.min(s.az, s.bz) - 0.4), e = 0; e < 200; e++) { const a = e % 14, c = e/14 | 0, n = i + c*W + a; if (i < 0 || n >= N) continue; const x = X(n), z = Z(n), dx = s.bx - s.ax, dz = s.bz - s.az, t = clamp(((x - s.ax)*dx + (z - s.az)*dz)/(dx*dx + dz*dz)); if (Math.hypot(x - s.ax - dx*t, z - s.az - dz*t) < r) open[n] = 0; }
     }
+    dropIslands();
     // 벽까지의 여유. 넓은 곳으로 다니게 한다
     for (let i = 0; i < N; i++) clear[i] = open[i] ? 9 : 0;
     for (let i = W + 1; i < N; i++) if (open[i]) clear[i] = Math.min(clear[i], clear[i - 1] + 1, clear[i - W] + 1, clear[i - W - 1] + 1.4, clear[i - W + 1] + 1.4);
@@ -103,7 +111,7 @@ export function createNav(engine) {
   function straight(x, z, tx, tz) { const d = Math.hypot(tx - x, tz - z), n = Math.ceil(d/0.04); for (let k = 0; k <= n; k++) { const t = n ? k/n : 0, i = idx(x + (tx - x)*t, z + (tz - z)*t); if (i < 0 || !open[i]) return false; } return true; }
 
   refresh();
-  return { W, H, N, CELL, x0, z0, X, Z, idx, open, inside, doorAt, clear, doors, refresh, nearest, path, distance, field, straight, isOpen: (x, z) => { const i = idx(x, z); return i >= 0 && !!open[i]; } };
+  return { W, H, N, CELL, x0, z0, X, Z, idx, open, inside, doorAt, clear, doors, refresh, get built() { return built; }, nearest, path, distance, field, straight, isOpen: (x, z) => { const i = idx(x, z); return i >= 0 && !!open[i]; } };
 }
 
 /* ------------------------------------------------------------------ 본체 */
@@ -123,7 +131,7 @@ export function createSystem(ctx, engine) {
       const w = r.x[1] - r.x[0], d = r.z[1] - r.z[0], spots = id === 'hall' ? [[0.5, 0.12], [0.5, 0.5], [0.5, 0.9]] : id === 'living' ? [[0.25, 0.3], [0.75, 0.3], [0.6, 0.75]] : [[0.5, 0.5]];
       for (const [a, b] of spots) {
         const cx = r.x[0] + w*a, cz = r.z[0] + d*b; let best = null, score = -Infinity;
-        for (let z = cz - d*0.22; z <= cz + d*0.22; z += 0.1) for (let x = cx - w*0.22; x <= cx + w*0.22; x += 0.1) { const i = nav.idx(x, z); if (i < 0 || !nav.open[i]) continue; const s = Math.min(6, nav.clear[i]) - Math.hypot(x - cx, z - cz)*1.5; if (s > score) { score = s; best = { room: id, x, z }; } }
+        for (const part of [0.22, 0.48]) if (!best) for (let z = cz - d*part; z <= cz + d*part; z += 0.1) for (let x = cx - w*part; x <= cx + w*part; x += 0.1) { const i = nav.idx(x, z); if (i < 0 || !nav.open[i]) continue; const s = Math.min(6, nav.clear[i]) - Math.hypot(x - cx, z - cz)*1.5; if (s > score) { score = s; best = { room: id, x, z }; } }
         if (best) waypoints.push(best);
       }
     }
@@ -364,7 +372,7 @@ export function createSystem(ctx, engine) {
 
   let walked = 0;
   function update(dt) {
-    if ((sync -= dt) <= 0) { sync = 0.25; if (nav.refresh()) { route = null; if (!waypoints.length) findWaypoints(); } }
+    if ((sync -= dt) <= 0) { sync = 0.25; const before = nav.built; if (nav.refresh()) { route = null; if (!waypoints.length || nav.built !== before) findWaypoints(); } }
     const paused = (state.uiOpen && !staged?.always) || (player.frozen && !staged && now.state !== 'caught');
     if (!paused) {
       now.clock += dt; now.t += dt; now.seenAgo += dt; now.uiAgo += dt;
