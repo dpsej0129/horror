@@ -263,7 +263,7 @@ export function createKit(ctx, { seed = 1, beyond = '' } = {}) {
 
   // 낡은 아이보리 벽지: 물 얼룩, 흘러내린 자국, 이음매, 찢긴 자리. 골격 벽 바로 앞에 얇게 덧댄다.
   // tint 는 sRGB 색, torn 찢김, mold 곰팡이, stain 얼룩의 세기, extra 는 덧붙일 셰이더
-  function wallMaterial({ tint = 0xa89c80, torn = 0.5, mold = 0.6, stain = 1, flake = 0, flakeLess = '0.0', extra = '' } = {}) {
+  function wallMaterial({ tint = 0xa89c80, torn = 0.5, mold = 0.6, stain = 1, flake = 0, flakeLess = '0.0', flakeK = 1, extra = '' } = {}) {
     const m = new THREE.MeshStandardMaterial({ color: tint, roughness: 0.93 }); own.push(m);
     return patch(m, {
       head: flake ? 'float kFl(vec2 p) { return texture2D(uKNoise, p*vec2(0.83, 0.47) + 0.37).g*0.52 + texture2D(uKNoise, mat2(0.966, 0.259, -0.259, 0.966)*p*vec2(2.9, 1.7) + 0.11).r*0.30 + texture2D(uKNoise, p*vec2(9.1, 6.7)).b*0.18; }' : '',
@@ -290,8 +290,8 @@ export function createKit(ctx, { seed = 1, beyond = '' } = {}) {
         float kSpecks = smoothstep(0.73, 0.80, k4.a*0.45 + k3.b*0.30 + k2.r*0.25); diffuseColor.rgb *= 1.0 - 0.38*kSpecks;
         ${flake ? `for (int i = 0; i < 2; i++) { // 떨어져 나간 칠. 위쪽 가장자리에는 그늘, 아래쪽 단면에는 빛이 걸린다
           vec2 fo = vec2(float(i)*0.43, float(i)*0.29); float ft = ${fl(0.680 - 0.05*flake)} + (${flakeLess}) - uAge*0.035, f0 = kFl(ku + fo), f1 = kFl(ku + fo + vec2(-0.0022, 0.0050)), s0 = smoothstep(ft, ft + 0.006, f0), s1 = smoothstep(ft, ft + 0.006, f1);
-          diffuseColor.rgb = mix(diffuseColor.rgb, i == 0 ? diffuseColor.rgb*vec3(1.10, 1.06, 0.98) + 0.008 : diffuseColor.rgb*vec3(0.88, 0.82, 0.70), s0*0.8);
-          diffuseColor.rgb *= 1.0 - 0.46*max(s0 - s1, 0.0); diffuseColor.rgb *= 1.0 + 0.20*max(s1 - s0, 0.0); }` : ''}
+          diffuseColor.rgb = mix(diffuseColor.rgb, i == 0 ? diffuseColor.rgb*vec3(1.10, 1.06, 0.98) + 0.008 : diffuseColor.rgb*vec3(0.88, 0.82, 0.70), s0*${fl(0.8*flakeK)});
+          diffuseColor.rgb *= 1.0 - ${fl(0.46*flakeK)}*max(s0 - s1, 0.0); diffuseColor.rgb *= 1.0 + ${fl(0.20*flakeK)}*max(s1 - s0, 0.0); }` : ''}
         ${extra}`,
       rough: 'roughnessFactor = clamp(roughnessFactor + 0.06*(k3.g - 0.5), 0.0, 1.0);',
     });

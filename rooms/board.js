@@ -51,15 +51,18 @@ export function createRoom(ctx) {
     const paper = (c0, c1, st = 5) => { const q = g.createLinearGradient(0, 0, ran(0.3, 1), 1); q.addColorStop(0, rgb(c0)); q.addColorStop(1, rgb(c1)); g.fillStyle = q; g.fillRect(0, 0, 1, 1); blot(st, [120, 88, 48], 0.10, 0.10, 0.42); blot(8, [90, 66, 40], 0.10, 0.01, 0.05); const e = g.createLinearGradient(0, 0, 0, 1); e.addColorStop(0, 'rgba(90,66,36,.16)'); e.addColorStop(0.12, 'rgba(0,0,0,0)'); e.addColorStop(0.9, 'rgba(0,0,0,0)'); e.addColorStop(1, 'rgba(90,66,36,.22)'); g.fillStyle = e; g.fillRect(0, 0, 1, 1); };
     // 흐려서 알아볼 수 없는 사진. 작게 그려 키운다.
     const blurred = (kind) => {
-      const pal = [[150, 108, 88], [112, 84, 70], [172, 146, 122], [84, 68, 58], [80, 71, 56], [170, 126, 102], [40, 32, 28], [122, 108, 88]], any = () => pal[Math.floor(rnd()*pal.length)];
+      const pal = [[146, 116, 92], [104, 84, 68], [172, 152, 126], [84, 70, 58], [80, 71, 56], [178, 140, 108], [30, 25, 22], [204, 184, 156], [24, 20, 18]], any = () => pal[Math.floor(rnd()*pal.length)];
       const brown = (l) => [l*1.16, l*0.95, l*0.78]; t.fillStyle = rgb(brown(ran(38, 74))); t.fillRect(0, 0, 20, 20);
       const el = (x, y, rx, ry, c, a = 1) => { t.fillStyle = rgb(c, a); t.beginPath(); t.ellipse(x, y, rx, ry, (rnd() - 0.5)*0.9, 0, 7); t.fill(); };
       if (kind === 'light') { const q = t.createLinearGradient(0, 0, rnd()*20, 20); q.addColorStop(0, rgb([150, 134, 112])); q.addColorStop(1, rgb([62, 50, 42])); t.fillStyle = q; t.fillRect(0, 0, 20, 20); }
       for (let k = 0; k < 6; k++) { t.fillStyle = rgb(any(), ran(0.2, 0.5)); t.fillRect(rnd()*20 - 3, rnd()*20 - 3, ran(2, 11), ran(2, 14)); } // 문, 가구처럼 보이는 덩어리
-      for (let k = 0; k < 9; k++) el(rnd()*20, rnd()*20, ran(0.8, 3.6), ran(1, 5), any(), ran(0.25, 0.65));
-      if (kind === 'person') { const x = ran(7, 13), y = ran(6.5, 9), sk = pal[rnd() < 0.5 ? 0 : 5], hr = [30, 23, 19]; el(x, y + 9.5, 5, 5.5, brown(ran(34, 74)), 0.95); el(x, y, 3.2, 4.2, hr, 0.85); el(x + 0.4, y + 4, 3.0, 4, hr, 0.55); el(x, y + 0.7, 2.1, 3.0, sk, 0.95); t.fillStyle = rgb(hr, 0.35); t.fillRect(x - 1.8, y - 0.4, 3.6, 0.9); }
+      for (let k = 0; k < 9; k++) el(rnd()*20, rnd()*20, ran(1.6, 5.5), ran(2, 6.5), any(), ran(0.22, 0.62));
+      if (kind === 'person') { // 얼굴이 화면을 채우는 흐린 인물. 긴 머리, 어깨, 옆으로 번진 흔들림
+        const x = ran(8, 12), y = ran(7.5, 10), z = ran(0.85, 1.35), sk = rnd() < 0.5 ? [172, 144, 118] : [150, 122, 100], hr = rnd() < 0.5 ? [44, 35, 29] : [66, 52, 42]; if (rnd() < 0.6) { t.fillStyle = 'rgba(168,152,126,.55)'; t.fillRect(0, 0, 20, 20); }
+        el(x, y + 11*z, 7.5*z, 6*z, brown(ran(30, 80)), 0.9); el(x, y + 1.5, 5.4*z, 7.6*z, hr, 0.62); el(x + 0.3, y + 7, 5.0*z, 6*z, hr, 0.5); el(x + ran(-0.6, 0.6), y + 1.0, 3.5*z, 5.0*z, sk, 0.82); el(x + ran(-1.5, 1.5), y - 4*z, 3.6*z, 1.8*z, hr, 0.5);
+        t.fillStyle = rgb(hr, 0.26); t.fillRect(x - 2.2*z, y - 0.4, 4.4*z, 1.0); el(x, y + 2.8*z, 1.1, 0.6, [96, 62, 52], 0.4); if (rnd() < 0.4) el(x + ran(3, 6), y + ran(0, 6), 1.6, 5, any(), 0.6); }
       if (kind === 'me') { t.fillStyle = '#4b443b'; t.fillRect(0, 0, 20, 20); el(10, 18.5, 7, 5.5, [38, 36, 38]); el(10, 9, 3.4, 4.4, [30, 23, 20]); el(10, 9.9, 2.6, 3.5, [150, 112, 92]); el(10, 10.4, 1.9, 0.8, [92, 66, 56], 0.6); }
-      md.imageSmoothingEnabled = true; md.imageSmoothingQuality = 'high'; md.drawImage(tiny, 0, 0, 72, 72); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+      md.imageSmoothingEnabled = true; md.imageSmoothingQuality = 'high'; md.drawImage(tiny, 0, 0, 72, 72); { const dx = ran(-7, 7), dy = ran(-5, 5); for (let i = 1; i <= 3; i++) { md.globalAlpha = 0.34; md.drawImage(tiny, dx*i/3 - 4, dy*i/3 - 4, 80, 80); } md.globalAlpha = 1; } g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
     };
     const polaroid = (k, kind, wide) => into(k, () => {
       const v = ran(0, 14); g.fillStyle = rgb([206 - v, 199 - v, 182 - v*1.3]); g.fillRect(0, 0, 1, 1); blot(4, [120, 92, 56], 0.12, 0.08, 0.3); blurred(kind);
@@ -68,23 +71,24 @@ export function createRoom(ctx) {
       g.strokeStyle = 'rgba(30,22,16,.6)'; g.lineWidth = 0.006; g.strokeRect(x, y, w, h);
       if (rnd() < 0.35) scrawl(0.88, 0.93, 0.06, 0.15, 0.6, 'rgba(60,46,40,.5)', 0.007);
     });
-    for (let k = 0; k < 26; k++) polaroid(k, ['person', 'blob', 'light', 'person', 'blob', 'person', 'blob'][k % 7], false);
+    for (let k = 0; k < 26; k++) polaroid(k, ['person', 'blob', 'light', 'blob', 'person', 'blob', 'blob'][k % 7], false);
     for (let k = 26; k < 34; k++) polaroid(k, ['person', 'blob', 'light', 'blob'][k % 4], true);
     polaroid(KIND.me[0], 'me', false);
-    for (const k of KIND.white) into(k, () => { paper([186, 179, 162], [160, 150, 130], 3); crease(7, 0.13); if (k !== 34) scrawl(0.18, 0.8, 0.10); });
-    for (const k of KIND.cream) into(k, () => { paper([190, 178, 150], [168, 152, 120]); crease(4, 0.12); if (k % 2) scrawl(0.2, 0.7, 0.10, 0.14, 0.80, 'rgba(90,72,52,.28)', 0.007); });
-    for (const k of KIND.lined) into(k, () => { paper([186, 170, 134], [166, 146, 108]); g.strokeStyle = 'rgba(96,84,74,.45)'; g.lineWidth = 0.006; for (let y = 0.2; y < 0.95; y += 0.075) { g.beginPath(); g.moveTo(0.04, y); g.lineTo(0.96, y + 0.004); g.stroke(); } scrawl(0.19, 0.6, 0.075, 0.08, 0.92, 'rgba(60,46,38,.6)', 0.007); });
+    for (const k of KIND.white) into(k, () => { paper([186, 179, 162], [160, 150, 130], 3); crease(7, 0.13); if (k !== 34) scrawl(0.18, 0.8, 0.10, 0.12, 0.88, 'rgba(70,60,50,.20)'); });
+    for (const k of KIND.cream) into(k, () => { paper([190, 178, 150], [168, 152, 120]); crease(4, 0.12); if (k % 2) scrawl(0.2, 0.7, 0.10, 0.14, 0.80, 'rgba(90,72,52,.13)', 0.007); });
+    for (const k of KIND.lined) into(k, () => { paper([186, 170, 134], [166, 146, 108]); g.strokeStyle = 'rgba(96,84,74,.45)'; g.lineWidth = 0.006; for (let y = 0.2; y < 0.95; y += 0.075) { g.beginPath(); g.moveTo(0.04, y); g.lineTo(0.96, y + 0.004); g.stroke(); } scrawl(0.19, 0.6, 0.075, 0.08, 0.92, 'rgba(60,46,38,.30)', 0.007); });
     for (const k of KIND.card) into(k, () => { paper([200, 194, 178], [178, 170, 150], 2); g.strokeStyle = 'rgba(92,92,100,.55)'; g.lineWidth = 0.007; for (let y = 0.22; y < 0.96; y += 0.082) { g.beginPath(); g.moveTo(0, y); g.lineTo(1, y); g.stroke(); } g.strokeStyle = 'rgba(170,70,58,.6)'; g.beginPath(); g.moveTo(0.15, 0); g.lineTo(0.15, 1); g.stroke(); if (k === 44) scrawl(0.21, 0.7, 0.164, 0.18, 0.9, 'rgba(48,42,48,.7)', 0.008); });
-    for (const k of [...KIND.sticky, 46]) into(k, () => { paper([204, 182, 104], [186, 160, 80], 2); const q = g.createLinearGradient(0, 0, 0, 0.3); q.addColorStop(0, 'rgba(120,92,30,.28)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, 1, 0.3); if (k === 46) { g.fillStyle = 'rgba(62,48,34,.8)'; g.font = '600 0.27px "Nanum Pen Script","Apple SD Gothic Neo","Noto Sans KR",sans-serif'; g.save(); g.translate(0.12, 0.62); g.rotate(-0.06); g.fillText('10:10', 0, 0); g.restore(); } if (k === 47) scrawl(0.35, 0.6, 0.16, 0.14, 0.7, 'rgba(90,70,44,.32)', 0.010); });
-    into(KIND.scrap[0], () => { paper([190, 172, 134], [166, 144, 104]); crease(5, 0.14); });
+    for (const k of [...KIND.sticky, 46]) into(k, () => { paper([206, 188, 116], [188, 166, 94], 2); const q = g.createLinearGradient(0, 0, 0, 0.3); q.addColorStop(0, 'rgba(120,92,30,.28)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, 1, 0.3); if (k === 46) { g.fillStyle = 'rgba(62,48,34,.8)'; g.font = '600 0.27px "Nanum Pen Script","Apple SD Gothic Neo","Noto Sans KR",sans-serif'; g.save(); g.translate(0.12, 0.62); g.rotate(-0.06); g.fillText('10:10', 0, 0); g.restore(); } if (k === 47) scrawl(0.35, 0.6, 0.16, 0.14, 0.7, 'rgba(90,70,44,.32)', 0.010); });
+    into(KIND.scrap[0], () => { paper([180, 168, 142], [158, 144, 114]); crease(5, 0.16); });
     for (const k of KIND.tape) into(k, () => { // 카세트 앞면
       const lite = k === 50; g.fillStyle = lite ? '#79746a' : '#45433d'; g.fillRect(0, 0, 1, 1); g.fillStyle = lite ? '#9a907a' : '#857a62'; g.fillRect(0.06, 0.10, 0.88, 0.17); g.fillRect(0.06, 0.60, 0.88, 0.13); g.fillStyle = '#2a2824'; g.fillRect(0.06, 0.27, 0.88, 0.33);
       g.fillStyle = '#151412'; g.fillRect(0.36, 0.35, 0.28, 0.18); for (const x of [0.27, 0.73]) { g.fillStyle = '#bdb29a'; g.beginPath(); g.ellipse(x, 0.44, 0.072, 0.112, 0, 0, 7); g.fill(); g.fillStyle = '#141310'; g.beginPath(); g.ellipse(x, 0.44, 0.050, 0.078, 0, 0, 7); g.fill(); g.strokeStyle = '#bdb29a'; g.lineWidth = 0.012; for (let a = 0; a < 6.2; a += 1.047) { g.beginPath(); g.moveTo(x + Math.cos(a)*0.05, 0.44 + Math.sin(a)*0.078); g.lineTo(x + Math.cos(a)*0.03, 0.44 + Math.sin(a)*0.047); g.stroke(); } }
       scrawl(0.18, 0.21, 0.1, 0.12, 0.8, 'rgba(50,38,26,.7)', 0.011); g.fillStyle = 'rgba(20,18,14,.35)'; g.fillRect(0.2, 0.80, 0.6, 0.012); blot(6, [60, 42, 24], 0.22, 0.03, 0.2); });
-    for (const k of KIND.sheet) into(k, () => { paper([204, 194, 168], [184, 170, 138], 3); crease(2, 0.08); scrawl(0.10, 0.92, 0.042, 0.10, 0.92, 'rgba(56,48,42,.62)', 0.005); });
-    into(KIND.cover[0], () => { paper([176, 158, 122], [150, 128, 92], 9); g.fillStyle = '#3a3229'; g.fillRect(0, 0, 0.10, 1); blot(5, [80, 56, 30], 0.2, 0.05, 0.25); crease(4, 0.2); });
+    for (const k of KIND.sheet) into(k, () => { paper([208, 202, 186], [190, 182, 160], 3); crease(2, 0.08); scrawl(0.10, 0.92, 0.042, 0.10, 0.92, 'rgba(56,48,42,.62)', 0.005); });
+    into(KIND.cover[0], () => { paper([182, 168, 138], [158, 140, 106], 4); g.fillStyle = '#3a3229'; g.fillRect(0, 0, 0.10, 1); blot(5, [80, 56, 30], 0.2, 0.05, 0.25); crease(4, 0.2); });
     into(KIND.memo[0], () => { paper([206, 198, 176], [188, 176, 146], 3); g.fillStyle = 'rgba(40,36,34,.88)'; g.font = '700 0.085px "Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif'; g.fillText('수사 메모', 0.10, 0.13); g.strokeStyle = 'rgba(40,36,34,.7)'; g.lineWidth = 0.005; g.strokeRect(0.08, 0.17, 0.84, 0.75); for (const y of [0.25, 0.33]) { g.beginPath(); g.moveTo(0.08, y); g.lineTo(0.92, y); g.stroke(); } g.beginPath(); g.moveTo(0.30, 0.17); g.lineTo(0.30, 0.33); g.stroke(); scrawl(0.215, 0.32, 0.08, 0.33, 0.88, 'rgba(44,40,40,.8)', 0.006); scrawl(0.40, 0.88, 0.055, 0.12, 0.89, 'rgba(44,40,40,.75)', 0.006); g.strokeStyle = 'rgba(158,44,34,.75)'; g.lineWidth = 0.011; g.save(); g.translate(0.75, 0.80); g.rotate(-0.25); g.strokeRect(-0.13, -0.055, 0.26, 0.11); g.fillStyle = 'rgba(158,44,34,.75)'; g.font = '700 0.07px "Apple SD Gothic Neo","Noto Sans KR",sans-serif'; g.fillText('비공개', -0.105, 0.028); g.restore(); });
     for (const k of KIND.news) into(k, () => { paper([168, 156, 128], [146, 130, 98], 7); g.fillStyle = 'rgba(46,40,34,.7)'; for (let c = 0; c < 4; c++) for (let y = 0.24; y < 0.96; y += 0.017) if (rnd() > 0.06) g.fillRect(0.05 + c*0.235, y, 0.20*(rnd() > 0.85 ? 0.6 : 1), 0.008); g.fillRect(0.05, 0.05, 0.7, 0.055); g.fillRect(0.05, 0.13, 0.5, 0.03); g.fillStyle = 'rgba(70,62,54,.85)'; g.fillRect(0.52, 0.32, 0.43, 0.26); crease(6, 0.16); });
+    into(59, () => { g.fillStyle = '#bdb7a4'; g.fillRect(0, 0, 1, 1); for (let k = 0; k < 17; k++) { const y = 0.045 + k*0.055; g.fillStyle = '#2b2721'; g.fillRect(0.04, y, 0.92, 0.024); g.fillStyle = '#d8d2be'; g.fillRect(0.04, y + 0.026, 0.92, 0.008); } blot(5, [70, 54, 34], 0.16, 0.08, 0.3); });
     into(KIND.mark[0], () => { paper([172, 152, 112], [150, 128, 90], 4); }); // 사진이 있던 자리
   });
   const paperMat = kit.patch(new THREE.MeshStandardMaterial({ map: atlas, roughness: 0.9, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide }), { color: 'diffuseColor.rgb *= 0.86 + 0.22*k2.g; diffuseColor.rgb *= mix(vec3(1.0), vec3(0.62, 0.50, 0.34), smoothstep(0.55, 0.85, k1.r*0.5 + k3.b*0.5 + uAge*0.12)*0.5);', bump: false });
@@ -93,7 +97,7 @@ export function createRoom(ctx) {
   const pick = (kind) => KIND[kind][Math.floor(rnd()*KIND[kind].length)];
 
   /* ------------------------------------------------------------ 재질 */
-  const wood = kit.wood(0x6f523a, { roughness: 0.44, streak: 0.75, grime: 0.6, grimeColor: 0x7a5434, chip: { color: 0x8a6a46, amount: 0.16, edge: 0.22, rough: 0.85 } });
+  const wood = kit.wood(0x7a5d3c, { roughness: 0.44, streak: 0.46, extra: '{ float sc = texture2D(uKNoise, ku*vec2(3.1, 71.0)).g*0.62 + k3.r*0.38; diffuseColor.rgb *= 1.0 + 0.85*smoothstep(0.66, 0.78, sc); }', grime: 0.6, grimeColor: 0x7a5434, chip: { color: 0x8a6a46, amount: 0.16, edge: 0.22, rough: 0.85 } });
   const woodOld = kit.wood(0x63493a, { roughness: 0.6, streak: 0.7, grime: 0.4, chip: { color: 0x7d6344, amount: 0.18, edge: 0.18 } });
   const cream = kit.aged('plastic', { color: 0xe4e4e0, grime: 0.22, roughness: 0.95, chip: { color: 0x4a4034, amount: 0.05, edge: 0.18 } });
   const dark = kit.aged('plastic', { color: 0x1c1a18, roughness: 0.8, grime: 0.2 });
@@ -101,7 +105,7 @@ export function createRoom(ctx) {
   const cardboard = kit.aged('paper', { color: 0xb08a5c, grime: 0.6, low: 0.4 });
   const pinMat = kit.aged(null, { color: 0x6e563f, roughness: 0.42, metalness: 0.4, grime: 0.6, grimeColor: 0x8a5a38 });
   const cable = kit.aged('rubber', { color: 0xffffff, grime: 0.1 });
-  const thread = kit.patch(new THREE.MeshStandardMaterial({ color: 0x981a14, roughness: 0.85 }), { color: 'diffuseColor.rgb *= 0.80 + 0.34*(0.5 + 0.5*sin(vThreadU*2600.0 + vThreadV*900.0)); diffuseColor.rgb *= 0.80 + 0.3*k3.r;', head: 'varying float vThreadU, vThreadV;', vhead: 'varying float vThreadU, vThreadV;', vbody: 'vThreadU = uv.x; vThreadV = uv.y;', bump: false });
+  const thread = kit.patch(new THREE.MeshStandardMaterial({ color: 0x90241c, roughness: 0.85 }), { color: 'diffuseColor.rgb *= 0.80 + 0.34*(0.5 + 0.5*sin(vThreadU*2600.0 + vThreadV*900.0)); diffuseColor.rgb *= 0.80 + 0.3*k3.r;', head: 'varying float vThreadU, vThreadV;', vhead: 'varying float vThreadU, vThreadV;', vbody: 'vThreadU = uv.x; vThreadV = uv.y;', bump: false });
   kit.own.push(thread);
 
   /* ------------------------------------------------------------ 벽: 보드 자리는 코르크처럼 거칠고 누렇다 */
@@ -109,17 +113,22 @@ export function createRoom(ctx) {
     { vec2 bp = vec2(kp.x - 5.615, kp.y - 1.500); float ed = k2.g*0.45 + k3.r*0.33 + k4.b*0.22;
       float inside = 1.0 - smoothstep(-0.06, 0.05, max(abs(bp.x) - 0.86, abs(bp.y) - 0.43) + (ed - 0.5)*0.42);
       float mid = exp(-dot(bp*vec2(2.7, 1.9), bp*vec2(2.7, 1.9)));
-      vec3 cork = diffuseColor.rgb*vec3(0.92, 0.80, 0.62)*(0.72 + 0.56*k4.r)*(0.86 + 0.28*k5.b); cork = mix(cork, diffuseColor.rgb*vec3(0.98, 0.955, 0.90), clamp(mid*1.6 - 0.10 + (k2.b - 0.5)*0.8, 0.0, 1.0));
-      cork *= 1.0 - 0.50*smoothstep(0.62, 0.74, k4.g*0.55 + k3.a*0.45)*(1.0 - 0.6*mid);
-      diffuseColor.rgb = mix(diffuseColor.rgb, cork, inside*0.9); kH += inside*0.0010 + inside*k4.r*0.0008; vec2 up = (kp.xy - vec2(5.605, 2.10))*vec2(1.1, 2.0); diffuseColor.rgb *= 1.0 + 0.34*exp(-dot(up, up)); }`;
+      vec3 cork = diffuseColor.rgb*vec3(0.86, 0.755, 0.585)*(0.80 + 0.40*k4.r); vec2 gc = floor(ku*310.0), gd = floor(mat2(0.8, 0.6, -0.6, 0.8)*ku*170.0); float gz = fract(sin(dot(gc, vec2(12.9898, 78.233)))*43758.5453)*0.5 + fract(sin(dot(gd, vec2(39.346, 11.135)))*24634.6345)*0.5; cork *= mix(1.0, 0.62 + 0.80*gz, 1.0 - smoothstep(0.0025, 0.0060, fwidth(ku.x) + fwidth(ku.y))); cork = mix(cork, diffuseColor.rgb*vec3(0.98, 0.955, 0.90), clamp(mid*1.6 - 0.10 + (k2.b - 0.5)*0.8, 0.0, 1.0));
+      cork *= 1.0 - 0.08*smoothstep(0.60, 0.74, k4.g*0.55 + k3.a*0.45)*(1.0 - 0.6*mid);
+      diffuseColor.rgb = mix(diffuseColor.rgb, cork, inside*0.9); kH += inside*0.0010 + inside*k4.r*0.0008; vec2 up = (kp.xy - vec2(5.605, 2.10))*vec2(1.1, 2.0); diffuseColor.rgb *= 1.0 + 0.12*exp(-dot(up, up)); diffuseColor.rgb *= 1.0 - 0.10*mid; diffuseColor.rgb *= mix(vec3(1.0, 1.02, 1.07), vec3(0.94, 0.84, 0.70), smoothstep(0.45, 1.55, length(kp.xy - vec2(5.6, 1.75))));
+      // 보드 자리에 겹쳐 붙은 묵은 종이의 찢긴 아랫단: 밝은 단면과 그 밑의 그늘
+      float eb = kp.y - ${Y(546).toFixed(4)} - (k2.g - 0.5)*0.060 - (k3.r - 0.5)*0.022 - (k4.r - 0.5)*0.010, ew = (1.0 - smoothstep(0.80, 0.98, abs(bp.x + 0.02) + (k2.r - 0.5)*0.2))*(0.55 + 0.45*smoothstep(0.34, 0.50, k3.b*0.6 + k2.a*0.4));
+      diffuseColor.rgb *= 1.0 + 0.34*ew*exp(-abs(eb - 0.005)/0.0045); diffuseColor.rgb *= 1.0 - 0.18*ew*smoothstep(0.0, 0.004, eb)*(1.0 - smoothstep(0.02, 0.09, eb)); if (eb < 0.0) diffuseColor.rgb *= 1.0 - 0.72*ew*exp(eb/0.016); }
+    ${[[313, 84, 330, 1], [313, 560, 760, 0.9], [232, 150, 340, 0.55], [232, 470, 600, 0.35], [1093, 84, 480, 0.55], [1096, 540, 700, 0.9], [700, 186, 236, 0.4], [418, 80, 190, 0.35], [962, 110, 220, 0.35], [1183, 330, 760, 0.35]].map(([a, y0, y1, k]) => `{ float d = kp.x - ${X(a).toFixed(4)} + (texture2D(uKNoise, vec2(${(a*0.0137).toFixed(3)}, ku.y*1.3)).r - 0.5)*0.022 + (k4.g - 0.5)*0.004, on = smoothstep(${(Y(y1) - 0.02).toFixed(3)}, ${(Y(y1) + 0.05).toFixed(3)}, kp.y)*(1.0 - smoothstep(${(Y(y0) - 0.05).toFixed(3)}, ${(Y(y0) + 0.02).toFixed(3)}, kp.y))*${k.toFixed(2)}*(0.55 + 0.9*k3.r); // 벽지 이음매가 들뜬 선
+      diffuseColor.rgb *= 1.0 - 0.62*on*(1.0 - smoothstep(0.0006, 0.0038, abs(d))); diffuseColor.rgb *= 1.0 + 0.24*on*exp(-abs(d - 0.0065)/0.004); diffuseColor.rgb *= 1.0 - 0.16*on*exp(-abs(d + 0.012)/0.010); }`).join('\n    ')}`;
   // 찢겨 속이 드러난 자리 [가로, 세로, 반폭, 반높이] (목표 이미지의 화소)
   const TEARS = [[288, 108, 40, 26], [303, 158, 13, 46], [378, 100, 42, 16], [352, 128, 16, 22], [878, 104, 48, 20], [900, 128, 14, 18], [284, 728, 46, 26], [300, 694, 14, 30], [166, 636, 34, 14], [1090, 590, 12, 54], [770, 86, 34, 7]];
   const torn = /* glsl */`{ float td = 9.0; ${TEARS.map(([a, c, r, h]) => `td = min(td, length((kp.xy - vec2(${X(a).toFixed(4)}, ${Y(c).toFixed(4)}))/vec2(${(r/PX).toFixed(4)}, ${(h/PX).toFixed(4)})));`).join(' ')}
       td += (k2.r - 0.5)*1.5 + (k3.g - 0.5)*0.6 + (k4.b - 0.5)*0.14; float hole = 1.0 - smoothstep(0.970, 1.020, td), rim = smoothstep(1.16, 1.03, td)*(1.0 - hole);
-      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*1.30, rim*0.55); vec3 under = mix(vec3(0.158, 0.112, 0.068), vec3(0.250, 0.200, 0.138), smoothstep(0.44, 0.56, k2.a*0.6 + k3.r*0.4))*(0.80 + 0.4*k4.g);
-      diffuseColor.rgb = mix(diffuseColor.rgb, under, hole*0.92); diffuseColor.rgb *= 1.0 - 0.45*smoothstep(0.90, 1.0, td)*hole; kH += rim*0.0007 - hole*0.0009; }`;
-  const TINT = 0x9d9484;
-  const wallN = kit.wallMaterial({ tint: TINT, torn: 0.42, mold: 0.45, extra: stained + torn }), wallE = kit.wallMaterial({ tint: TINT, torn: 0.55, mold: 0.55 });
+      diffuseColor.rgb *= 1.0 + 0.24*rim; vec3 under = diffuseColor.rgb*mix(vec3(0.86, 0.76, 0.60), vec3(1.14, 1.04, 0.86), smoothstep(0.42, 0.58, k2.a*0.6 + k3.r*0.4))*(0.78 + 0.44*k4.g);
+      diffuseColor.rgb = mix(diffuseColor.rgb, under, hole); diffuseColor.rgb *= 1.0 - 0.42*smoothstep(0.88, 1.0, td)*hole; }`;
+  const TINT = 0x9a9483;
+  const wallN = kit.wallMaterial({ tint: TINT, torn: 0.42, mold: 0.45, flake: 0.45, flakeK: 0.62, extra: stained + torn }), wallE = kit.wallMaterial({ tint: 0x9f8c72, torn: 0.35, mold: 0.55, flake: 0.3, flakeK: 0.55 });
   const walls = kit.batch(), y = [0.07, 2.328], eps = 0.004;
   walls.add(wallN, kit.wallPanel({ axis: 'z', at: WALL + eps, n: 1, u: [4.1, 7.1], y }));
   walls.add(wallE, kit.wallPanel({ axis: 'z', at: -7.9 - eps, n: -1, u: [4.1, 7.1], y }));
@@ -127,17 +136,16 @@ export function createRoom(ctx) {
   walls.add(wallE, kit.wallPanel({ axis: 'x', at: 4.1 + eps, n: 1, u: [-10.3, -7.9], y, holes: [[-9.56, 0, -8.64, 2.06]] }));
   { // 몰딩은 목표 이미지처럼 가늘다. 골격의 두꺼운 몰딩은 천장을 2.3 cm 내려 덮는다
     const T = 2.377, HP = Math.PI/2, prof = [[0, 2.322], [0.012, 2.322], [0.015, 2.328], [0.013, 2.332], [0.028, 2.340], [0.034, 2.352], [0.050, 2.358], [0.062, 2.362], [0.064, T]], n = -10.3, s = -7.9, w = 4.1, e = 7.1;
-    const crown = kit.wood(0x7a5a40, { roughness: 0.55, streak: 0.5, grime: 0.5 });
+    const crown = kit.wood(0x776148, { roughness: 0.70, streak: 0.16, grime: 0.30, extra: '{ float cy = kp.y; for (int i = 0; i < 4; i++) { float ly = i == 0 ? 2.3300 : i == 1 ? 2.3410 : i == 2 ? 2.3535 : 2.3625; diffuseColor.rgb *= 1.0 - 0.42*exp(-abs(cy - ly)/0.0012); diffuseColor.rgb *= 1.0 + 0.22*exp(-abs(cy - ly - 0.0030)/0.0014); } }' });
     walls.add(crown, kit.mould(prof, w, e, n)); walls.add(crown, kit.mould(prof, n, s, 0), { p: [e, 0, 0], r: [0, -HP, 0] }); walls.add(crown, kit.mould(prof, -e, -w, 0), { p: [0, 0, s], r: [0, Math.PI, 0] }); walls.add(crown, kit.mould(prof, -s, -n, 0), { p: [w, 0, 0], r: [0, HP, 0] });
-    const ceil = kit.wallMaterial({ tint: 0x8d8371, torn: 0, mold: 0.25, stain: 0.8, extra: 'diffuseColor.rgb *= 0.80; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.13, 0.095), smoothstep(0.60, 0.72, k2.r*0.5 + k3.g*0.3 + k4.b*0.2)*0.6);' });
+    const ceil = kit.wallMaterial({ tint: 0x9a917c, torn: 0, mold: 0.0, stain: 0.6, flake: 0.3, flakeK: 0.6, extra: 'diffuseColor.rgb *= 1.32; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.13, 0.095), smoothstep(0.60, 0.72, k2.r*0.5 + k3.g*0.3 + k4.b*0.2)*0.35);' });
     walls.add(ceil, sheet(e - w, s - n, { nx: 1, ny: 1 }), { p: [(e + w)/2, T, (s + n)/2], r: [HP, 0, 0] });
   }
   walls.build(group, { cast: false, name: 'board_walls' });
   { // 말려 일어난 벽지 (목표 이미지의 자리)
-    const b = kit.batch(), strip = kit.aged(null, { color: 0xb3a480, roughness: 0.92, side: THREE.DoubleSide, grime: 0.7 });
-    for (const [px, py, w, h, dir, turn] of [[313, 165, 0.055, 0.30, 1, 2.6], [905, 118, 0.070, 0.13, -1, 2.2], [345, 108, 0.060, 0.09, 1, 1.8], [1096, 200, 0.030, 0.32, 1, 2.0], [1093, 560, 0.034, 0.26, -1, 2.3], [306, 690, 0.050, 0.20, -1, 2.2], [312, 640, 0.040, 0.13, 1, 2.0]]) b.add(strip, kit.peel(w, h, { dir, curl: turn }), { p: [X(px), Y(py), WALL + 0.005] });
-    for (const [z, yy, w, h, dir] of [[-9.90, 2.0, 0.05, 0.22, 1], [-9.62, 0.95, 0.05, 0.30, -1]]) b.add(strip, kit.peel(w, h, { dir }), { p: [4.105, yy, z], r: [0, Math.PI/2, 0] });
-    b.add(strip, kit.peel(0.06, 0.26, { dir: -1 }), { p: [7.095, 1.95, -10.08], r: [0, -Math.PI/2, 0] }); b.build(group, { name: 'peels' });
+    const b = kit.batch(), strip = kit.aged(null, { color: 0xa79b80, roughness: 0.92, side: THREE.DoubleSide, grime: 0.7 });
+    for (const [px, py, w, h, dir, turn] of [[314, 160, 0.034, 0.27, 1, 2.6], [905, 118, 0.070, 0.13, -1, 2.2], [345, 108, 0.060, 0.09, 1, 1.8], [1096, 200, 0.030, 0.32, 1, 2.0], [1093, 560, 0.034, 0.26, -1, 2.3], [309, 690, 0.034, 0.19, -1, 2.6]]) b.add(strip, kit.peel(w, h, { dir, curl: turn }), { p: [X(px), Y(py), WALL + 0.005] });
+    b.build(group, { name: 'peels' });
   }
 
   /* ------------------------------------------------------------ 보드 */
@@ -153,7 +161,8 @@ export function createRoom(ctx) {
     shades.add(kit.shadowMaterial(), kit.castQuad(corner, LAMP, WALL + z - 0.0008, { soft: 0.006 + 0.005*lift, alpha: 0.70 }));
   }
   const pinGeo = (() => { const g = lathe([[0.0004, 0], [0.0011, 0.004], [0.0011, 0.013], [0.0064, 0.0135], [0.0044, 0.016], [0.0044, 0.021], [0.0078, 0.0225], [0.0080, 0.0250], [0.0050, 0.0275], [0.0004, 0.0280]], { seg: 10 }); g.rotateX(Math.PI/2); return g; })();
-  const pinAt = (b, px, py, tilt = 0.25) => b.add(pinMat, pinGeo, { p: [X(px), Y(py), WALL + 0.004], r: [ran(-tilt, tilt), ran(-tilt, tilt), 0], c: ran(0.6, 1.25) });
+  const pinShade = (px, py) => { const x = X(px), y = Y(py), dx = x - LAMP[0], dy = y - LAMP[1], l = Math.hypot(dx, dy) || 1, nx = -dy/l, ny = dx/l, q = (r, z, s) => [x + nx*r*s, y + ny*r*s, WALL + z]; shades.add(kit.shadowMaterial(), kit.castQuad([q(0.0016, 0.005, -1), q(0.0062, 0.031, -1), q(0.0062, 0.031, 1), q(0.0016, 0.005, 1)], LAMP, WALL + 0.004, { soft: 0.0030, alpha: 0.62, draw: WALL + 0.0172 })); };
+  const pinAt = (b, px, py, tilt = 0.25) => (pinShade(px, py), b).add(pinMat, pinGeo, { p: [X(px), Y(py), WALL + 0.004], r: [ran(-tilt, tilt), ran(-tilt, tilt), 0], c: ran(0.6, 1.25) });
   {
     const b = kit.batch(); let wide = 26, tall = 0;
     PHOTOS.forEach(([px, py, rot, w = 42.5, h = 49]) => { const isWide = w > h; paperAt(b, 'photo', px, py, rot, w, h, 0.9, isWide ? 26 + (wide++ % 8) : tall++ % 26); if (rnd() < 0.75) pinAt(b, px + ran(-3, 3), py - h*0.44, 0.15); });
@@ -184,11 +193,11 @@ export function createRoom(ctx) {
     const b = kit.batch(), dim = kit.batch(), end = { R2: PINS.G, F2: PINS.F, g2: PINS.g, q: PINS.q };
     for (const key of STRINGS) {
       const A = PINS[key[0]], B = end[key.slice(1)] || PINS[key[1]]; if (!A || !B) continue;
-      const alt = key.length > 2 ? 1.6 : 0, z0 = WALL + ran(0.025, 0.029), z1 = WALL + ran(0.025, 0.029), sag = ran(0.001, 0.006), pts = [];
+      const alt = key.length > 2 ? 1.6 : 0, z0 = WALL + ran(0.027, 0.031), z1 = WALL + ran(0.027, 0.031), sag = ran(0.001, 0.006), pts = [];
       for (let k = 0; k <= 8; k++) { const t = k/8; pts.push([X(A[0] + (B[0] - A[0])*t + alt), Y(A[1] + (B[1] - A[1])*t + alt) - sag*4*t*(1 - t), z0 + (z1 - z0)*t]); }
-      b.add(thread, pipe(pts, 0.0032, { rad: 6, cap: false, flat: 0.75 }));
-      const dx = pts[8][0] - pts[0][0], dy = pts[8][1] - pts[0][1], l = Math.hypot(dx, dy), nx = -dy/l*0.0020, ny = dx/l*0.0020;
-      dim.add(kit.shadowMaterial(), kit.castQuad([[pts[0][0] - nx, pts[0][1] - ny, z0], [pts[8][0] - nx, pts[8][1] - ny, z1], [pts[8][0] + nx, pts[8][1] + ny, z1], [pts[0][0] + nx, pts[0][1] + ny, z0]], LAMP, WALL + 0.004, { soft: 0.0026, alpha: 0.55, draw: WALL + 0.0185 }));
+      b.add(thread, pipe(pts, 0.0027, { rad: 6, cap: false, flat: 0.8 }));
+      const dx = pts[8][0] - pts[0][0], dy = pts[8][1] - pts[0][1], l = Math.hypot(dx, dy), nx = -dy/l*0.0024, ny = dx/l*0.0024;
+      dim.add(kit.shadowMaterial(), kit.castQuad([[pts[0][0] - nx, pts[0][1] - ny, z0], [pts[8][0] - nx, pts[8][1] - ny, z1], [pts[8][0] + nx, pts[8][1] + ny, z1], [pts[0][0] + nx, pts[0][1] + ny, z0]], LAMP, WALL + 0.004, { soft: 0.0052, alpha: 0.46, draw: WALL + 0.0185 }));
     }
     [stringMesh] = b.build(strings, { name: 'red_strings', cast: false }); [stringShade] = dim.build(strings, { name: 'string_shades', cast: false, receive: false }); stringShade.renderOrder = 1;
   }
@@ -247,27 +256,25 @@ export function createRoom(ctx) {
   }
 
   /* 녹음기 */
-  const recorder = sub('recorder'); recorder.position.set(DX - 0.318, top, DZ + 0.010); recorder.rotation.y = 0.50;
+  const recorder = sub('recorder'); recorder.position.set(DX - 0.308, top, DZ - 0.006); recorder.rotation.y = 0.50;
   const reels = []; let ledMat;
   {
-    const b = kit.batch(), W = 0.225, D = 0.300, H = 0.062;
+    const b = kit.batch(), W = 0.225, D = 0.300, H = 0.062, shell = kit.aged('plastic', { color: 0xd2ccba, grime: 0.22, roughness: 0.75 }), keyTop = kit.aged('plastic', { color: 0x7a7362, roughness: 0.6, grime: 0.3 }), trim = kit.mat({ color: 0x9a968a, roughness: 0.34, metalness: 0.35 });
     b.add(dark, rbox(W - 0.004, 0.018, D - 0.004, { r: 0.005 }), { p: [0, 0.012, 0], c: 1.4 });
-    b.add(dark, rbox(W, H - 0.030, D, { r: 0.006, s: 3 }), { p: [0, 0.018 + (H - 0.030)/2, 0], c: 2.0 }); b.add(cream, rbox(W, 0.016, D, { r: 0.007, s: 3 }), { p: [0, H - 0.008, 0], c: 1.05 });
-    b.add(steel, rbox(W + 0.001, 0.014, 0.006, { r: 0.002 }), { p: [0, 0.034, D/2], c: 1.7 });
+    b.add(dark, rbox(W, H - 0.030, D, { r: 0.006, s: 3 }), { p: [0, 0.018 + (H - 0.030)/2, 0], c: 2.0 }); b.add(shell, rbox(W, 0.016, D, { r: 0.007, s: 3 }), { p: [0, H - 0.008, 0], c: 1.05 });
+    b.add(trim, rbox(W + 0.002, 0.009, 0.006, { r: 0.002 }), { p: [0, 0.041, D/2], c: 0.8 });
     const t = H; // 윗면
-    b.add(dark, rbox(W - 0.030, 0.003, 0.098, { r: 0.001, s: 1 }), { p: [0, t, -0.090], c: 2.2 });
-    for (let k = 0; k < 19; k++) b.add(cream, rbox(W - 0.034, 0.0048, 0.0032, { r: 0.001, s: 1, band: 1 }), { p: [0, t + 0.0010, -0.135 + k*0.0050], c: 1.25 });
-    for (let x = -0.084; x < 0.09; x += 0.012) b.add(cream, rbox(0.0042, 0.0050, 0.096, { r: 0.001, s: 1, band: 1 }), { p: [x, t + 0.0011, -0.090], c: 0.75 });
-    b.add(dark, rbox(W - 0.026, 0.008, 0.082, { r: 0.003 }), { p: [0, t + 0.0015, 0.012], c: 1.8 }); // 카세트 칸
-    b.add(photoMat, sheet(0.108, 0.060, { nx: 1, ny: 1, uvRect: uvOf(50) }), { p: [0.004, t + 0.0060, 0.010], r: [-Math.PI/2, 0, 0], c: 0.75 });
-    b.add(cream, rbox(W - 0.012, 0.003, 0.016, { r: 0.001, s: 1 }), { p: [0, t + 0.0012, 0.066], c: 0.70 }); b.add(dark, rbox(0.050, 0.002, 0.006, { s: 1, r: 0.0008 }), { p: [0.062, t + 0.0032, 0.066], c: 1 });
-    for (let k = 0; k < 6; k++) b.add(k ? dark : kit.aged('plastic', { color: 0xc22a1c, grime: 0.3 }), rbox(0.030, 0.016, 0.030, { r: 0.003 }), { p: [-0.084 + k*0.0335, t + 0.002, 0.098], r: [0.16, 0, 0], c: k ? 3.2 : 1.1 });
-    b.add(cream, rbox(W - 0.008, 0.012, 0.014, { r: 0.003 }), { p: [0, t - 0.004, 0.128], c: 0.85 });
+    b.add(photoMat, sheet(W - 0.020, 0.106, { nx: 1, ny: 1, uvRect: uvOf(59) }), { p: [0, t + 0.0012, -0.091], r: [-Math.PI/2, 0, 0], c: 1.0 }); // 가는 홈이 파인 스피커 덮개
+    b.add(dark, rbox(W - 0.040, 0.006, 0.082, { r: 0.003 }), { p: [0, t + 0.0010, 0.012], c: 2.2 }); // 카세트 칸
+    b.add(photoMat, sheet(0.108, 0.060, { nx: 1, ny: 1, uvRect: uvOf(50) }), { p: [0.004, t + 0.0060, 0.010], r: [-Math.PI/2, 0, 0], c: 1.15 });
+    b.add(shell, rbox(W - 0.012, 0.003, 0.024, { r: 0.001, s: 1 }), { p: [0, t + 0.0012, 0.072], c: 1.0 }); b.add(dark, rbox(0.054, 0.002, 0.007, { s: 1, r: 0.0008 }), { p: [0.058, t + 0.0032, 0.068], c: 1 }); for (const x of [-0.078, -0.050]) b.add(dark, rbox(0.020, 0.002, 0.008, { s: 1, r: 0.0008 }), { p: [x, t + 0.0032, 0.070], c: 0.9 });
+    b.add(dark, rbox(W - 0.014, 0.004, 0.038, { r: 0.0015, s: 1 }), { p: [0, t + 0.0006, 0.104], c: 0.8 }); for (let k = 0; k < 6; k++) b.add(k ? keyTop : kit.aged('plastic', { color: 0xc22a1c, grime: 0.3 }), rbox(0.0318, 0.014, 0.032, { r: 0.0025 }), { p: [-0.084 + k*0.0336, t - 0.0005, 0.104], r: [0.10, 0, 0], c: 1.15 });
+    b.add(shell, rbox(W - 0.008, 0.012, 0.014, { r: 0.003 }), { p: [0, t - 0.004, 0.128], c: 0.85 });
     for (const x of [-0.092, 0.092]) b.add(steel, cyl(0.0032, 0.0028, 0.002, { seg: 10 }), { p: [x, t + 0.0005, -0.032] });
     b.add(cable, cyl(0.004, 0.0035, 0.012, { seg: 8 }), { p: [-W/2 + 0.002, 0.03, 0.10], r: [0, 0, Math.PI/2] });
-    b.build(recorder, { name: 'recorder' }); recorder.scale.set(1.04, 1, 1.18);
+    b.build(recorder, { name: 'recorder' }); recorder.scale.set(0.90, 1.05, 1.16);
     ledMat = kit.keep(new THREE.MeshStandardMaterial({ color: 0x2a0806, emissive: 0xff2a12, emissiveIntensity: 0, roughness: 0.3 }));
-    const led = new THREE.Mesh(ball(0.0032, { seg: 10 }), ledMat); led.position.set(0.094, t + 0.0035, 0.064); recorder.add(led);
+    const led = new THREE.Mesh(ball(0.0032, { seg: 10 }), ledMat); led.position.set(0.094, t + 0.0035, 0.078); recorder.add(led);
     for (const x of [-0.021, 0.029]) { const r = new THREE.Mesh(lathe([[0.0040, 0], [0.0076, 0], [0.0076, 0.0016], [0.0040, 0.0016]], { seg: 6, crease: 0.1 }), kit.mat({ color: 0xb5aa90, roughness: 0.6, flatShading: true })); r.position.set(x, t + 0.0062, 0.0135); r.receiveShadow = true; recorder.add(r); reels.push(r); }
     const glassMat = kit.keep(new THREE.MeshStandardMaterial({ color: 0x15130f, roughness: 0.12, transparent: true, opacity: 0.34, depthWrite: false })); const cover = new THREE.Mesh(rbox(0.128, 0.003, 0.066, { r: 0.0012, s: 1 }), glassMat); cover.position.set(0.004, t + 0.0092, 0.010); cover.renderOrder = 2; recorder.add(cover);
   }
@@ -279,23 +286,24 @@ export function createRoom(ctx) {
   /* ------------------------------------------------------------ 알전구 */
   const lampPivot = sub('lamp'); lampPivot.position.set(5.605, 2.4, -9.45);
   const glassMat = kit.keep(new THREE.MeshStandardMaterial({ color: 0xffe6bd, emissive: 0xffc987, emissiveIntensity: 0.6, roughness: 0.15, transparent: true, opacity: 0.62, depthWrite: false }));
-  kit.patch(glassMat, { color: '', emissive: 'float gl = clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0); totalEmissiveRadiance *= 0.35 + 3.2*pow(gl, 2.2); diffuseColor.a = mix(0.85, 0.55, gl);', bump: false });
+  kit.patch(glassMat, { color: '', emissive: 'float gl = clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0); totalEmissiveRadiance *= 0.45 + 5.0*pow(gl, 3.5) + 1.3*pow(1.0 - gl, 2.0); diffuseColor.a = mix(0.80, 0.34, pow(gl, 0.7));', bump: false });
   const halo = new THREE.Sprite(kit.keep(new THREE.SpriteMaterial({ map: kit.canvas(128, 128, (g) => { const q = g.createRadialGradient(64, 64, 2, 64, 64, 64); q.addColorStop(0, 'rgba(255,232,196,.95)'); q.addColorStop(0.12, 'rgba(255,220,176,.42)'); q.addColorStop(0.35, 'rgba(255,206,150,.12)'); q.addColorStop(1, 'rgba(255,200,140,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); }), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, opacity: 0.55 })));
   const wireMat = kit.keep(new THREE.MeshBasicMaterial({ color: new THREE.Color(26, 19, 10), fog: false }));
-  const lamp = new THREE.PointLight(0xffe6c8, 2.2, 8, 2.0); lamp.castShadow = true; lamp.position.set(0, -0.505, -0.05); lampPivot.add(lamp); lights.push(lamp); halo.position.set(0, -0.53, 0); halo.scale.setScalar(0.62); halo.renderOrder = 6; lampPivot.add(halo);
+  const lamp = new THREE.PointLight(0xffe8d0, 2.2, 8, 2.0); lamp.castShadow = true; lamp.position.set(0, -0.505, -0.05); lampPivot.add(lamp); lights.push(lamp); halo.position.set(0, -0.507, 0); halo.scale.setScalar(0.62); halo.renderOrder = 6; lampPivot.add(halo);
   {
-    const b = kit.batch();
+    const b = kit.batch(), HP2 = Math.PI/2;
     b.add(dark, lathe([[0.0004, -0.030], [0.020, -0.029], [0.044, -0.020], [0.056, -0.006], [0.058, 0]], { seg: 24 }), { c: 1.6 });
-    b.add(cable, pipe(curve([[0, -0.02, 0], [0.008, -0.10, 0.003], [-0.005, -0.20, 0], [0.003, -0.30, 0], [0, -0.375, 0]], 26), 0.0036, { rad: 7 }), { c: 1.6 });
-    b.add(cable, pipe(curve([[0.001, -0.02, 0], [-0.010, -0.09, 0.002], [0.010, -0.15, 0.004], [-0.004, -0.235, 0.002], [0.001, -0.345, 0]], 30), 0.0022, { rad: 6 }), { c: 1.5 });
-    b.add(cable, pipe(curve([[-0.002, -0.355, 0], [-0.020, -0.335, 0.004], [-0.034, -0.318, 0.002], [-0.040, -0.345, 0]], 14), 0.0009, { rad: 4 }), { c: 2 });
-    b.add(dark, lathe([[0.0004, -0.470], [0.019, -0.468], [0.0205, -0.455], [0.0205, -0.420], [0.0175, -0.412], [0.0150, -0.385], [0.0100, -0.372], [0.0004, -0.370]], { seg: 20 }), { c: [4.6, 3.3, 2.2] });
-    b.add(dark, cyl(0.0032, 0.0032, 0.022, { seg: 8 }), { p: [0.018, -0.440, 0], r: [0, 0, -Math.PI/2], c: 2.2 }); b.add(dark, ball(0.0052, { seg: 8 }), { p: [0.042, -0.440, 0], c: 2.6 });
+    const cord = kit.aged(null, { color: 0x4a3b2a, roughness: 0.9, grime: 0.3, emissive: 0x2a2015 }), socket = kit.aged(null, { color: 0x6b5a42, roughness: 0.55, metalness: 0.2, grime: 0.5, emissive: 0x3a2e1e });
+    b.add(cord, pipe(curve([[0.001, -0.02, 0], [0.003, -0.12, 0], [-0.001, -0.22, 0.001], [0.001, -0.32, 0], [0, -0.398, 0]], 26), 0.0027, { rad: 7 })); // 전선과, 천장에서 늘어져 되감긴 고리
+    b.add(cord, pipe(curve([[0.010, -0.03, 0.004], [0.015, -0.16, 0.005], [0.016, -0.240, 0.004], [0.006, -0.292, 0.004], [-0.006, -0.303, 0.004], [-0.019, -0.284, 0.004], [-0.017, -0.232, 0.003], [-0.009, -0.15, 0.002], [0.002, -0.03, 0.002]], 40), 0.0027, { rad: 7 })); b.add(cord, pipe(curve([[0.002, -0.300, 0.003], [0.007, -0.325, 0.004], [0.002, -0.350, 0.003]], 10), 0.0024, { rad: 6 }));
+    b.add(cord, pipe(curve([[-0.001, -0.335, 0.002], [-0.006, -0.355, 0.004], [-0.015, -0.372, 0.004], [-0.020, -0.392, 0.003]], 14), 0.0009, { rad: 4 }), { c: 0.8 }); b.add(cord, pipe(curve([[0.002, -0.348, 0.002], [0.016, -0.342, 0.003], [0.034, -0.352, 0.002]], 10), 0.0005, { rad: 4 }), { c: 0.6 });
+    b.add(socket, lathe([[0.0004, -0.462], [0.0150, -0.461], [0.0162, -0.455], [0.0156, -0.452], [0.0164, -0.449], [0.0158, -0.446], [0.0158, -0.424], [0.0152, -0.414], [0.0105, -0.407], [0.0060, -0.404], [0.0056, -0.394], [0.0004, -0.392]], { seg: 24 })); b.add(socket, lathe([[0.0150, -0.4655], [0.0168, -0.4640], [0.0168, -0.4610], [0.0150, -0.4595]], { seg: 24 }), { c: [2.4, 1.9, 1.2] });
+    b.add(socket, cyl(0.0024, 0.0024, 0.013, { seg: 8 }), { p: [0.015, -0.432, 0.002], r: [0, 0, -HP2], c: 0.4 }); b.add(socket, ball(0.0046, { seg: 8 }), { p: [0.031, -0.431, 0.002], c: 0.4 });
     b.build(lampPivot, { name: 'lamp', receive: false });
-    const glass = new THREE.Mesh(lathe([[0.0004, -0.572], [0.012, -0.570], [0.0225, -0.563], [0.0300, -0.551], [0.0330, -0.537], [0.0318, -0.522], [0.0262, -0.507], [0.0195, -0.495], [0.0160, -0.483], [0.0150, -0.468]], { seg: 26, crease: 2 }), glassMat); glass.renderOrder = 4; lampPivot.add(glass);
-    const w = []; for (let k = 0; k <= 24; k++) { const a = k/24*Math.PI*2.2 - 0.6; w.push([Math.cos(a)*0.0085, -0.532 + 0.0035*Math.sin(k*2.6), Math.sin(a)*0.0085]); }
-    const wire = new THREE.Mesh(pipe(w, 0.0009, { rad: 5 }), wireMat); lampPivot.add(wire); const stem = new THREE.Mesh(lathe([[0.0060, -0.470], [0.0045, -0.495], [0.0022, -0.508], [0.0004, -0.510]].reverse(), { seg: 10 }), glassMat); lampPivot.add(stem);
-    for (const s of [-1, 1]) lampPivot.add(new THREE.Mesh(pipe([[s*0.002, -0.505, 0], [s*0.0085, -0.532, 0]], 0.0005, { rad: 4 }), wireMat));
+    const glass = new THREE.Mesh(lathe([[0.0004, -0.5440], [0.0075, -0.5430], [0.0170, -0.5385], [0.0250, -0.5310], [0.0300, -0.5210], [0.0310, -0.5110], [0.0285, -0.4995], [0.0230, -0.4880], [0.0180, -0.4770], [0.0156, -0.4670], [0.0148, -0.4580]], { seg: 26, crease: 2 }), glassMat); glass.renderOrder = 4; lampPivot.add(glass);
+    const w = []; for (let k = 0; k <= 24; k++) { const a = k/24*Math.PI*2.2 - 0.6; w.push([Math.cos(a)*0.0085, -0.504 + 0.0035*Math.sin(k*2.6), Math.sin(a)*0.0085]); }
+    const wire = new THREE.Mesh(pipe(w, 0.0009, { rad: 5 }), wireMat); lampPivot.add(wire); const stem = new THREE.Mesh(lathe([[0.0060, -0.442], [0.0045, -0.467], [0.0022, -0.480], [0.0004, -0.482]].reverse(), { seg: 10 }), glassMat); lampPivot.add(stem);
+    for (const s of [-1, 1]) lampPivot.add(new THREE.Mesh(pipe([[s*0.002, -0.477, 0], [s*0.0085, -0.504, 0]], 0.0005, { rad: 4 }), wireMat));
   }
 
   /* ------------------------------------------------------------ 동쪽 벽: 판자로 막은 창틀 */
