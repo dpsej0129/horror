@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>이야기와 화면 미리보기</title>
+<style>
+html,body{margin:0;height:100%;background:#050504;color:#ddd5c2;overflow:hidden;overscroll-behavior:none;font:15px/1.5 "Apple SD Gothic Neo","Pretendard","Noto Sans KR","NanumGothic","Malgun Gothic",sans-serif}
+#game{position:fixed;inset:0}
+#status{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:5;background:#050504}
+#status[hidden]{display:none}
+#dev{position:fixed;z-index:200;right:10px;top:10px;width:250px;max-height:calc(100vh - 170px);overflow:auto;background:#e9e4d6;color:#1c1a15;font-size:13px;border-radius:4px;box-shadow:0 6px 30px rgba(0,0,0,.5)}
+#dev summary{padding:9px 12px;font-weight:600;cursor:pointer}
+#dev:not([open]){width:auto}
+#dev section{padding:4px 12px 10px;border-top:1px solid #c9c1ad}
+#dev h2{font-size:12px;margin:6px 0;color:#6b6351;font-weight:600}
+#dev .row{display:flex;flex-wrap:wrap;gap:5px}
+#dev button{font:inherit;color:inherit;background:#fbf9f3;border:1px solid #b9b09a;border-radius:3px;padding:5px 9px;min-height:30px;cursor:pointer;text-align:left}
+#dev button:hover{border-color:#1c1a15}#dev button[aria-pressed=true]{background:#1c1a15;color:#fbf9f3}
+#dev button.have{color:#7a715d;background:#ddd6c4}
+#dev ol,#dev ul{margin:4px 0 0;padding-left:18px;max-height:180px;overflow:auto}
+#dev li{margin:2px 0;word-break:keep-all}#dev li.bad{color:#a3200f;font-weight:600}
+#log{font:11px/1.45 ui-monospace,Menlo,Consolas,monospace;list-style:none;padding:0!important}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js"}}</script>
+</head>
+<body>
+<div id="game"></div>
+<div id="status" role="status">불러오는 중</div>
+<details id="dev" open><summary>미리보기 도구</summary><div id="tools"></div></details>
+<script type="module" src="./s5.js"></script>
+</body>
+</html>
