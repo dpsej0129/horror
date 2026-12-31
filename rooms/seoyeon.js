@@ -6,7 +6,7 @@ export const TITLE = '서연의 방';
 
 export function createRoom(ctx) {
   const { THREE, events } = ctx;
-  const kit = createKit(ctx, 7), { rnd, detail, rbox, box, zone } = kit;
+  const kit = createKit(ctx, 7), { rnd, detail, rbox, box, owned, zone } = kit;
   const group = new THREE.Group(); group.name = 'room_seoyeon';
   const colliders = [], interactables = [], lights = [], hideSpots = [], only = [];
   const put = (b, name, loops) => { const o = b.build({ name }); group.add(o); if (loops) only.push([o, loops]); return o; };
@@ -138,10 +138,10 @@ export function createRoom(ctx) {
   const b0 = kit.batch(), wp = { at: [WR.x, 0, WR.z], rot: [0, Math.PI, 0] }, wo = b0.inside(wp), wd = kit.wardrobe(wo, { w: WR.w, h: WR.h, d: WR.d, wood: 'woodRed', brass: false, visible: [1] });
   {
     const y = wd.inside.rod - 0.013, z = wd.inside.z;
-    [[-0.460, 0x4a4a4e, 'coat', 0.95], [-0.375, 0x2c2f35, 'puffer', 0.80], [-0.262, 0x5a5650, 'coat', 0.86], [0.290, 0x33393c, 'coat', 0.92], [0.385, 0x3c3a44, 'coat', 0.78], [0.460, 0x5c574b, 'coat', 0.90]].forEach(([x, color, kind, l], k) => kit.hanging(wo, { at: [x, y, z], color, kind, l, w: 0.40, t: kind === 'puffer' ? 0.12 : 0.09, seedNo: k*5 + 40, yaw: rnd.in(-0.05, 0.05) }));
+    [[-0.505, 0x55555a, 'coat', 0.95], [-0.438, 0x3a3e46, 'puffer', 0.80], [-0.372, 0x66625b, 'coat', 0.86], [0.372, 0x424a4e, 'coat', 0.92], [0.438, 0x4c4a56, 'coat', 0.78], [0.505, 0x6a6556, 'coat', 0.90]].forEach(([x, color, kind, l], k) => kit.hanging(wo, { at: [x, y, z], color, kind, l, w: 0.40, t: kind === 'puffer' ? 0.095 : 0.072, seedNo: k*5 + 40, yaw: rnd.in(-0.05, 0.05) }));
     put(b0, 'wardrobe');
     const holder = new THREE.Group(); holder.position.set(...wp.at); holder.rotation.y = Math.PI; wd.doors.forEach((d) => holder.add(d.pivot)); group.add(holder);
-    colliders.push(box([WR.x - WR.w/2, 0, WR.z - WR.d], [WR.x + WR.w/2, WR.h, WR.z]));
+    colliders.push(owned('hide_seoyeon_wardrobe', [WR.x - WR.w/2, 0, WR.z - WR.d], [WR.x + WR.w/2, WR.h, WR.z]));
   }
   const motion = kit.doorMotion(wd.doors, [0.015, 0.03]), front = WR.z - WR.d;
 
@@ -209,7 +209,8 @@ for (const [x, z, r, k, w, h, c] of [[5.70, -13.72, 0.5, 4, 0.21, 0.29, 0.02], [
   const moon = new THREE.PointLight(0xb0cbe8, 1, 14, 0.6); moon.position.copy(MOON); moon.castShadow = true; moon.name = 'seoyeon_moon';
   const sky = new THREE.PointLight(0xa6bfd8, 1, 7, 1.0); sky.position.set(6.6, 1.88, -12.3); sky.name = 'seoyeon_sky';
   const win = new THREE.PointLight(0x9cc0e6, 1, 6, 1.1); win.position.set(7.55, 1.42, -12.25); win.name = 'seoyeon_window'; // 유리창 전체에서 들어오는 하늘빛. 마루에 비친다
-  lights.push(moon, sky, win); group.add(moon, sky, win, kit.blinds(shutter()));
+  const chink = new THREE.PointLight(0xa9c4e2, 0, 0.75, 1.6); chink.position.set(WR.x, 1.50, WR.z - WR.d + 0.19); chink.name = 'seoyeon_chink'; // 숨어 있을 때 살 틈으로 들어온 빛이 옷에 닿는다
+  lights.push(moon, sky, win, chink); group.add(moon, sky, win, chink, kit.blinds(shutter()));
 
   // 달과 창 사이에 창 모양 구멍을 낸 판. 점광원의 그림자는 거리의 제곱으로 새므로(엔진의 bias) 벽이 아니라 빛 가까이에서 막는다
   function shutter() {
@@ -257,6 +258,7 @@ for (const [x, z, r, k, w, h, c] of [[5.70, -13.72, 0.5, 4, 0.21, 0.29, 0.02], [
     if (!group.visible) return; time += dt; beamU.uT.value = time;
     // 구름이 지나가듯 아주 느리게 밝기가 변한다
     const c = 0.90 + 0.10*Math.sin(time*0.11) + 0.05*Math.sin(time*0.27 + 1); moon.intensity = M0*stage[0]*c; beamU.uK.value = B0*stage[2]*c*(beamU.each*8);
+    chink.intensity += ((hidden ? 0.045*stage[1] : 0) - chink.intensity)*Math.min(1, dt*2.5);
     if (motion.update(dt)) moon.shadow.needsUpdate = true;
   }
   return { id: 'seoyeon', title: TITLE, group, colliders, interactables, lights, hideSpots, setLoop, update, dispose() { stops.forEach((s) => s()); kit.dispose(group); } };

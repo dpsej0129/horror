@@ -7,14 +7,14 @@ export const TITLE = '잠긴 기억의 방';
 
 export function createRoom(ctx) {
   const { THREE, materials, events, state } = ctx;
-  const kit = createKit(ctx, 6), { rnd, detail, rbox, tone, rgb, box, zone } = kit;
+  const kit = createKit(ctx, 6), { rnd, detail, rbox, tone, rgb, box, owned, zone } = kit;
   const group = new THREE.Group(); group.name = 'room_jihun';
   const colliders = [], interactables = [], lights = [], hideSpots = [];
   const only = []; // 회차에 따라 보이는 묶음: [그룹, 회차 배열]
   const put = (b, name, loops) => { const o = b.build({ name }); group.add(o); if (loops) only.push([o, loops]); return o; };
 
-  kit.material('wood', 'woodDark', { ...kit.timber(0x7d5d34), roughness: 0.80, grime: { stain: 0.42, wear: 0.08 } });
-  kit.material('deskTop', 'woodDark', { ...kit.timber(0x876338), roughness: 0.55, grime: { stain: 0.40, wear: 0.22 } });
+  kit.material('wood', 'woodDark', { ...kit.timber(0x744d2b), roughness: 0.72, grime: { stain: 0.42, wear: 0.08 } });
+  kit.material('deskTop', 'woodDark', { ...kit.timber(0x8a5e35), roughness: 0.46, grime: { stain: 0.40, wear: 0.22 } });
   kit.material('drape', 'fabric', { ...kit.linen, side: THREE.DoubleSide, grime: { stain: 0.35, scale: 4.0 } });
 
   /* ------------------------------------------------ 침대. 벽에서 조금 틀어져 있다. 안쪽 좌표는 머리맡 가운데가 원점, 발치가 +x */
@@ -35,13 +35,14 @@ export function createRoom(ctx) {
     for (let k = 0; k < 11; k++) b.add(rbox(0.016, 0.27, 0.036, 0.003), 'wood', { at: [0.032, 0.62, -h + P + (W - P*2)*(k + 0.5)/11] });
     for (let k = 0; k < 9; k++) b.add(rbox(0.075, 0.016, W - 0.10, 0.002), 'woodDeep', { at: [0.16 + k*(L - 0.32)/8, 0.328, 0] });
     // 매트리스: 헐렁한 홑청의 주름과 땟자국
-    const loose = kit.crumple(5, { yaw: 1.15, f: 1.25, shade: 0.38 });
+    const loose = kit.crumple(5, { yaw: 1.15, f: 2.3, shade: 0.50 });
     const wr = (p, o) => 0.007*noise3(p[0]*2.4, p[2]*2.7, 3) + 0.030*loose.field(p[0], o[1] > 0.5 ? 0 : p[1]*1.4, p[2]) - 0.012;
-    const mat = kit.softBox(L - 0.13, 0.235, W - 0.10, 0.060, detail ? 0.022 : 0.06, wr); { const p = mat.attributes.position, c = new Float32Array(p.count*3); for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = loose.shade(x, y > 0.09 ? 0 : y*1.4, z)*(1 - 0.30*util.smooth(0.0, 0.5, noise3(x*2.6, z*2.6 + y, 14))); c[i*3] = k; c[i*3 + 1] = k*(0.94 + 0.06*k); c[i*3 + 2] = k*(0.86 + 0.14*k); } mat.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
-    b.add(mat, 'sheet', { at: [L/2 + 0.005, BED.top - 0.1175, 0], color: 0xa8957b });
-    b.add(kit.pillow(0.70, 0.46, 0.20, 4), 'sheet', { at: [0.30, BED.top + 0.012, 0.03], rot: [0, 0.10, -0.26], color: 0xaa9a80 });
+    const mat = kit.softBox(L - 0.13, 0.235, W - 0.10, 0.060, detail ? 0.016 : 0.06, wr); { const p = mat.attributes.position, c = new Float32Array(p.count*3); for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = loose.shade(x, y > 0.09 ? 0 : y*1.4, z)*(1 - 0.30*util.smooth(0.0, 0.5, noise3(x*2.6, z*2.6 + y, 14))); c[i*3] = k; c[i*3 + 1] = k*(0.94 + 0.06*k); c[i*3 + 2] = k*(0.86 + 0.14*k); } mat.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
+    b.add(mat, 'sheet', { at: [L/2 + 0.005, BED.top - 0.1175, 0], color: 0x9b8f7d });
+    b.add(kit.pillow(0.70, 0.46, 0.20, 4), 'sheet', { at: [0.30, BED.top + 0.012, 0.03], rot: [0, 0.10, -0.26], color: 0x8d8272 });
     put(all, 'bed');
-    for (let k = 0; k < 4; k++) { const A = onBed(L*k/4, 0, 0), B = onBed(L*(k + 1)/4, 0, 0); colliders.push(box([A[0], 0, B[2] - h], [B[0], 0.75, A[2] + h])); }
+    // 밑은 비어 있지만 걸어 들어갈 수는 없다. hideSpot 은 숨는 곳 점검에서 자기 몸통을 빼기 위한 표시
+    for (let k = 0; k < 4; k++) { const A = onBed(L*k/4, 0, 0), B = onBed(L*(k + 1)/4, 0, 0); colliders.push(owned('hide_jihun_bed', [A[0], 0, B[2] - h], [B[0], 0.75, A[2] + h])); }
   }
   const bedSolids = [
     inBed([0.07, BED.top - 0.24, -BED.W/2 + 0.04], [BED.L - 0.05, BED.top + 0.012, BED.W/2 - 0.04], 0.06), SOLID.floor(0.004),
@@ -50,23 +51,23 @@ export function createRoom(ctx) {
   ];
   // 체크무늬 담요: 발치 쪽으로 밀려 있고 한 자락이 옆으로 흘러내린다
   const plaid = kit.canvasTexture(512, 512, (g, W) => {
-    g.fillStyle = '#6e665b'; g.fillRect(0, 0, W, W); const u = W/16;
+    g.fillStyle = '#69645c'; g.fillRect(0, 0, W, W); const u = W/16;
     const line = (at, w, c) => { g.fillStyle = c; g.fillRect(at*u, 0, w*u, W); g.fillRect(0, at*u, W, w*u); };
-    line(0, 5.2, 'rgba(30,28,27,.46)'); line(8, 4.4, 'rgba(34,30,28,.40)'); line(5.9, 0.50, 'rgba(186,172,146,.42)'); line(6.9, 0.30, 'rgba(172,148,118,.28)'); line(2.45, 0.28, 'rgba(166,122,94,.24)'); line(13.4, 0.45, 'rgba(182,168,144,.36)'); line(14.4, 0.26, 'rgba(172,148,118,.24)'); line(10.0, 0.24, 'rgba(164,122,96,.22)');
+    line(0, 5.2, 'rgba(30,28,27,.46)'); line(8, 4.4, 'rgba(34,30,28,.40)'); line(5.9, 0.50, 'rgba(184,176,160,.42)'); line(6.9, 0.30, 'rgba(172,148,118,.28)'); line(2.45, 0.28, 'rgba(166,122,94,.24)'); line(13.4, 0.45, 'rgba(182,174,158,.36)'); line(14.4, 0.26, 'rgba(172,148,118,.24)'); line(10.0, 0.24, 'rgba(164,122,96,.22)');
     g.globalAlpha = 0.10; for (let y = 0; y < W; y += 2) { g.fillStyle = y % 4 ? '#000' : '#fff'; g.fillRect(0, y, W, 1); g.fillRect(y, 0, 1, W); } g.globalAlpha = 1;
   }, { repeat: true });
   kit.material('plaid', 'fabric', { map: plaid, color: rgb(1.25, 1.18, 1.10), side: THREE.DoubleSide, grime: { stain: 0.5 } });
-  plaid.repeat.set(1/0.21/2.6, 1/0.21/2.6);
+  plaid.repeat.set(1/0.42, 1/0.42);
   {
-    const yaw = BED.yaw + 0.22, c = Math.cos(yaw), s = Math.sin(yaw), nu = kit.cells(48), nv = kit.cells(42), mid = onBed(1.38, 0, -0.10);
+    const yaw = BED.yaw + 0.40, c = Math.cos(yaw), s = Math.sin(yaw), nu = kit.cells(48), nv = kit.cells(42), mid = onBed(1.46, 0, -0.08);
     const under = kit.folds({ at: [mid[0], BED.top - 0.005, mid[2] + 0.06], rx: 0.95, rz: 0.70, h: 0.150, yaw: -0.55, seedNo: 5, f: 2.1 });
     const cloth = new Cloth({ nu, nv, w: 1.62, h: 1.46, solids: [...bedSolids, SOLID.terrain((x, z) => { const lz = (x - BED.at[0])*bs + (z - BED.at[2])*bc; return Math.abs(lz) < BED.W/2 - 0.08 ? under(x, z) : -1; })], friction: 0.7, bend: 0.10, gap: 0.020, place: (u, v) => {
       // u: 침대 길이 방향, v: 폭 방향(바깥쪽이 v=0)
-      const x = (u - 0.5)*1.62*0.82, z = (v - 0.5)*1.46*0.82;
-      return [mid[0] + x*c + z*s + 0.05*noise3(u*4, v*4, 2), 0.82 + 0.06*noise3(u*7, v*3.4, 6) + 0.03*noise3(u*13, v*9, 1), mid[2] - x*s + z*c + 0.05*noise3(u*5, v*5, 9)];
+      const x = (u - 0.5)*1.62*0.74, z = (v - 0.5)*1.46*0.76;
+      return [mid[0] + x*c + z*s + 0.05*noise3(u*4, v*4, 2), 0.84 + 0.10*noise3(u*7, v*3.4, 6) + 0.04*noise3(u*13, v*9, 1), mid[2] - x*s + z*c + 0.05*noise3(u*5, v*5, 9)];
     } });
     cloth.run(detail ? 110 : 60, 6);
-    const b = kit.batch(); b.add(kit.clothGeometry(cloth, { k: detail ? 4 : 2, ...kit.crumple(23, { amp: 0.048, yaw: 0.7, f: 1.1, shade: 0.42 }) }), 'plaid');
+    const b = kit.batch(); b.add(kit.clothGeometry(cloth, { k: detail ? 4 : 2, ...kit.crumple(23, { amp: 0.058, yaw: 0.7, f: 1.2, shade: 0.50 }) }), 'plaid');
     b.add(kit.heap({ w: 0.50, h: 0.42, at: onBed(0.66, BED.top + 0.005, -0.12), yaw: 0.6, squeeze: 0.60, lift: 0.05, mound: 0.07, solids: bedSolids, n: 20, seedNo: 12, amp: 0.028 }), 'cloth', { color: 0xa09076 });
     put(b, 'blanket');
   }
@@ -78,7 +79,7 @@ export function createRoom(ctx) {
     b.add(kit.cyl(0.013, 0.013, 2.34, 12), 'woodDeep', { at: [-1.180, 2.300, -7.655], rot: [Math.PI/2, 0, 0], color: 0xb09a80 });
     for (const z of [-6.475, -8.835]) b.add(kit.lathe([[0, -0.035], [0.016, -0.030], [0.022, -0.016], [0.018, 0], [0.013, 0.010], [0.013, 0.02]], 14), 'woodDeep', { at: [-1.180, 2.300, z], rot: [z > -7 ? -Math.PI/2 : Math.PI/2, 0, 0], color: 0xb09a80 });
     for (const z of [-6.56, -8.75]) b.add(rbox(0.10, 0.018, 0.016, 0.003), 'woodDeep', { at: [-1.235, 2.290, z] });
-    curtainZ.forEach(([z, w], k) => b.add(kit.curtain({ w, h: 1.65, folds: 9, depth: 0.036, seedNo: 11 + k*8, bottom: 0.03 }), 'drape', { at: [cl.at[0], cl.at[1], z], color: k ? 0xa99c88 : 0xb0a28d }));
+    curtainZ.forEach(([z, w], k) => b.add(kit.curtain({ w, h: 1.65, folds: 9, depth: 0.036, seedNo: 11 + k*8, bottom: 0.03 }), 'drape', { at: [cl.at[0], cl.at[1], z], color: k ? 0x8f8371 : 0x978a76 }));
     put(b, 'curtain');
   }
 
@@ -87,14 +88,14 @@ export function createRoom(ctx) {
   const b0 = kit.batch(), wd = kit.wardrobe(b0.inside({ at: [WR.x, 0, WR.z] }), { w: WR.w, h: WR.h, d: WR.d, wood: 'woodRed', visible: [1] });
   {
     const o = b0.inside({ at: [WR.x, 0, WR.z] }), y = wd.inside.rod, z = wd.inside.z;
-    [[-0.435, 0x3a3631, 'coat', 1.00], [-0.345, 0x1d1f22, 'puffer', 0.84], [-0.235, 0x4a4840, 'coat', 0.92], [0.255, 0x343b38, 'coat', 0.90], [0.350, 0x2a2f3c, 'coat', 0.82], [0.440, 0x55503f, 'coat', 0.96]]
-      .forEach(([x, color, kind, l], k) => kit.hanging(o, { at: [x, y - 0.013, z], color, kind, l, w: 0.43, t: kind === 'puffer' ? 0.125 : 0.095, seedNo: k*7 + 2, yaw: rnd.in(-0.05, 0.05) }));
+    [[-0.452, 0x4a4640, 'coat', 1.00], [-0.388, 0x30343a, 'puffer', 0.84], [-0.325, 0x565349, 'coat', 0.92], [0.325, 0x434c48, 'coat', 0.90], [0.388, 0x3a4152, 'coat', 0.82], [0.452, 0x686250, 'coat', 0.96]]
+      .forEach(([x, color, kind, l], k) => kit.hanging(o, { at: [x, y - 0.013, z], color, kind, l, w: 0.43, t: kind === 'puffer' ? 0.095 : 0.072, seedNo: k*7 + 2, yaw: rnd.in(-0.05, 0.05) }));
     // 옷장 위의 상자들
     o.add(rbox(0.44, 0.155, 0.36, 0.004), 'matte', { at: [-0.12, WR.h + 0.079, 0.33], color: 0x4b5147 }); o.add(rbox(0.455, 0.030, 0.375, 0.004), 'matte', { at: [-0.12, WR.h + 0.150, 0.33], color: 0x565c50 });
     o.add(rbox(0.36, 0.10, 0.30, 0.004), 'paper', { at: [0.31, WR.h + 0.052, 0.30], rot: [0, 0.12, 0], color: 0x6d6350 });
     const g = put(b0, 'wardrobe'); void g;
     for (const d of wd.doors) { d.pivot.position.x += WR.x; d.pivot.position.z += WR.z; group.add(d.pivot); }
-    colliders.push(box([WR.x - WR.w/2, 0, WR.z], [WR.x + WR.w/2, WR.h, WR.z + WR.d]));
+    colliders.push(owned('hide_jihun_wardrobe', [WR.x - WR.w/2, 0, WR.z], [WR.x + WR.w/2, WR.h, WR.z + WR.d]));
   }
   const motion = kit.doorMotion(wd.doors, [0.72, 0.02]);
   const wardrobeFront = WR.z + WR.d;
@@ -112,30 +113,30 @@ export function createRoom(ctx) {
     const pile = [0.555, -8.87]; let y = Y;
     for (let k = 0; k < 11; k++) {
       if (k === 4 || k === 8) { b.add(rbox(0.225, 0.006, 0.305, 0.001), 'paper', { at: [pile[0], y + 0.003, pile[1]], rot: [0, rnd.in(-0.25, 0.25), 0], color: k === 8 ? 0x8f7850 : 0x74684f }); y += 0.0062; continue; }
-      const turn = rnd.in(-0.28, 0.28), hh = rnd.in(0.003, 0.0085); b.add(rbox(0.21, hh, 0.293, 0.001), 'paper', { at: [pile[0] + rnd.in(-0.012, 0.012), y + hh/2, pile[1] + rnd.in(-0.012, 0.012)], rot: [0, turn, 0], color: [0x958d7a, 0x827a69, 0x9c9480][k % 3] }); y += hh + 0.0004;
-      b.add(kit.sheet(0.21, 0.297, { kind: k % 3, curl: 0.006 }), 'page', { at: [pile[0] + rnd.in(-0.02, 0.02), y - 0.001, pile[1] + rnd.in(-0.015, 0.015)], rot: [0, turn + rnd.in(-0.15, 0.15), 0], color: 0xb5ae9c }); y += 0.0022;
+      const turn = rnd.in(-0.28, 0.28), hh = rnd.in(0.003, 0.0085); b.add(rbox(0.21, hh, 0.293, 0.001), 'paper', { at: [pile[0] + rnd.in(-0.012, 0.012), y + hh/2, pile[1] + rnd.in(-0.012, 0.012)], rot: [0, turn, 0], color: [0xaaa28e, 0x968e7b, 0xb2aa95][k % 3] }); y += hh + 0.0004;
+      b.add(kit.sheet(0.21, 0.297, { kind: k % 3, curl: 0.006 }), 'page', { at: [pile[0] + rnd.in(-0.02, 0.02), y - 0.001, pile[1] + rnd.in(-0.015, 0.015)], rot: [0, turn + rnd.in(-0.15, 0.15), 0], color: 0xd2cbb8 }); y += 0.0022;
     }
     b.add(rbox(0.235, 0.0022, 0.315, 0.0008), 'paper', { at: [pile[0] + 0.005, y + 0.004, pile[1]], rot: [0, 0.22, 0.015], color: 0x8f7648 });
     kit.penCup(b, { at: [0.445, Y, -9.125] }, { n: 7 });
     // 펼친 스프링 노트: 책상 앞에 앉은 사람을 향한다
     const nb = b.inside({ at: [0.885, Y + 0.002, -8.905], rot: [0, 0.34, 0] });
-    nb.add(kit.sheet(0.225, 0.31, { kind: 0, curl: 0.004 }), 'page', { at: [0.13, 0, 0.03], rot: [0, 0.10, 0], color: 0xb0a996 });
+    nb.add(kit.sheet(0.225, 0.31, { kind: 0, curl: 0.004 }), 'page', { at: [0.13, 0, 0.03], rot: [0, 0.10, 0], color: 0xccc4b0 });
     for (const s of [-1, 1]) {
       nb.add(rbox(0.186, s > 0 ? 0.010 : 0.007, 0.255, 0.001), 'paper', { at: [s*0.098, 0.006, 0], color: 0xc6bfab });
-      nb.add(kit.facing(kit.surface(8, 4, (u, v) => { const x = (s > 0 ? u : 1 - u)*0.186; return [s*(0.005 + x), 0.0118 + 0.010*Math.exp(-x*22) + (s < 0 ? 0.004*(1 - u)*(1 - u) : 0), (v - 0.5)*0.253]; }, { uv: (u, v) => [((s > 0 ? 0 : 2) + 0.02 + u*0.96)/3, (s > 0 ? 0.99 : 0.49) - v*0.48] }), 0, 1, 0), 'page', { color: 0xb8b09c });
+      nb.add(kit.facing(kit.surface(8, 4, (u, v) => { const x = (s > 0 ? u : 1 - u)*0.186; return [s*(0.005 + x), 0.0118 + 0.010*Math.exp(-x*22) + (s < 0 ? 0.004*(1 - u)*(1 - u) : 0), (v - 0.5)*0.253]; }, { uv: (u, v) => [((s > 0 ? 0 : 2) + 0.02 + u*0.96)/3, (s > 0 ? 0.99 : 0.49) - v*0.48] }), 0, 1, 0), 'page', { color: 0xd8d0bb });
     }
     if (detail) for (let k = 0; k < 24; k++) nb.add(new THREE.TorusGeometry(0.0062, 0.0008, 5, 12), 'metal', { at: [0, 0.011, -0.119 + k*0.01035] });
     kit.pen(b, { at: [1.055, Y + 0.012, -8.845], rot: [0, 0.40, 0] }, 0x50524f, 0.145, 0.0042); kit.pen(b, { at: [1.10, Y, -8.795], rot: [0, 0.06, 0] }, 0x1c2234, 0.15, 0.0046); kit.pen(b, { at: [0.70, Y, -8.79], rot: [0, 0.1, 0] }, 0x272220, 0.15, 0.0034);
     // 구겨진 종이
     for (const [x, z, r] of [[0.625, -9.065, 0.037], [0.695, -9.135, 0.036], [1.125, -8.945, 0.041], [1.325, -8.905, 0.043]]) b.add(kit.paperBall(r), 'page', { at: [x, Y, z], rot: [0, rnd()*6, 0] });
     // 녹음기
-    const rec = b.inside({ at: [1.270, Y, -8.800], rot: [0, 0.42, 0] });
-    rec.add(kit.softBox(0.118, 0.033, 0.086, 0.010, 0.02), 'shiny', { at: [0, 0.0165, 0], color: 0x4a4436 }); rec.add(rbox(0.066, 0.004, 0.046, 0.0015), 'shiny', { at: [0.012, 0.0338, -0.010], color: 0x6e664f }); rec.add(rbox(0.050, 0.002, 0.026, 0.001), 'shiny', { at: [0.012, 0.0366, -0.010], color: 0x16130e });
+    const rec = b.inside({ at: [1.270, Y, -8.800], rot: [0, 0.42, 0], scale: [1.18, 1.1, 1.18] });
+    rec.add(kit.softBox(0.118, 0.033, 0.086, 0.010, 0.02), 'shiny', { at: [0, 0.0165, 0], color: 0x7c6847 }); rec.add(rbox(0.066, 0.004, 0.046, 0.0015), 'shiny', { at: [0.012, 0.0338, -0.010], color: 0x96835f }); rec.add(rbox(0.050, 0.002, 0.026, 0.001), 'shiny', { at: [0.012, 0.0366, -0.010], color: 0x16130e });
     for (let k = 0; k < 9; k++) rec.add(rbox(0.0022, 0.0016, 0.060, 0.0005), 'matte', { at: [-0.052 + k*0.0036, 0.0336, 0], color: 0x15130f }); for (let k = 0; k < 5; k++) rec.add(rbox(0.009, 0.005, 0.010, 0.0012), 'shiny', { at: [-0.006 + k*0.0125, 0.0345, 0.032], color: k === 3 ? 0x6b1a12 : 0x2c2921 });
     kit.mug(b, { at: [1.215, Y, -9.015], rot: [0, -2.4, 0] }, 0x9d917a);
     // 책: 누운 더미, 기대 선 줄, 앞의 두 권
     kit.bookPile(b, 5, { at: [0.79, Y, -9.25], rot: [0, 0.12, 0] }, { colors: [0x6b5a42, 0x5c4a35, 0x7a6b50, 0x4a4336, 0x7e6c4c] });
-    kit.bookShelf(b, [[0.014, 0.245, 0.165, 0x4b4638, 0.24], [0.030, 0.255, 0.175, 0x7a6d52], [0.028, 0.250, 0.17, 0x5f5744], [0.024, 0.238, 0.165, 0x81755c], [0.026, 0.232, 0.17, 0x6a5f49], [0.020, 0.215, 0.165, 0x54261d], [0.030, 0.220, 0.17, 0x47201a], [0.028, 0.196, 0.16, 0x6b4d2a]], { at: [0.935, Y, -9.24] });
+    kit.bookShelf(b, [[0.014, 0.245, 0.165, 0x55503f, 0.24], [0.030, 0.255, 0.175, 0x857a63], [0.028, 0.250, 0.17, 0x6f6853], [0.024, 0.238, 0.165, 0x8b816a], [0.026, 0.232, 0.17, 0x766c56], [0.020, 0.215, 0.165, 0x54261d], [0.030, 0.220, 0.17, 0x47201a], [0.028, 0.196, 0.16, 0x6b4d2a]], { at: [0.935, Y, -9.24] });
     b.add(kit.extrude((() => { const s = new THREE.Shape(); s.moveTo(0, 0); s.lineTo(0.13, 0); s.lineTo(0.13, 0.09); s.absarc(0.065, 0.09, 0.065, 0, Math.PI); s.closePath(); return s; })(), 0.0015, 0.0005, 12), 'black', { at: [1.185, Y, -9.17], rot: [0, Math.PI/2 - 0.1, 0], color: 0x9a9a9a });
     kit.bookPile(b, 2, { at: [1.335, Y, -9.14], rot: [0, 0.25, 0] }, { w: 0.15, d: 0.21, colors: [0x2f4a44, 0x3f5148] });
     b.add(kit.sheet(0.10, 0.075, { curl: 0.002 }), 'matte', { at: [1.085, Y, -9.13], rot: [0, 0.4, 0], color: 0x8f8a7a }); kit.pen(b, { at: [1.06, Y + 0.004, -9.15], rot: [0, -0.5, 0] }, 0x8e2319, 0.12, 0.0036);
@@ -157,18 +158,18 @@ export function createRoom(ctx) {
     b.add(rbox(0.17, 0.045, 0.12, 0.006), 'shiny', { at: [-0.74, 0.023, -7.36], rot: [0, 0.3, 0], color: 0x3b3a34 });
     for (const [x, z, r, k] of [[-0.70, -7.42, 0.5, 1], [-0.80, -7.32, -0.4, 0]]) b.add(kit.sheet(0.17, 0.22, { kind: k, curl: 0.02 }), 'page', { at: [x, 0.05, z], rot: [0, r, 0] });
     // 침대 밑에서 반쯤 나온 청록색 상자
-    b.add(rbox(0.25, 0.062, 0.17, 0.006), 'matte', { at: [-0.50, 0.031, -7.155], rot: [0, 0.35, 0], color: 0x4a6f66 }); b.add(rbox(0.258, 0.022, 0.178, 0.006), 'matte', { at: [-0.50, 0.070, -7.155], rot: [0.05, 0.35, 0.03], color: 0x5b8378 });
+    b.add(rbox(0.25, 0.062, 0.17, 0.006), 'matte', { at: [-0.50, 0.031, -7.155], rot: [0, 0.35, 0], color: 0x34504a }); b.add(rbox(0.258, 0.022, 0.178, 0.006), 'matte', { at: [-0.50, 0.070, -7.155], rot: [0.05, 0.35, 0.03], color: 0x3f5d55 });
     // 종이
-    for (const [x, z, r, k, f] of [[-0.42, -8.13, 0.7, 5, 0], [-0.22, -8.40, -0.5, 1, 0.10], [-0.10, -8.30, 1.0, 0, 0.16], [0.06, -8.14, 0.5, 4, 0.05], [0.70, -8.635, -0.30, 1, 0], [1.02, -6.90, 0.5, 0, 0]]) b.add(kit.sheet(0.21, 0.29, { kind: k, curl: 0.016, fold: f }), 'page', { at: [x, 0.003, z], rot: [0, r, 0] });
+    for (const [x, z, r, k, f] of [[-0.24, -8.04, 0.7, 5, 0], [-0.22, -8.40, -0.5, 1, 0.10], [-0.10, -8.30, 1.0, 0, 0.16], [0.06, -8.14, 0.5, 4, 0.05], [0.70, -8.635, -0.30, 1, 0], [1.02, -6.90, 0.5, 0, 0]]) b.add(kit.sheet(0.21, 0.29, { kind: k, curl: 0.016, fold: f }), 'page', { at: [x, 0.003, z], rot: [0, r, 0] });
     b.add(kit.paperBall(0.038), 'page', { at: [1.03, 0, -8.49] }); b.add(kit.paperBall(0.036), 'page', { at: [-0.78, 0, -8.60] });
     // 쓰러진 가방과 그 밑의 옷
     b.add(kit.heap({ w: 0.62, h: 0.52, at: [0.36, 0.015, -8.40], yaw: 0.9, squeeze: 0.42, mound: 0.13, n: 28, seedNo: 31, amp: 0.040 }), 'cloth', { color: 0x56606e });
     b.add(kit.heap({ w: 0.40, h: 0.34, at: [0.02, 0.01, -8.33], yaw: 0.2, squeeze: 0.58, mound: 0.06, n: 18, seedNo: 44, amp: 0.030 }), 'cloth', { color: 0x4d555f });
-    kit.backpack(b, { color: 0x7d7461, h: 0.40, w: 0.31, d: 0.17, slump: 0.45 }, { at: [0.115, 0.055, -8.36], rot: [-1.28, -0.5, 0.05] });
+    kit.backpack(b, { color: 0x645c4b, h: 0.40, w: 0.31, d: 0.17, slump: 0.45 }, { at: [0.115, 0.055, -8.36], rot: [-1.28, -0.5, 0.05] });
     // 종이 봉투 쓰레기통
     const bag = b.inside({ at: [-0.66, 0, -8.345], rot: [0, 0.22, 0] });
-    bag.add(kit.loft([[0.085, 0.115, 0.002], [0.095, 0.125, 0.06], [0.098, 0.128, 0.15], [0.102, 0.135, 0.22], [0.098, 0.130, 0.262]].map(([a, c, y]) => ({ c: [0, y, 0], a: [a, 0, 0], b: [0, 0, c], n: 3.2 })), 28, { sub: 4, bump: (u, v) => 0.05*noise3(u*9, v*5, 3) + 0.05*(util.ridge3(u*14, v*7, 6) - 0.6) }), 'cloth', { color: 0x8c8471 });
-    bag.add(kit.heap({ w: 0.30, h: 0.30, at: [0, 0.20, 0], squeeze: 0.55, lift: 0.08, n: 12, seedNo: 9, solids: [SOLID.floor(0.20), SOLID.wall('x', -0.08, 1), SOLID.wall('x', 0.08, -1), SOLID.wall('z', -0.10, 1), SOLID.wall('z', 0.10, -1)] }), 'cloth', { color: 0x77705f });
+    bag.add(kit.loft([[0.085, 0.115, 0.002], [0.095, 0.125, 0.06], [0.098, 0.128, 0.15], [0.102, 0.135, 0.22], [0.098, 0.130, 0.262]].map(([a, c, y]) => ({ c: [0, y, 0], a: [a, 0, 0], b: [0, 0, c], n: 3.2 })), 28, { sub: 4, bump: (u, v) => 0.05*noise3(u*9, v*5, 3) + 0.05*(util.ridge3(u*14, v*7, 6) - 0.6) }), 'cloth', { color: 0x625b4e });
+    bag.add(kit.heap({ w: 0.30, h: 0.30, at: [0, 0.20, 0], squeeze: 0.55, lift: 0.08, n: 12, seedNo: 9, solids: [SOLID.floor(0.20), SOLID.wall('x', -0.08, 1), SOLID.wall('x', 0.08, -1), SOLID.wall('z', -0.10, 1), SOLID.wall('z', 0.10, -1)] }), 'cloth', { color: 0x565044 });
     // 옷이 걸쳐진 플라스틱 상자
     const X = [1.17, 1.73], Z = [-6.50, -6.08], cx = (X[0] + X[1])/2, cz = (Z[0] + Z[1])/2;
     b.add(kit.softBox(0.54, 0.235, 0.40, 0.030, 0.05), 'shiny', { at: [cx, 0.1175, cz], color: 0xb9bab0 }); b.add(rbox(0.575, 0.030, 0.435, 0.010), 'shiny', { at: [cx, 0.246, cz], color: 0xd0d1c6 }); b.add(rbox(0.50, 0.012, 0.36, 0.006), 'shiny', { at: [cx, 0.262, cz], color: 0xc6c7bc });
@@ -241,36 +242,38 @@ export function createRoom(ctx) {
   );
 
   /* ------------------------------------------------ 벽과 바닥의 낡은 자국 */
-  const wear = kit.wallWear({ level: 0.70, relief: 0.35, streak: 1, film: 0.88, walls: [
+  const wear = kit.wallWear({ level: 0.70, relief: 0.45, chip: 1, streak: 1, film: 0.88, walls: [
     ['z', -5.7, -1, -1.3, 2.5], ['x', -1.3, 1, -9.6, -5.7, [[-8.49, -6.81, 0.76, 2.09]]], ['z', -9.6, 1, -1.3, 2.5], ['x', 2.5, -1, -9.6, -5.7, [[-9.14, -8.06, 0, 2.14]]],
   ] });
-  const top = kit.wallWear({ ceiling: [-1.3, 2.5, -9.6, -5.7], level: 0.6, streak: 0.15, film: 0.62, filmTint: [0.115, 0.082, 0.052], tint: [0.20, 0.16, 0.115] });
+  const top = kit.wallWear({ ceiling: [-1.3, 2.5, -9.6, -5.7], level: 0.6, streak: 0.15, film: 0.62, filmTint: [0.060, 0.039, 0.021], tint: [0.11, 0.080, 0.050] });
   const floor = kit.floorWear({ x: [-1.3, 2.5], z: [-9.6, -5.7], dust: 0.35, scuff: 0.9 });
-  group.add(kit.floorBoards({ x: [-1.3, 2.5], z: [-9.6, -5.7], hex: 0x6f4a26, rough: 0.30, vary: 0.10 }), kit.wornWood({ x: [-1.3, 2.5], z: [-9.6, -5.7], light: 0x9a7650, scratches: 80, patches: [[0.25, -8.05, 0.26, 0.10, 0.6], [0.80, -7.70, 0.30, 0.09, 0.5], [1.55, -8.05, 0.35, 0.12, 0.6], [0.40, -7.45, 0.18, 0.07, 0.3]] }), wear.mesh, top.mesh, floor.mesh);
+  group.add(kit.floorBoards({ x: [-1.3, 2.5], z: [-9.6, -5.7], hex: 0x6f4a26, rough: 0.23, vary: 0.10 }), kit.wornWood({ x: [-1.3, 2.5], z: [-9.6, -5.7], light: 0x9a7650, scratches: 80, patches: [[0.25, -8.05, 0.26, 0.10, 0.6], [0.80, -7.70, 0.30, 0.09, 0.5], [1.55, -8.05, 0.35, 0.12, 0.6], [0.40, -7.45, 0.18, 0.07, 0.3]] }), wear.mesh, top.mesh, floor.mesh);
 
   /* ------------------------------------------------ 빛: 책상 스탠드 하나 */
   const bulbMat = kit.keep(new THREE.MeshBasicMaterial({ color: 0xffffff })), bulb = new THREE.Mesh(kit.lathe(kit.BULB, 20), bulbMat);
   bulb.position.set(...lampHead); bulb.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), new THREE.Vector3(...lampAim).normalize()); group.add(bulb);
-  const lamp = new THREE.PointLight(0xffe2c0, 2.6, 9, 1.2); lamp.castShadow = true; lamp.position.set(0.76, 1.04, -8.86); lamp.name = 'jihun_lamp';
-  const fill = new THREE.PointLight(0xffe0c0, 0.55, 6.5, 1.0); fill.position.set(0.70, 1.40, -7.35); fill.name = 'jihun_fill'; // 벽과 천에서 되돌아온 빛
+  const lamp = new THREE.PointLight(0xffe2c0, 2.6, 9, 1.2); lamp.castShadow = true; lamp.position.set(0.78, 1.06, -8.76); lamp.name = 'jihun_lamp';
+  const fill = new THREE.PointLight(0xffe8d0, 0.55, 6.5, 1.0); fill.position.set(1.05, 1.02, -7.55); fill.name = 'jihun_fill'; // 벽과 천에서 되돌아온 빛
   const gap = new THREE.PointLight(0xffe6cc, 0, 7, 1.0); gap.position.set(-1.95, 1.27, -7.81); gap.name = 'jihun_gap'; // 창 쪽에서 마루에 비치는 번들거림
-  lights.push(lamp, fill, gap); group.add(lamp, fill, gap);
+  const chink = new THREE.PointLight(0xffd9ae, 0, 0.75, 1.6); chink.position.set(WR.x, 1.50, WR.z + WR.d - 0.20); chink.name = 'jihun_chink'; // 숨어 있을 때 살 틈으로 들어온 빛이 옷에 닿는다
+  const pool = new THREE.PointLight(0xffe0b4, 0, 1.0, 1.4); pool.position.set(0.80, 1.05, -8.93); pool.name = 'jihun_pool'; // 갓 아래 책상에 고인 빛
+  lights.push(lamp, fill, gap, pool, chink); group.add(lamp, fill, gap, pool, chink);
   const halo = haloSprite(); halo.position.copy(bulb.position).addScaledVector(new THREE.Vector3(...lampAim).normalize(), 0.03); group.add(halo);
   function haloSprite() {
     const t = kit.canvasTexture(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,214,150,1)'); r.addColorStop(0.25, 'rgba(255,190,120,.32)'); r.addColorStop(1, 'rgba(255,170,90,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
     const s = new THREE.Sprite(kit.keep(new THREE.SpriteMaterial({ map: t, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, opacity: 0.5 }))); s.scale.setScalar(0.34); s.renderOrder = 6; return s;
   }
   // 녹음기의 빨간 불
-  const led = new THREE.Mesh(new THREE.SphereGeometry(0.0034, 10, 8), kit.keep(new THREE.MeshBasicMaterial({ color: 0xff2414 }))); led.position.set(1.270 + 0.018, DK.h + 0.0385, -8.800 - 0.008); group.add(led);
+  const led = new THREE.Mesh(new THREE.SphereGeometry(0.0034, 10, 8), kit.keep(new THREE.MeshBasicMaterial({ color: 0xff2414 }))); led.position.set(1.270 + 0.018, DK.h + 0.0432, -8.800 - 0.008); group.add(led);
 
   /* ------------------------------------------------ 회차와 움직임 */
   // [스탠드 세기, 색, 깜빡임, 되돌아온 빛, 벽 자국, 곰팡이, 옷장 문(왼쪽, 오른쪽), 커튼 틈의 빛]
   const STAGE = {
-    1: [1.00, 0xffe2c0, 0.00, 1.00, 1.00, 0.00, [0.72, 0.02], 0.7],
-    2: [0.92, 0xffddb8, 0.25, 0.90, 1.20, 0.12, [0.34, 0.02], 0.7],
-    3: [0.80, 0xf8d8b0, 0.45, 0.85, 1.50, 0.35, [0.05, 0.05], 0.7],
-    4: [0.72, 0xffcf9e, 0.70, 0.80, 1.80, 0.55, [1.55, 0.62], 0.7],
-    5: [0.46, 0xe0d0bc, 0.90, 0.70, 2.35, 0.90, [1.10, 0.90], 1.0],
+    1: [1.00, 0xffe2c0, 0.00, 1.00, 1.00, 0.00, [0.72, 0.02], 0.5],
+    2: [0.92, 0xffddb8, 0.25, 0.90, 1.20, 0.12, [0.34, 0.02], 0.5],
+    3: [0.80, 0xf8d8b0, 0.45, 0.85, 1.50, 0.35, [0.05, 0.05], 0.5],
+    4: [0.72, 0xffcf9e, 0.70, 0.80, 1.80, 0.55, [1.55, 0.62], 0.5],
+    5: [0.46, 0xe0d0bc, 0.90, 0.70, 2.35, 0.90, [1.10, 0.90], 0.75],
   };
   let loop = 1, stage = STAGE[1], time = 0, flick = 1, nextFlick = 4, burst = 0;
   const stops = [
@@ -298,12 +301,13 @@ export function createRoom(ctx) {
     let goal = 1; if (burst > 0) { burst -= dt; goal = calm ? 0.8 : Math.random() < 0.5 ? 0.25 : 0.95; }
     flick += (goal - flick)*Math.min(1, dt*(calm ? 3 : 30));
     const v = stage[0]*flick*(1 + 0.012*Math.sin(time*7.3) + 0.010*Math.sin(time*17.1));
-    lamp.intensity = LAMP*v; fill.intensity = FILL*stage[3]*(0.25 + 0.75*flick); halo.material.opacity = 0.55*v; bulbMat.color.setRGB(9.0*v, 5.6*v, 2.7*v);
+    lamp.intensity = LAMP*v; pool.intensity = POOL*v; fill.intensity = FILL*stage[3]*(0.25 + 0.75*flick); halo.material.opacity = 0.34*v; bulbMat.color.setRGB(9.0*v, 5.6*v, 2.7*v);
     led.visible = loop < 4 || (time % 1.1) < 0.62;
+    chink.intensity += ((hidden ? 0.040*v : 0) - chink.intensity)*Math.min(1, dt*2.5);
     if (motion.update(dt)) lamp.shadow.needsUpdate = true;
     if (mirror.update(dt)) lamp.shadow.needsUpdate = true;
   }
-  const LAMP = 1.22, FILL = 0.78;
+  const LAMP = 0.84, FILL = 0.98, POOL = 0.60;
 
   return {
     id: 'jihun', title: TITLE, group, colliders, interactables, lights, hideSpots, setLoop, update, mirror,

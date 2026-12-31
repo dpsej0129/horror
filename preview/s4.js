@@ -20,15 +20,19 @@ const query = new URLSearchParams(location.search);
 
 /* 숨는 곳 점검: 나오는 자리가 막히지 않았는지, 눈이 벽 속에 있지 않은지, 시선 앞이 트여 있는지 */
 function checkHideSpots(engine) {
-  const { THREE, shell } = engine, rows = [], p = new THREE.Vector3(), ray = new THREE.Ray(), hit = new THREE.Vector3();
+  const { THREE, shell } = engine, rows = [], p = new THREE.Vector3(), ray = new THREE.Ray(), hit = new THREE.Vector3(), caster = new THREE.Raycaster();
   for (const room of engine.rooms.values()) for (const s of room.hideSpots) {
     const bad = [], q = p.copy(s.exitPosition).setY(0).clone(); resolveCircle(q, 0.23, engine.world.boxes(), engine.world.segments());
     if (q.distanceTo(p) > 0.002) bad.push(`나오는 자리가 ${(q.distanceTo(p)*100).toFixed(0)}cm 겹침`);
     if (engine.roomAt(s.exitPosition.x, s.exitPosition.z) !== room.id || engine.roomAt(s.position.x, s.position.z) !== room.id) bad.push('방 밖에 있음');
     if (shell.solids.some((b) => b.distanceToPoint(s.position) < 0.05)) bad.push('눈이 벽에 붙음');
     ray.set(s.position, s.viewDirection.clone().normalize()); let near = Infinity;
-    for (const b of [...shell.solids, ...room.colliders.filter((c) => !c.containsPoint(s.position))]) if (ray.intersectBox(b, hit)) near = Math.min(near, hit.distanceTo(s.position));
+    for (const b of [...shell.solids, ...room.colliders.filter((c) => c.hideSpot !== s.id && !c.containsPoint(s.position))]) if (ray.intersectBox(b, hit)) near = Math.min(near, hit.distanceTo(s.position));
     if (near < 0.9) bad.push(`시선 앞 ${near.toFixed(2)}m 에 벽이나 가구`);
+    // 눈 둘레 7cm 안에 실제 물체의 면이 있는지 여러 방향으로 확인한다
+    room.group.updateMatrixWorld(true); const solids = []; room.group.traverseVisible((o) => { if (o.isMesh && o.name !== 'zone' && !/dust|beam|Wear/.test(o.name)) solids.push(o); });
+    let touch = Infinity; for (let k = 0; k < 26; k++) { const y = 1 - (k + 0.5)/13, r = Math.sqrt(1 - y*y), a = k*2.39996; caster.set(s.position, ray.direction.clone().set(Math.cos(a)*r, y, Math.sin(a)*r)); caster.near = 0; caster.far = 0.07; const h = caster.intersectObjects(solids, false)[0]; if (h) touch = Math.min(touch, h.distance); }
+    if (touch < Infinity) bad.push(`눈앞 ${(touch*100).toFixed(1)}cm 에 물체`);
     rows.push({ name: s.id, ok: !bad.length, detail: bad.join(', ') || `앞이 ${near.toFixed(1)}m 트임` });
   }
   return rows;

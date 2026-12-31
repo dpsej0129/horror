@@ -605,7 +605,7 @@ export function createKit(ctx, seed = 1) {
     o.add(rbox(w, k, d, 0.0008), 'matte', { at: [0, k/2, 0], color: c }); o.add(rbox(w, k, d, 0.0008), 'matte', { at: [0, t - k/2, 0], color: c });
     o.add(rbox(k*1.4, t, d, 0.0008), 'matte', { at: [-w/2 + k*0.7, t/2, 0], color: c.clone().multiplyScalar(0.8) });
     o.add(rbox(w - 0.008, t - k*2, d - 0.008, 0.0005), 'paper', { at: [-0.001, t/2, 0], color: 0xb9ac8e });
-    if (t > 0.018) o.add(rbox(k*1.5, t*0.55, d*0.34, 0.0003), 'matte', { at: [-w/2 + k*0.55, t/2, d*rnd.in(-0.2, 0.2)], color: c.clone().lerp(tone(0xa8946c), 0.40) });
+    if (t > 0.018) o.add(rbox(k*1.5, t*0.55, d*0.34, 0.0003), 'matte', { at: [-w/2 + k*0.55, t/2, d*rnd.in(-0.2, 0.2)], color: c.clone().lerp(tone(0x94866a), 0.30) });
   }
   const BOOKS = [0x4a4336, 0x5c4a35, 0x38423f, 0x5b2a23, 0x6b5a42, 0x2e3a48, 0x7a6b50, 0x44281f, 0x3d4a3a, 0x857a63];
   function bookPile(b, n, place, { w = 0.17, d = 0.235, colors = BOOKS } = {}) {
@@ -690,7 +690,7 @@ export function createKit(ctx, seed = 1) {
 
   // 살이 달린 옷장. 원점은 바닥 뒤 가운데, 폭 x, 앞은 +z.
   // 문은 따로 움직이는 두 개의 그룹으로 돌려준다: doors[k].set(각도 0~1)
-  function wardrobe(b, { w = 1.1, h = 2.12, d = 0.60, wood = 'woodRed', color = null, slat = 5, brass = true, visible = [-1, 1] }) {
+  function wardrobe(b, { w = 1.1, h = 2.12, d = 0.60, wood = 'woodRed', color = null, slat = 7, brass = true, visible = [-1, 1] }) {
     const T = 0.024, base = 0.285, y1 = h - 0.085, st = 0.065, W = w - 0.03;
     // 옆판: 틀 + 안으로 들어간 판
     for (const s of [-1, 1]) {
@@ -732,7 +732,7 @@ export function createKit(ctx, seed = 1) {
       rail(0.045, 0.09); rail(mid, 0.075); rail(dh - 0.040, 0.08);
       // 아래 칸은 도드라진 판, 위 칸은 세로 살 (안에서 밖이 보인다)
       const py0 = 0.09, py1 = mid - 0.0375, iw = dw - S*2; g.add(rbox(iw, py1 - py0, 0.010, 0.002), wood, { at: P(dw/2, (py0 + py1)/2, -0.002), color }); g.add(rbox(iw - 0.07, py1 - py0 - 0.07, 0.020, 0.008), wood, { at: P(dw/2, (py0 + py1)/2, 0), color });
-      const sy0 = mid + 0.036, sy1 = dh - 0.078, sw = iw/(slat*2 + 1)*1.02;
+      const sy0 = mid + 0.036, sy1 = dh - 0.078, sw = iw/(slat*2 + 1)*0.86;
       for (let k = 0; k < slat; k++) g.add(rbox(sw, sy1 - sy0, t*0.72, 0.003), wood, { at: P(S + iw*(k + 1)/(slat + 1), (sy0 + sy1)/2, 0), color });
       // 살 위쪽의 활 모양 머리
       const hd = new THREE.Shape(), ax0 = S - 0.002, ax1 = dw - S + 0.002, hh = 0.105; hd.moveTo(ax0, sy1 + 0.01); hd.lineTo(ax1, sy1 + 0.01); hd.lineTo(ax1, sy1 - hh);
@@ -740,7 +740,7 @@ export function createKit(ctx, seed = 1) {
       g.add(extrude(hd, 0.014, 0.003, 4), wood, { at: [0, 0, -0.007], scale: [-s, 1, 1], color });
       pull(g, P(dw - 0.030, mid + 0.13, t/2 + 0.001), false);
       for (const y of [0.16, mid + 0.04, dh - 0.15]) { g.add(cyl(0.0052, 0.0052, 0.075, 8), brass ? 'brass' : 'black', { at: P(-0.001, y, t/2) }); g.add(rbox(0.020, 0.075, 0.003, 0.001), brass ? 'brass' : 'black', { at: P(0.012, y, t/2 + 0.001) }); }
-      const leaf = g.build({ name: 'wardrobe_door' }); leaf.traverse((o) => { const c = o.geometry?.attributes.color, n = o.geometry?.attributes.normal; if (c) for (let i = 0; i < c.count; i++) if (n.getZ(i) < -0.6) c.setXYZ(i, c.getX(i)*0.20, c.getY(i)*0.20, c.getZ(i)*0.22); });
+      const leaf = g.build({ name: 'wardrobe_door' }); leaf.traverse((o) => { const c = o.geometry?.attributes.color, n = o.geometry?.attributes.normal; if (c) for (let i = 0; i < c.count; i++) if (n.getZ(i) < -0.6) c.setXYZ(i, c.getX(i)*0.30, c.getY(i)*0.30, c.getZ(i)*0.32); });
       const pivot = new THREE.Group(); pivot.position.set(s*(W/2 - 0.002), y0, d + t/2 - 0.004); pivot.add(leaf);
       doors.push({ side: s, pivot, angle: 0, want: 0, place(a) { this.angle = a; pivot.rotation.y = s*a; } }); // 양쪽 모두 밖(+z)으로 열린다
     }
@@ -848,14 +848,14 @@ export function createKit(ctx, seed = 1) {
   /* ---------------- 벽과 바닥에 덧입히는 낡은 자국 (골격의 벽은 건드리지 않는다) */
 
   // 벽: 뜯긴 벽지와 회벽, 흘러내린 물 자국. level 로 회차마다 심해진다
-  function wallWear({ walls, level = 1, streak = 1, tint = [0.42, 0.385, 0.315], film = 0, filmTint = [0.42, 0.352, 0.272], ceiling = null, relief = 1 }) {
-    const u = { uNoise: { value: materials.noise }, uLevel: { value: level }, uStreak: { value: streak }, uSeed: { value: seed*0.137 }, uTone: { value: V3(...tint) }, uFilm: { value: film }, uFlat: { value: ceiling ? 1 : 0 }, uFilmTone: { value: V3(...filmTint) }, uMold: { value: 0 }, uRelief: { value: relief } };
+  function wallWear({ walls, level = 1, streak = 1, tint = [0.42, 0.385, 0.315], film = 0, filmTint = [0.42, 0.352, 0.272], ceiling = null, relief = 1, chip = 0 }) {
+    const u = { uNoise: { value: materials.noise }, uLevel: { value: level }, uStreak: { value: streak }, uSeed: { value: seed*0.137 }, uTone: { value: V3(...tint) }, uFilm: { value: film }, uFlat: { value: ceiling ? 1 : 0 }, uFilmTone: { value: V3(...filmTint) }, uMold: { value: 0 }, uRelief: { value: relief }, uChip: { value: chip } };
     const m = keep(new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false, roughness: 0.95 }));
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, u);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <project_vertex>', '#include <project_vertex>\nvW = (modelMatrix*vec4(transformed, 1.0)).xyz;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', /* glsl */`#include <common>
-        varying vec3 vW; uniform sampler2D uNoise; uniform float uLevel, uStreak, uSeed, uMold, uFilm, uFlat, uRelief; uniform vec3 uTone, uFilmTone;
+        varying vec3 vW; uniform sampler2D uNoise; uniform float uLevel, uStreak, uSeed, uMold, uFilm, uFlat, uRelief, uChip; uniform vec3 uTone, uFilmTone;
         float peelField(vec2 p){
           float a = texture2D(uNoise, p*vec2(0.33, 0.21) + uSeed).r, b = texture2D(uNoise, p*vec2(1.10, 0.62) + uSeed*2.0).g, c = texture2D(uNoise, p*vec2(3.9, 2.6)).b, d = texture2D(uNoise, p*vec2(12.0, 9.0)).r;
           return a*0.50 + b*0.27 + c*0.15 + d*0.08;
@@ -873,11 +873,17 @@ export function createKit(ctx, seed = 1) {
           float dk = smoothstep(0.70 - ew, 0.70 + ew, l1), lt = smoothstep(0.71 - ew, 0.71 + ew, l2)*(1.0 - dk), rim = smoothstep(0.045, 0.0, abs(l1 - 0.695))*0.5 + smoothstep(0.035, 0.0, abs(l2 - 0.705))*0.4;
           float run = (smoothstep(0.54, 0.80, s1.g*0.55 + s2.r*0.45)*0.75 + smoothstep(0.60, 0.74, s3.g*0.5 + s2.b*0.5)*0.55)*smoothstep(0.25, 0.75, big.b)*uStreak*(0.45 + 0.55*smoothstep(0.1, 1.9, vW.y));
           float blot = smoothstep(0.55, 0.80, big.r*0.6 + n1.a*0.4)*uStreak*0.35;
-          float mold = smoothstep(0.60, 0.74, n1.g*0.45 + n2.r*0.30 + big.g*0.35 + 0.16*(1.0 - smoothstep(0.0, 0.9, vW.y)))*uMold;
-          vec3 base = uFilmTone*(0.86 + 0.20*n1.r)*(0.88 + 0.14*n2.b + 0.12*n3.b)*(0.82 + 0.36*big.g)*(1.0 - 0.20*dk + 0.10*lt)*(1.0 - 0.22*rim*n3.a*2.0);
+          float mold = smoothstep(0.58, 0.76, n1.g*0.33 + n2.r*0.30 + n3.a*0.20 + (n3.r - 0.5)*0.16 + big.g*0.27 + 0.16*(1.0 - smoothstep(0.0, 0.9, vW.y)))*uMold;
+          vec3 base = uFilmTone*(0.86 + 0.20*n1.r)*(0.88 + 0.14*n2.b + 0.12*n3.b)*mix(0.82 + 0.36*big.g, 0.98, uChip*0.65)*(1.0 - 0.20*dk + 0.10*lt)*(1.0 - 0.22*rim*n3.a*2.0);
           float layer = max(dk, lt)*0.30*uStreak, film = clamp(uFilm + layer, 0.0, 0.92), rb = clamp(max(run*0.50, blot*0.45), 0.0, 1.0);
           float al = rb + film*(1.0 - rb); vec3 c = mix(base, vec3(0.115, 0.085, 0.050), rb/max(al, 0.001));
           c = mix(c, vec3(0.012, 0.012, 0.010), step(0.001, mold)*mold); al = max(al, mold*0.88);
+          if (uChip > 0.0) { // 잔 들뜸과 세로로 갈라진 금: 어두운 틈과 그 옆의 밝은 모서리
+            vec2 cp = p*vec2(4.6, 1.7) + 0.23 + uSeed; float cn = (n3.b - 0.5)*0.34 + (n2.r - 0.5)*0.22, ca = texture2D(uNoise, cp).r + cn, cb = texture2D(uNoise, cp + vec2(0.020, -0.010)).r + cn, cw = fwidth(ca) + 0.012;
+            float where = smoothstep(0.40, 0.62, big.r*0.5 + n1.b*0.5), hole = smoothstep(0.70 - cw, 0.70 + cw, ca)*where, edge = smoothstep(0.70 - cw, 0.70 + cw, cb)*where*(1.0 - hole);
+            float crack = smoothstep(0.022, 0.0, abs(texture2D(uNoise, p*vec2(2.1, 0.46) + 0.61).g - 0.5 + (n3.r - 0.5)*0.05))*smoothstep(0.52, 0.66, n1.r*0.5 + big.b*0.5);
+            c *= 1.0 - uChip*(0.42*hole + 0.40*crack); c = mix(c, c*1.28 + 0.012, uChip*edge*0.75); c *= 1.0 + uChip*(n3.g - 0.5)*0.34;
+          }
           c = mix(c, c*1.35 + 0.02, lip*0.8*uRelief);
           c = mix(c, mix(plaster, vec3(0.09, 0.075, 0.055), shadow*0.55*uRelief), torn); al = mix(al, 0.93, torn);
           diffuseColor = vec4(c, al);
@@ -976,6 +982,8 @@ export function createKit(ctx, seed = 1) {
   // 그려지지 않는 조사 범위
   function zone(min, max) { const m = new THREE.Mesh(new THREE.BoxGeometry(max[0] - min[0], max[1] - min[1], max[2] - min[2]), ghostMat); m.position.set((min[0] + max[0])/2, (min[1] + max[1])/2, (min[2] + max[2])/2); m.name = 'zone'; return m; }
   const box = (min, max) => new THREE.Box3(V3(...min), V3(...max));
+  // 숨는 가구의 충돌 상자. 어느 숨는 곳의 몸통인지 적어 둔다
+  const owned = (id, min, max) => Object.assign(box(min, max), { hideSpot: id });
 
   /* ---------------- 옷장 문 움직임: 숨을 때 닫히고 나오면 원래대로 */
   function doorMotion(doors, idle) {
@@ -1001,7 +1009,7 @@ export function createKit(ctx, seed = 1) {
     THREE, rnd, detail, V3, rgb, tone, dye, timber, linen, mat, material, ownMaterial, keep, own, mats,
     facing, rbox, softBox, surface, weld, lathe, cyl, tube, extrude, loft, merge, geometry, batch, matrix, clothGeometry, crumple, cells, folds, heap, curtain, pillow, strap,
     canvasTexture, pageTexture, sheet, paperBall, book, bookPile, bookShelf, BOOKS, mug, pen, penCup, deskLamp, BULB, desk, wardrobe, hanging, backpack, trophy, outlet, powerStrip,
-    cobweb, wallWear, blinds, floorBoards, wornWood, floorWear, zone, box, doorMotion,
+    cobweb, wallWear, blinds, floorBoards, wornWood, floorWear, zone, box, owned, doorMotion,
     dispose(group) { group.traverse((o) => o.geometry?.dispose()); own.forEach((o) => o.dispose()); },
   };
 }
