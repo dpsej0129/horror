@@ -65,7 +65,7 @@ async function main() {
   const leaveView = () => {
     if (!view) return; cancelAnimationFrame(viewRaf); view = null; hint.hidden = true;
     const vm = engine.scene.getObjectByName('viewmodel'); if (vm) vm.visible = true;
-    engine.camera.rotation.z = 0; engine.resize(); player.toggleFlashlight(true); engine.start();
+    engine.camera.rotation.z = 0; engine.resize(); player.toggleFlashlight(true); player.ui.root.hidden = state.uiOpen; engine.start();
   };
   const enterView = (v) => {
     ensure(); leaveView(); view = v; engine.stop();
@@ -77,7 +77,7 @@ async function main() {
       viewRaf = requestAnimationFrame(loop); const dt = Math.min(0.05, (now - last)/1000); last = now;
       engine.step(dt); const c = engine.camera; c.fov = v.fov; c.updateProjectionMatrix();
       c.position.set(...v.pos); c.rotation.set(v.pitch*deg, v.yaw*deg, v.roll*deg, 'YXZ'); c.updateMatrixWorld(true);
-      const vm = engine.scene.getObjectByName('viewmodel'); if (vm) vm.visible = false;
+      const vm = engine.scene.getObjectByName('viewmodel'); if (vm) vm.visible = false; player.ui.root.hidden = true; // 손과 조사 안내를 치운다
       engine.render(dt);
     };
     viewRaf = requestAnimationFrame(loop); show(false); hint.hidden = false; hint.textContent = `${v.name} 비교 시점. 걸으려면 메뉴에서 방을 고른다`;

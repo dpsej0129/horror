@@ -18,7 +18,7 @@ export function createRoom(ctx) {
   const A = [0.215, 0.305, 0.236], B = [0.172, 0.252, 0.192];
   const wallTile = (opt) => kit.tile({ extra: 'diffuseColor.rgb *= 1.0 - 0.62*smoothstep(1.55, 2.35, kp.y + (k2.b - 0.5)*0.4)*smoothstep(4.9, 5.7, kp.x);', size: 0.12, a: A, b: B, crack: 0.20, gone: 0.0, streak: 0.22, low: 0.45, roughness: 0.17, ...opt });
   const tileN = wallTile({ crack: 0.55, patches: [[4.255, 1.495, 0.020, 0.034], [4.330, 1.010, 0.034, 0.036], [4.165, 0.830, 0.030, 0.032], [4.345, 0.605, 0.060, 0.045], [5.86, 0.79, 0.014, 0.020], [4.265, 1.640, 0.012, 0.016]] });
-  const tileE = wallTile({ a: A.map((v) => v*0.84), b: B.map((v) => v*0.84), patches: [[-6.30, 1.50, 0.026, 0.022], [-6.72, 1.23, 0.012, 0.016], [-7.30, 0.30, 0.014, 0.012]] }), tileW = wallTile({ a: A.map((v) => v*1.18), b: B.map((v) => v*1.18), patches: [[-7.52, 1.30, 0.020, 0.040], [-7.40, 0.42, 0.03, 0.03]] }), tileS = wallTile({ patches: [[5.95, 0.62, 0.05, 0.04]] });
+  const tileE = wallTile({ a: A.map((v) => v*0.80), b: B.map((v) => v*0.80), roughness: 0.11, patches: [[-6.30, 1.50, 0.026, 0.022], [-6.72, 1.23, 0.012, 0.016], [-7.30, 0.30, 0.014, 0.012]] }), tileW = wallTile({ a: A.map((v) => v*1.18), b: B.map((v) => v*1.18), patches: [[-7.52, 1.30, 0.020, 0.040], [-7.40, 0.42, 0.03, 0.03]] }), tileS = wallTile({ patches: [[5.95, 0.62, 0.05, 0.04]] });
   const uLamp = { value: 1 };
   const floorTile = kit.tile({ uniforms: { uLamp }, head: 'uniform float uLamp;', size: 0.05, a: [0.330, 0.440, 0.345], b: [0.255, 0.350, 0.275], grout: [0.066, 0.064, 0.047], gap: 0.0016, crack: 0.05, gone: 0.0, wet: 1, streak: 0, low: 0, roughness: 0.30,
     extra: /* glsl */`
