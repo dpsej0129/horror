@@ -36,12 +36,17 @@ export function createRoom(ctx) {
     for (const [t, h, y] of [[0.050, 0.022, 2.389], [0.036, 0.022, 2.368], [0.020, 0.026, 2.345]]) b.add(rbox(t, h, W, 0.004), 'woodDeep', { at: [WALL + t/2, y, (z0 + z1)/2] });
     // 들떠서 늘어진 벽지 조각과 오래된 테이프 자국
     kit.ownMaterial('flap', { roughness: 0.95, side: THREE.DoubleSide }, { stain: 0.5 }); kit.ownMaterial('old', { color: 0xffffff, transparent: true, opacity: 0.70, roughness: 0.6, side: THREE.DoubleSide, depthWrite: false });
-    // 천장 가까이에서 세모꼴로 벗겨져 앞으로 늘어진 벽지. 뒤로 어두운 회벽이 보인다
-    const tri = (y, zl, zr, zt, h, out) => {
-      b.add(kit.facing(kit.surface(8, 8, (u, v) => { const a = lerp(zl, zr, u), z = lerp(a, zt, v); return [WALL + 0.0046, y - v*h, z]; }), 1, 0, 0), 'flap', { color: 0x776d59 });
-      for (const [e, w] of [[zl, 0.30], [zr, 0.42]]) b.add(kit.facing(kit.surface(5, 12, (u, v) => { const edge = lerp(e, zt, v), k = Math.sin(Math.PI*Math.min(1, v*0.86 + 0.10)); return [WALL + 0.006 + out*u*k, y - v*h - 0.012*u*k, edge + (zt - e)*w*u*k*0.55]; }), 1, 0, 0), 'flap', { color: 0xc9c5ba });
-    };
-    tri(2.27, -10.79, -11.06, -10.95, 0.31, 0.060); tri(2.33, -13.00, -13.26, -13.04, 0.29, 0.075);
+    // 천장 가까이에서 세모꼴로 벗겨진 벽지. 양쪽 가장자리가 희게 말려 있다
+    const peel = (flip) => kit.canvasTexture(256, 256, (g, W, H) => {
+      g.clearRect(0, 0, W, H); if (flip) { g.translate(W, 0); g.scale(-1, 1); }
+      g.beginPath(); g.moveTo(26, 0); g.lineTo(214, 0); g.quadraticCurveTo(170, 96, 128, 214); g.quadraticCurveTo(70, 110, 26, 0); g.fillStyle = '#9a917b'; g.fill(); g.save(); g.clip();
+      for (let k = 0; k < 40; k++) { const x = (k*73 % 256), y = (k*131 % 230), r = 14 + k*17 % 40, q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, k % 2 ? 'rgba(84,72,52,.26)' : 'rgba(190,180,154,.26)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(x - r, y - r, r*2, r*2); }
+      g.filter = 'blur(6px)'; g.strokeStyle = 'rgba(40,32,20,.5)'; g.lineWidth = 16; g.beginPath(); g.moveTo(26, 0); g.quadraticCurveTo(70, 110, 128, 214); g.stroke(); g.restore(); g.filter = 'none';
+      const curl = (p, c0, c1) => { g.beginPath(); g.moveTo(...p[0]); g.quadraticCurveTo(...p[1], ...p[2]); g.quadraticCurveTo(...p[3], ...p[0]); const q = g.createLinearGradient(p[0][0], 0, p[2][0], 0); q.addColorStop(0, c0); q.addColorStop(1, c1); g.fillStyle = q; g.shadowColor = 'rgba(14,10,6,.8)'; g.shadowBlur = 9; g.shadowOffsetY = 5; g.fill(); g.shadowColor = 'transparent'; };
+      curl([[14, 0], [58, 118], [130, 226], [104, 92]], '#c9c4b6', '#efece4'); curl([[202, 62], [156, 118], [126, 226], [232, 150]], '#f2efe8', '#bdb7a8');
+    });
+    const tint1 = (q) => q.setAttribute('color', new THREE.BufferAttribute(new Float32Array(q.attributes.position.count*3).fill(1), 3)); // 재질이 정점색을 곱한다
+    for (const [y, z, w, h, f] of [[2.145, -10.93, 0.30, 0.34, 0], [2.19, -13.12, 0.34, 0.34, 1]]) { const m = new THREE.Mesh(tint1(new THREE.PlaneGeometry(w, h).rotateY(Math.PI/2)), kit.ownMaterial(`peelTop${f}`, { map: peel(f), color: rgb(1.7, 1.72, 1.78), transparent: true, depthWrite: false, roughness: 0.95 })); m.name = 'peel_top'; m.position.set(WALL + 0.0066, y, z); m.receiveShadow = true; group.add(m); }
     for (const [y, z, w, h, r] of [[1.80, -10.90, 0.44, 0.032, 0], [1.60, -10.93, 0.034, 0.24, 0], [1.47, -10.28, 0.15, 0.034, 0.7], [1.60, -13.17, 0.17, 0.042, 0], [2.00, -13.25, 0.20, 0.034, 0.75], [1.52, -11.13, 0.036, 0.13, 0]]) b.add(new THREE.PlaneGeometry(w, h).rotateY(Math.PI/2), 'old', { at: [WALL + 0.0056, y, z], rot: [r, 0, 0], color: 0xa58a55 });
     // 걸레받이 위로 뜯겨 드러난 회벽
     b.add(kit.facing(kit.surface(40, 8, (u, v) => { const z = -12.35 + 1.05*u, top = 0.10 + 0.17*util.smooth(0, 0.14, u)*util.smooth(1, 0.80, u)*(0.55 + 0.9*util.ridge3(z*7, 1, 3)); return [WALL + 0.0048, lerp(0.10, top, 1 - v), z]; }), 1, 0, 0), 'flap', { color: 0xc6c0b1 });
@@ -189,7 +194,7 @@ page(-0.38, -13.16, 1.2, 1); page(-0.20, -13.24, 1.9, 5); page(-0.06, -13.12, 1.
   const tape = new THREE.Group(); tape.name = 'police_tape'; group.add(tape);
   {
     kit.ownMaterial('tapeY', { color: 0xffffff, roughness: 0.62, side: THREE.DoubleSide }, { stain: 0.20, scale: 1.4 });
-    const X = 2.622, zA = -12.130, zB = -13.070, b = kit.batch(), YELLOW = 0x877d08;
+    const X = 2.622, zA = -12.130, zB = -13.070, b = kit.batch(), YELLOW = 0x7d7403;
     const strip = (bb, y0, y1, x, w, sag, tw, a = zA, c = zB) => bb.add(kit.facing(kit.surface(detail ? 48 : 20, 4, (u, v) => { const t = u, q = (v - 0.5)*w, k = tw*Math.sin(t*3.0 + y0*5) + 0.05*noise3(t*7, y0*3, 2), wr = 0.0035*util.ridge3(t*9 + v*2.0, v*1.5, y0*7); return [x + Math.sin(k)*q + wr + 0.004*Math.sin(t*6.28 + y0), y0 + (y1 - y0)*t - sag*4*t*(1 - t) - Math.cos(k)*q, a + (c - a)*t]; }), 1, 0, 0), 'tapeY', { color: YELLOW });
     strip(b, 1.510, 1.575, X, 0.050, 0.010, 0.22); strip(b, 1.365, 1.175, X + 0.006, 0.048, 0.006, 0.30); strip(b, 0.950, 1.075, X + 0.002, 0.048, 0.008, 0.25);
     tape.add(b.build({ name: 'tape' })); only.push([tape, [1]]);

@@ -28,9 +28,21 @@ export function createRoom(ctx) {
   const dirt = (k = 0.35, f = 5, seed = 0) => (x, y, z) => 1 - k*0.5 + k*fbm(x*f + seed, y*f, z*f - seed, 3);
 
   /* ---------------------------------------------------------------- 소파 (벽 쪽이 x=0, 가운데가 z=0) */
+  // 오래 앉아 닳은 겉감: 물체에 붙은 좌표로 큰 얼룩, 잔 얼룩, 가는 주름을 얹는다. 반복되는 무늬가 보이지 않는다
+  const worn = (m) => {
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uNoise = { value: materials.noise };
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOwn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOwn = position;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vOwn; uniform sampler2D uNoise;').replace('#include <color_fragment>', `#include <color_fragment>
+        { vec3 q = vOwn; float a = texture2D(uNoise, vec2(q.z*0.33 + q.x*0.21, q.y*0.47 + q.x*0.30)).r, b = texture2D(uNoise, vec2(q.z*1.1 - q.y*0.6, q.x*1.2 + q.y*1.3) + 0.37).g, c = texture2D(uNoise, vec2(q.z*3.7 + q.y*1.9, q.x*3.3 - q.y*3.1)).r;
+          float w = texture2D(uNoise, vec2(q.z*0.85 + q.y*0.35, q.y*1.25 + q.x*0.9) + 0.61).g, fold = 1.0 - smoothstep(0.0, 0.035, abs(w - 0.5)), lift = smoothstep(0.02, 0.05, w - 0.5)*(1.0 - smoothstep(0.05, 0.11, w - 0.5));
+          diffuseColor.rgb *= clamp(0.62 + 0.80*a, 0.55, 1.25)*clamp(0.70 + 0.62*b, 0.6, 1.25)*(0.86 + 0.28*c)*(1.0 - 0.30*fold)*(1.0 + 0.16*lift); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*vec3(0.70, 0.60, 0.47), smoothstep(0.56, 0.74, a*0.6 + b*0.4)*0.75); }`);
+    };
+    m.customProgramCacheKey = () => 's2-worn'; return m;
+  };
   const sofa = sub('sofa'), sofaBacks = [sub('backTwo', sofa), sub('backThree', sofa)], sofaTone = []; // 5회차에는 천의 누런 기를 뺀다
   {
-    const p = new Parts(), L = SOFA.length/2, cloth = tinted('upholstery', 1.66, 1.56, 1.42), AW = 0.115;
+    const p = new Parts(), L = SOFA.length/2, cloth = worn(tinted('upholstery', 2.12, 1.93, 1.68)), AW = 0.115;
     // 앞판과 뒤판
     p.add(cloth, rbox(0.78, 0.25, L*2 - 0.36, 0.02), { p: [0.51, 0.155, 0], c: (x, y) => 0.62 + 0.55*smooth(-0.13, 0.1, y) });
     p.add(cloth, tube([[0.905, 0.252, -L + 0.2], [0.907, 0.250, 0], [0.905, 0.252, L - 0.2]], 0.006), { c: 0.55 });
@@ -76,7 +88,7 @@ export function createRoom(ctx) {
       for (const e of [-1, 1]) p.add(cloth, tube([[0.953, 0.352 + e*0.066, s*0.455 - 0.43], [0.964, 0.350 + e*0.070, s*0.455 - 0.2], [0.966, 0.349 + e*0.071, s*0.455 + 0.2], [0.953, 0.352 + e*0.066, s*0.455 + 0.43]], 0.0045, { radial: 5 }), { c: 0.5 });
     }
     // 방석 두 개
-    const cushionCloth = tinted('upholstery', 1.62, 1.56, 1.44);
+    const cushionCloth = worn(tinted('upholstery', 2.08, 1.93, 1.70));
     const pillow = (seed) => cushion(0.45, 0.17, 0.45, { r: 0.02, n: [18, 6, 18], puff: [0, 0, 0], pinch: 0.09, wrinkle: 0.010, seed });
     const pc = (x, y, z) => (0.96 - 0.35*smooth(0.17, 0.225, Math.max(Math.abs(x), Math.abs(z))))*(0.84 + 0.36*fbm(x*6, y*6, z*6, 3));
     p.add(cushionCloth, pillow(3), { p: [0.53, 0.560, 0.70], r: [-0.62, -0.55, 0.0], order: 'YXZ', c: pc });
@@ -265,7 +277,7 @@ export function createRoom(ctx) {
     vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix*vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }',
     fragmentShader: `varying vec3 vW; uniform vec3 uAt, uUp; uniform float uK;
       void main(){ vec3 d = vW - uAt; float l = length(d), c = dot(d/l, uUp); float up = smoothstep(0.60, 0.93, c), down = smoothstep(0.46, 0.86, -c);
-        float g = (1.9*up/(0.62 + 0.70*l*l) + 1.7*down/(0.34 + 1.9*l*l))*uK; gl_FragColor = vec4(vec3(1.0, 0.90, 0.72)*g, 1.0); }` })); cone.name = 'lampCone';
+        float g = (vW.z < -5.48 ? 0.45 : 1.0)*(1.9*up/(0.62 + 0.70*l*l) + 1.7*down/(0.34 + 1.9*l*l))*uK; gl_FragColor = vec4(vec3(1.0, 0.90, 0.72)*g, 1.0); }` })); cone.name = 'lampCone';
   { const g = sub('lampCones'), quad = (geo, p, r = [0, 0, 0]) => { const m = new THREE.Mesh(geo, cone); m.position.set(...p); m.rotation.set(...r); m.renderOrder = 4; g.add(m); };
     quad(new THREE.PlaneGeometry(2.7, 2.3), [0.0065, 1.17, -4.15], [0, Math.PI/2, 0]); quad(new THREE.PlaneGeometry(2.58, 2.3), [1.30, 1.17, -5.493]); quad(new THREE.PlaneGeometry(2.6, 2.7), [1.31, 2.393, -4.14], [Math.PI/2, 0, 0]); }
   // 갓을 통과해 퍼지는 빛(그림자 있음)과, 앞쪽을 받쳐 주는 빛
@@ -379,13 +391,13 @@ export function createRoom(ctx) {
   { const m = new THREE.Mesh(new THREE.PlaneGeometry(6, 5.5).rotateX(-Math.PI/2), kit.grime()); m.position.set(3, 0.0012, -2.75); m.receiveShadow = true; m.renderOrder = -1; floor.add(m); }
   const slippers = sub('slippers', floor);
   {
-    const p = new Parts(), r = random(12), soleMat = phys({ color: 0xa8987a, roughness: 0.85 }), strapMat = phys({ color: 0x6e6a62, roughness: 0.8, side: THREE.DoubleSide });
+    const p = new Parts(), r = random(12), soleMat = phys({ color: 0xb8a88a, roughness: 0.85 }), strapMat = phys({ color: 0x8a857a, roughness: 0.8, side: THREE.DoubleSide });
     for (const [x, z, a, k] of [[2.70, -1.98, 1.92, 0], [2.86, -2.24, 1.10, 1]]) { // 슬리퍼
       const M = new THREE.Matrix4().compose(V(x, 0, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, a, 0)), V(1, 1, 1));
       const s = new THREE.Shape(); s.moveTo(-0.036, 0.125); s.bezierCurveTo(-0.048, 0.03, -0.034, -0.05, -0.040, -0.09); s.bezierCurveTo(-0.044, -0.150, 0.046, -0.150, 0.042, -0.085); s.bezierCurveTo(0.040, -0.03, 0.060, 0.05, 0.046, 0.115); s.bezierCurveTo(0.036, 0.158, -0.026, 0.160, -0.036, 0.125);
       const sole = extrude(s, 0.022, { bevel: 0.005 }); sole.rotateX(-Math.PI/2); const SP = sole.attributes.position; for (let i = 0; i < SP.count; i++) SP.setY(i, SP.getY(i) + 0.011 + 0.05*Math.max(0, -SP.getZ(i) - 0.06)**1.5); kit.smoothNormals(sole, 0.9);
       p.add(soleMat, sole, { m: M, c: (X, Y, Z) => (Y > 0.018 ? 0.85 : 0.5)*(1 - 0.35*smooth(0.05, 0.0, Math.hypot(X, (Z - 0.08)*0.8))) });
-      const st = new THREE.PlaneGeometry(1, 0.135, 16, 8), Q = st.attributes.position; for (let i = 0; i < Q.count; i++) { const u = Q.getX(i)*2, v = Q.getY(i); const b = 0.060 + 0.012*(v/0.115); Q.setXYZ(i, Math.sin(u*1.35)*b, 0.012 + Math.max(0, Math.cos(u*1.35))*0.060*(1 - 0.35*(v/0.115 + 0.5)) + 0.002*noise(u*4, v*50, k), -0.062 - v); } kit.smoothNormals(st);
+      const st = new THREE.PlaneGeometry(1, 0.105, 16, 8), Q = st.attributes.position; for (let i = 0; i < Q.count; i++) { const u = Q.getX(i)*2, v = Q.getY(i); const b = 0.060 + 0.012*(v/0.115); Q.setXYZ(i, Math.sin(u*1.35)*b, 0.012 + Math.max(0, Math.cos(u*1.35))*0.060*(1 - 0.35*(v/0.115 + 0.5)) + 0.002*noise(u*4, v*50, k), -0.040 - v); } kit.smoothNormals(st);
       p.add(strapMat, st, { m: M, c: (x, y, z) => 0.8 + 0.4*fbm(x*40, y*40, z*12, 3) });
     }
     p.build(slippers);
@@ -465,7 +477,10 @@ export function createRoom(ctx) {
     room: [boxOf(0, 0, -4.86, 0.52, SH, -4.17), boxOf(TV.x - 0.64, 0, -5.5, TV.x + 0.64, 1.05, TV.z + 0.25), boxOf(4.05, 0, -5.4, 4.36, 0.2, -4.98)],
     fan: boxOf(0.20, 0, -1.67, 0.56, 0.72, -1.33),
   };
-  const furniture = (x, z, tx, tz, half) => [boxOf(x, 0, z - half, x + 0.95, 0.70, z + half), boxOf(tx - TW/2 + 0.02, 0, tz - TL/2 + 0.02, tx + TW/2 - 0.02, TH, tz + TL/2 - 0.02)];
+  const furniture = (x, z, tx, tz, half, turn) => { // 비스듬한 탁자는 길이 방향으로 셋으로 나눠 막는다
+    const out = [boxOf(x, 0, z - half, x + 0.95, 0.70, z + half)], n = turn ? 3 : 1, c = Math.cos(turn), s = Math.sin(turn), hz = TL/2/n - 0.01, hx = TW/2 - 0.02, ex = c*hx + Math.abs(s)*hz, ez = Math.abs(s)*hx*0.5 + c*hz;
+    for (let k = 0; k < n; k++) { const o = (k - (n - 1)/2)*TL/n; out.push(boxOf(tx + s*o - ex, 0, tz + c*o - ez, tx + s*o + ex, TH, tz + c*o + ez)); } return out;
+  };
 
   const sitTarget = new THREE.Mesh(new THREE.BoxGeometry(0.60, 0.24, 1.0), kit.track(new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }))); // 앉을 자리(보이지 않음)
   sitTarget.position.set(SEAT.x, 0.46, SEAT.z); group.add(sitTarget); sitTarget.name = 'seat';
@@ -481,10 +496,10 @@ export function createRoom(ctx) {
   function setLoop(n) {
     n = clamp(Math.round(n) || 1, 1, 5); L = LOOPS[n]; const last = n === 5, was = current; current = n;
     // 가구 위치: 5회차에는 늘어난 쪽의 남쪽 끝으로 옮긴다
-    const S = last ? STRETCH.sofa : SOFA, tx = last ? STRETCH.table.x : 1.97, tz = last ? STRETCH.table.z : -2.55;
-    sofa.position.set(S.x, 0, S.z); sofa.scale.set(last ? 0.86 : 1, 1, last ? 1.10 : 1); sofaBacks.forEach((g, k) => { g.visible = (k === 1) === last; }); table.position.set(tx, 0, tz); table.scale.x = last ? 0.84 : 1; table.rotation.y = last ? 0 : n === 4 ? 0.30 : 0.20;
+    const S = last ? STRETCH.sofa : SOFA, tx = last ? STRETCH.table.x : 2.10, tz = last ? STRETCH.table.z : -2.26;
+    sofa.position.set(S.x, 0, S.z); sofa.scale.set(last ? 0.86 : 1, 1, last ? 1.10 : 1); sofaBacks.forEach((g, k) => { g.visible = (k === 1) === last; }); table.position.set(tx, 0, tz); table.scale.x = last ? 0.84 : 1; table.rotation.y = last ? 0 : n === 4 ? -0.36 : -0.30;
     for (const g of [side, wall, tv, fan, curtains, ceilingLamp, floor, ruinWalls]) g.visible = !last;
-    for (const [m, c] of sofaTone) { m.color.copy(c); if (last) { const k = m.name === 'throw' ? 1.45 : 1; m.color.r *= 0.60*k; m.color.g *= 0.64*k; m.color.b *= 0.83*k; } }
+    for (const [m, c] of sofaTone) { m.color.copy(c); if (last) { const k = m.name === 'throw' ? 1.55 : 1.18; m.color.r *= 0.60*k; m.color.g *= 0.64*k; m.color.b *= 0.83*k; } }
     for (const [m, c] of tableTone) { m.color.copy(c); if (last) { m.color.r *= 0.84; m.color.g *= 1.02; m.color.b *= 1.06; } }
     photo.visible = L.photo !== null; const fallen = L.photo === 'floor'; // 4회차에는 떨어져 바닥에 있다
     if (fallen) { photo.position.set(1.52, 0.012, -4.72); photo.rotation.set(-Math.PI/2 + 0.02, 0.42, 0); } else { photo.position.set(0.004, 1.63, -3.26); photo.rotation.set(0, Math.PI/2, L.photo ?? 0); } slippers.visible = n < 4;
@@ -502,7 +517,7 @@ export function createRoom(ctx) {
     if (stretch) for (const l of stretch.lights) { l.visible = last; }
     openShell(last);
     // 충돌 상자는 엔진이 이 배열을 그대로 보고 있으므로 안에서 바꾼다
-    colliders.length = 0; colliders.push(...furniture(S.x, S.z, tx, tz, last ? 1.21 : 1.10)); if (last) colliders.push(...stretch.colliders); else { colliders.push(...solid.room); if (n < 3) colliders.push(solid.fan); }
+    colliders.length = 0; colliders.push(...furniture(S.x, S.z, tx, tz, last ? 1.21 : 1.10, table.rotation.y)); if (last) colliders.push(...stretch.colliders); else { colliders.push(...solid.room); if (n < 3) colliders.push(solid.fan); }
     const at = state.player.position; // 사라지는 공간이나 새 벽 속에 남지 않게 한다
     if (engine?.player && ((was === 5 && !last && at.z > -0.25) || (last && at.z > -5.5 && at.z < 0.3 && (at.x > STRETCH.x[1] - 0.3 || at.x > 0 && at.x < STRETCH.x[0] + 0.3)))) engine.player.teleport(3.4, -0.75, engine.player.yaw);
     if (!last) state.flags && (seen = state.hasClue?.('sofa_view') ?? false);

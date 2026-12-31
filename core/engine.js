@@ -230,6 +230,8 @@ export async function createEngine({
   const stops = [];
 
   /* 크기와 품질 */
+  let widen = 0; // 옷장처럼 좁은 곳에서 더하는 화각(도)
+  function setWiden(v) { if (Math.abs(v - widen) < 0.02 && v !== 0 || v === widen) return; widen = v; applySize(); }
   function applySize(force = false) {
     const w = Math.max(1, container.clientWidth), h = Math.max(1, container.clientHeight);
     let dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -238,7 +240,7 @@ export async function createEngine({
     if (force || pw !== width || ph !== height) { width = pw; height = ph; renderer.setPixelRatio(1); renderer.setSize(pw, ph, false); }
     camera.aspect = w/h;
     // 세로 화면에서는 세로 화각을 넓혀 가로 시야를 확보한다
-    const minH = THREE.MathUtils.degToRad(58), f = THREE.MathUtils.degToRad(state.settings.fov);
+    const minH = THREE.MathUtils.degToRad(58), f = THREE.MathUtils.degToRad(state.settings.fov + widen);
     camera.fov = THREE.MathUtils.radToDeg(Math.min(THREE.MathUtils.degToRad(92), Math.max(f, 2*Math.atan(Math.tan(minH/2)/camera.aspect))));
     camera.updateProjectionMatrix();
     postfx.setSize(pw, ph, scaler.scale);
@@ -483,7 +485,7 @@ export async function createEngine({
     colliders: extraBoxes,
     // 움직이는 물체가 방 조명에 그림자를 드리워야 할 때 그 프레임마다 부른다
     invalidateShadows() { pool.dirty = true; },
-    behaviors, setDebug, step, render, resize: () => applySize(true),
+    behaviors, setDebug, step, render, setWiden, resize: () => applySize(true),
     start() { if (running) return; running = true; last = 0; raf = requestAnimationFrame(frame); },
     stop() { running = false; cancelAnimationFrame(raf); player.releaseInput(); },
     dispose() {

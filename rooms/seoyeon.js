@@ -47,9 +47,9 @@ export function createRoom(ctx) {
     const CU = 8, CV = 4.2, cell = (t, n) => Math.abs((((t*n) % 1) + 1) % 1 - 0.5)*2, puff = (u, v) => {
       const a = 1 - cell(u, CU), c = 1 - cell(v, CV), e = Math.min(1, 40*Math.min(u, 1 - u, v, 1 - v)), f = (t) => (1 - (1 - Math.min(1, t))**(detail ? 4 : 2.2)), h = Math.min(f(a*1.15), f(c*1.15)), near = Math.exp(-Math.min(a, c)/0.32)*util.smooth(0, 0.10, Math.min(a, c));
       const t = a < c ? v*CV : u*CU, w = util.ridge3(t*5.5, Math.floor(u*CU)*3.1 + Math.floor(v*CV)*7.7, Math.min(a, c)*1.4) - 0.5;
-      return e*(0.021*h**0.6 + 0.0150*near*w + 0.007*noise3(u*19, v*17, 5)*h + 0.010*(util.ridge3(u*9 + v*5, v*8 - u*4, 12) - 0.5)*h); };
-    const seam = (u, v) => { const a = 1 - cell(u, CU), c = 1 - cell(v, CV); return detail ? 0.34 + 0.66*util.smooth(0.01, 0.055, Math.min(a, c)) : 0.40 + 0.60*util.smooth(0.04, 0.26, Math.min(a, c)); }; // 낮은 품질은 꼭짓점이 성겨서 선을 넓게 잡는다
-    const b = kit.batch(); b.add(kit.clothGeometry(cloth, { k: detail ? 5 : 4, puff, color: seam }), 'quilt', { color: 0x8f908d });
+      return e*(0.0125*h**0.6 + 0.0105*near*w + 0.006*noise3(u*19, v*17, 5)*h + 0.010*(util.ridge3(u*9 + v*5, v*8 - u*4, 12) - 0.5)*h); };
+    const seam = (u, v) => { const a = 1 - cell(u, CU), c = 1 - cell(v, CV); return detail ? 0.50 + 0.50*util.smooth(0.01, 0.05, Math.min(a, c)) : 0.40 + 0.60*util.smooth(0.04, 0.26, Math.min(a, c)); }; // 낮은 품질은 꼭짓점이 성겨서 선을 넓게 잡는다
+    const b = kit.batch(); b.add(kit.clothGeometry(cloth, { k: detail ? 5 : 4, puff, color: seam }), 'quilt', { color: 0x9d9d98 });
     // 머리맡에서 접어 젖힌 자락
     const fold = new Cloth({ nu: kit.cells(16), nv, w: 0.42, h: W*0.93, solids: [...solids.slice(0, 4), SOLID.terrain((x, z) => (z > z0 + 0.05 && z < z1 - 0.07 && x > x0 ? top + 0.052 : -1))], friction: 0.8, bend: 0.30, gap: 0.016, place: (u, v) => [6.94 + u*0.40 + 0.05*v, top + 0.13 + 0.03*noise3(u*3, v*5, 4), z0 + 0.04 + v*W*0.91] });
     fold.run(detail ? 70 : 44, 6); b.add(kit.clothGeometry(fold, { k: 3, puff: (u, v) => 0.018*Math.min(1, 12*Math.min(u, 1 - u))**0.5 + 0.010*(util.ridge3(v*13, u*3, 6) - 0.5) }), 'quilt', { color: 0x8d8e8c });
@@ -187,7 +187,7 @@ for (const [x, z, r, k, w, h, c] of [[5.70, -13.72, 0.5, 4, 0.21, 0.29, 0.02], [
   }
 
   /* ------------------------------------------------ 숨는 곳 */
-  hideSpots.push({ id: 'hide_seoyeon_wardrobe', type: 'wardrobe', position: new THREE.Vector3(WR.x, 1.45, WR.z - 0.17), exitPosition: new THREE.Vector3(6.50, 0, -11.62), viewDirection: new THREE.Vector3(-0.28, -0.12, -1).normalize() });
+  hideSpots.push({ id: 'hide_seoyeon_wardrobe', type: 'wardrobe', position: new THREE.Vector3(WR.x, 1.52, WR.z - 0.10), exitPosition: new THREE.Vector3(6.50, 0, -11.62), viewDirection: new THREE.Vector3(-0.28, -0.12, -1).normalize() });
   const hz = zone([WR.x - WR.w/2, 0.45, front - 0.03], [WR.x + WR.w/2, 1.85, front + 0.05]); group.add(hz);
   interactables.push({ id: 'hide_seoyeon_wardrobe', label: '옷장에 숨기', type: 'hide', radius: 1.4, object: hz });
 
@@ -246,7 +246,7 @@ for (const [x, z, r, k, w, h, c] of [[5.70, -13.72, 0.5, 4, 0.21, 0.29, 0.02], [
     1: [1.00, 1.00, 1.00, 0xb0cbe8, 0.70, 0.00, [0.015, 0.03]], 2: [0.90, 0.92, 0.95, 0xb0cbe8, 0.85, 0.10, [0.015, 0.16]], 3: [1.05, 1.00, 1.15, 0xb4cce6, 0.95, 0.25, [0.03, 0.03]],
     4: [0.80, 0.80, 0.90, 0x93bdf0, 1.25, 0.50, [0.95, 0.28]], 5: [1.35, 0.60, 1.70, 0x8ab8f4, 1.60, 0.85, [0.55, 1.30]],
   };
-  const M0 = 22, S0 = 1.08, B0 = 0.095, W0 = 1.05, PATCH = 9.0;
+  const M0 = 24, S0 = 1.32, B0 = 0.095, W0 = 1.05, PATCH = 9.0;
   let stage = STAGE[1], hidden = false, time = 0, casts = true, solo = 1;
   const stops = [events.on('player:hide', ({ id }) => { hidden = id === 'hide_seoyeon_wardrobe'; if (hidden) motion.enter(); }), events.on('player:unhide', () => { if (hidden) { hidden = false; motion.leave(); } })];
   function setLoop(n) {

@@ -227,7 +227,7 @@ export function createStretch(ctx, kit) {
   for (let k = 0; k < (kit.low ? 12 : 30); k++) { const z = c.range(-4.5, 9.4), red = smooth(2.4, -3.2, z); cards.push({ p: [c.range(0.5, 3.7), 0.0, z], w: c.range(2.2, 3.8), h: c.range(0.45, 0.95) + 0.35*red, a: c.range(0.6, 1.1), v: c.range(0.02, 0.05), color: new THREE.Color().setRGB(1, 1 - 0.80*red, 1 - 0.82*red).multiplyScalar(1 - 0.45*red) }); }
   for (const [x, z, w, h, a] of [[3.6, 10.0, 1.3, 0.6, 1.3], [3.5, 9.4, 1.5, 0.95, 1.6], [3.7, 8.7, 1.6, 1.1, 1.5], [3.1, 8.9, 1.8, 0.7, 1.3], [2.4, 7.9, 2.4, 0.6, 1.2], [-0.4, 8.4, 1.8, 0.7, 1.0], [0.8, 7.2, 2.2, 0.6, 1.1]]) cards.push({ p: [x, 0, z], w, h, a, v: 0.04 });
   for (const q of cards) q.p[0] += SHIFT; // 안개는 월드 좌표를 그대로 쓴다
-  const mist = kit.mist(cards, { color: 0x5f727d, opacity: 0.30 }); group.add(mist);
+  const mist = kit.mist(cards, { color: 0x5f727d, opacity: 0.23 }); group.add(mist);
   // 복도 입구를 메우는 붉은 기운
   const redGlow = kit.glow(0xff3020, 2.4, 0.04); redGlow.position.set(2.1, 1.35, -5.2); group.add(redGlow);
 

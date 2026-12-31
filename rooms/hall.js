@@ -38,14 +38,14 @@ export function createRoom(ctx) {
 
   /* 바랜 벽지: 무늬가 희미해지도록 누런 막을 얹는다. 현관 쪽으로 갈수록 더 바랬다 */
   {
-    const old = (opacity) => { const m = kit.track(new THREE.MeshStandardMaterial({ color: 0x6d6248, roughness: 0.95, transparent: true, opacity, depthWrite: false })); m.name = 'fadedPaper'; return m; }, near = old(0.34), far = old(0.60), fade = sub('faded');
+    const old = (opacity) => { const m = kit.track(new THREE.MeshStandardMaterial({ color: 0x857a5e, roughness: 0.95, transparent: true, opacity, depthWrite: false })); m.name = 'fadedPaper'; return m; }, near = old(0.34), far = old(0.60), fade = sub('faded');
     for (const [list, x, n] of [[west, X[0], 1], [east, X[1], -1]]) { const add = (a, b, y0, y1) => { const o = new THREE.Mesh(kit.wallQuad('x', x, n, a, b, y0, y1, 0.0018), b < -12 ? far : near); o.receiveShadow = true; fade.add(o); }; for (const [a, b] of list) add(a, b, 0.10, 2.35); for (const d of n > 0 ? WEST : EAST) add(d - CASE, d + CASE, 2.145, 2.35); }
   }
 
   /* 바닥: 묵은 때, 떨어진 칠 조각, 종이 */
   const floor = sub('floorItems');
   {
-    const g = new THREE.PlaneGeometry(X[1] - X[0], Z[1] - Z[0]); g.rotateX(-Math.PI/2); const m = new THREE.Mesh(g, kit.grime({ color: 0x1f0f08, opacity: 0.42 })); m.position.set((X[0] + X[1])/2, 0.0012, (Z[0] + Z[1])/2); m.receiveShadow = true; m.renderOrder = -1; floor.add(m);
+    const g = new THREE.PlaneGeometry(X[1] - X[0], Z[1] - Z[0]); g.rotateX(-Math.PI/2); const m = new THREE.Mesh(g, kit.grime({ color: 0x1f0f08, opacity: 0.20 })); m.position.set((X[0] + X[1])/2, 0.0012, (Z[0] + Z[1])/2); m.receiveShadow = true; m.renderOrder = -1; floor.add(m);
     const p = new Parts(), r = random(71), chip = kit.phys({ color: 0x9a9280, roughness: 0.9 });
     for (let k = 0; k < (kit.low ? 130 : 300); k++) {
       const side = r(), x = side < 0.38 ? X[0] + r()**2*0.5 : side < 0.76 ? X[1] - r()**2*0.5 : r.range(X[0], X[1]), z = r.range(Z[0] + 0.1, Z[1] - 0.05), s = 0.0025 + r()**4*0.018;

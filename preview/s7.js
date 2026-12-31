@@ -52,7 +52,7 @@ async function main() {
   }
   // 옷장에서 볼 때 귀신이 서는 자리: 옷장이 바라보는 쪽, 조금 오른쪽
   function ghostSpot(s) {
-    const f = new THREE.Vector3().copy(s.viewDirection).setY(0).normalize(), side = new THREE.Vector3(-f.z, 0, f.x), p = s.position.clone().addScaledVector(f, 2.7).addScaledVector(side, 0.66);
+    const f = new THREE.Vector3().copy(s.viewDirection).setY(0).normalize(), side = new THREE.Vector3(-f.z, 0, f.x), p = s.position.clone().addScaledVector(f, 2.6).addScaledVector(side, 0.76);
     return { position: { x: p.x, z: p.z }, lookAt: s.position };
   }
   function step(dt) {

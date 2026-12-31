@@ -99,7 +99,7 @@ export function createRoom(ctx) {
       color: /* glsl */`
         float pw = 0.071, pi = floor(kp.z/pw), pf = fract(kp.z/pw), ph = fract(sin(pi*127.1)*43758.55), pu = kp.x/(1.05 + 0.5*ph) + ph*7.3, pj = floor(pu), pd = min(pf, 1.0 - pf)*pw, pe = min(fract(pu), 1.0 - fract(pu))*1.2, hh = fract(sin(dot(vec2(pi, pj), vec2(12.99, 78.23)))*43758.55), fz = fwidth(kp.z);
         float grn = texture2D(uKNoise, vec2(kp.x*0.9 + hh*7.0, kp.z*17.0)).r*0.5 + texture2D(uKNoise, vec2(kp.x*2.3 + hh*3.0, kp.z*41.0)).g*0.3 + k4.b*0.2;
-        vec3 wood = mix(0.52, 1.0, smoothstep(-2.7, -1.9, kp.x))*mix(vec3(0.150, 0.082, 0.046), vec3(0.262, 0.150, 0.084), hh*0.55 + grn*0.55)*(0.72 + 0.5*grn);
+        vec3 wood = mix(0.52, 1.0, smoothstep(-2.7, -1.9, kp.x))*mix(vec3(0.136, 0.083, 0.048), vec3(0.236, 0.150, 0.088), hh*0.55 + grn*0.55)*(0.72 + 0.5*grn);
         float wearF = smoothstep(0.42, 0.64, k1.r*0.45 + k2.g*0.35 + k3.b*0.20), scuff = smoothstep(0.57, 0.66, texture2D(uKNoise, vec2(kp.x*3.1 + hh*5.0, kp.z*27.0)).g*0.40 + k3.a*0.30 + k4.r*0.30)*wearF;
         wood = mix(wood, vec3(0.44, 0.35, 0.24)*(0.6 + 0.8*k4.g), scuff*0.42); { float sc2 = smoothstep(0.52, 0.70, texture2D(uKNoise, vec2(kp.x*11.0, kp.z*57.0)).r*0.45 + k4.b*0.30 + k3.g*0.25)*smoothstep(0.44, 0.60, k2.a*0.6 + k3.r*0.4); wood = mix(wood, vec3(0.40, 0.31, 0.21), sc2*0.30); wood = mix(wood, vec3(0.120, 0.108, 0.082), 0.34*smoothstep(0.48, 0.66, k1.a*0.4 + k2.g*0.35 + k3.a*0.25)); } wood *= mix(0.78, 1.02, wearF)*(1.0 - 0.28*smoothstep(0.52, 0.72, k1.b*0.6 + k2.a*0.4 + uAge*0.12));
         float gap = (1.0 - smoothstep(0.0007, 0.0020 + fz, pd))*min(1.0, 0.004/max(fz, 0.004)), butt = 1.0 - smoothstep(0.0008, 0.0030 + fz, pe); diffuseColor.rgb = mix(wood*1.78, vec3(0.012, 0.007, 0.005), max(gap*(0.45 + 0.75*k3.g), butt)*0.40);
@@ -380,7 +380,7 @@ export function createRoom(ctx) {
   }
   { // 열린 냉장실 문. 경첩은 북쪽
     const b = kit.batch(), sb = kit.batch(), h = F.split - 0.085, y = 0.080 + h/2; lower.position.set(F.x1 + 0.004, 0, F.z0 + 0.004);
-    b.add(enamel, rbox(0.058, h, FW, { r: 0.013, s: 3, band: 0.06 }), { p: [0.031, y, FW/2], c: [0.69, 0.59, 0.43] });
+    b.add(enamel, rbox(0.058, h, FW, { r: 0.013, s: 3, band: 0.06 }), { p: [0.031, y, FW/2], c: [0.74, 0.69, 0.55] });
     b.add(liner, rbox(0.012, h - 0.05, FW - 0.05, { r: 0.004 }), { p: [-0.002, y, FW/2], c: 0.95 }); for (const yy of [0.86, 0.60, 0.30]) { b.add(liner, rbox(0.085, 0.010, FW - 0.10, { r: 0.003 }), { p: [-0.045, yy, FW/2] }); b.add(liner, rbox(0.008, 0.055, FW - 0.10, { r: 0.003 }), { p: [-0.086, yy + 0.028, FW/2], c: 0.9 }); }
     for (let k = 0; k < 6; k++) b.add(ceramic, ball(0.021, { sy: 1.25, seg: 14 }), { p: [-0.045, 0.890, 0.12 + k*0.052], c: 0xc79d7c }); b.add(plastic, rbox(0.055, 0.12, 0.055, { r: 0.010 }), { p: [-0.045, 0.927, FW - 0.11], c: 0xc4a4a0 }); b.add(kit.aged(null, { color: 0x8c2f20, roughness: 0.3, grime: 0.4 }), lathe([[0.0004, 0], [0.030, 0], [0.031, 0.10], [0.014, 0.14], [0.013, 0.165], [0.0004, 0.166]], { seg: 18 }), { p: [-0.045, 0.606, 0.52] }); b.add(plastic, rbox(0.06, 0.15, 0.075, { r: 0.006 }), { p: [-0.045, 0.682, 0.22], c: 0xaab0a4 }); b.add(plastic, rbox(0.06, 0.17, 0.09, { r: 0.012 }), { p: [-0.045, 0.392, 0.50], c: 0xb9b4a0 });
     const fx = 0.0605; b.add(chrome, pipe(bend([[fx - 0.004, 1.080, FW - 0.052], [fx + 0.030, 1.065, FW - 0.052], [fx + 0.036, 0.90, FW - 0.050], [fx + 0.030, 0.700, FW - 0.050], [fx - 0.004, 0.675, FW - 0.050]], 0.03, 6), 0.0072, { rad: 9, flat: 1.5 }), { c: 0.85 });
@@ -408,7 +408,7 @@ export function createRoom(ctx) {
     const b = kit.batch(), [lx, ly, lz] = LIGHT; b.add(enamel, lathe([[0.010, 0.115], [0.030, 0.112], [0.060, 0.098], [0.150, 0.062], [0.186, 0.052], [0.190, 0.046], [0.184, 0.046], [0.150, 0.056], [0.010, 0.080]], { seg: 32 }), { p: [lx, ly, lz], c: 0.16 }); b.add(dark, cyl(0.045, 0.052, 0.030, { seg: 20 }), { p: [lx, H - 0.030, lz] }); b.add(dark, cyl(0.012, 0.012, 0.08, { seg: 10 }), { p: [lx, ly + 0.105, lz] }); b.build(group, { name: 'lamp_shade', cast: false });
     const m = new THREE.Mesh(ball(0.052, { seg: 20 }), shadeMat); m.position.set(lx, ly + 0.010, lz); group.add(m);
   }
-  const POWER = [0, 2.75, 2.7, 2.5, 2.2, 2.0];
+  const POWER = [0, 2.6, 2.7, 2.5, 2.2, 2.0];
   const lamp = new THREE.PointLight(0xfff0d4, POWER[1], 9, 1.85); lamp.position.set(...LIGHT); lamp.castShadow = true; group.add(lamp); lights.push(lamp);
   const cold = new THREE.PointLight(0xd2efe8, 0.60, 2.0, 1.7); cold.position.set(F.x1 - 0.06, 0.82, F.z1 - 0.20); group.add(cold); lights.push(cold);
 

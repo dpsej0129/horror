@@ -437,7 +437,7 @@ void surface(vec2 uv, vec2 m, inout Surf s){
   float ring; float g = grain(uv, ivec2(3, 20), 10, ring);
   float brush = fbm1(uv, ivec2(6, 90), 3, 20);
   float blot = fbm1(uv, ivec2(5, 3), 5, 30);
-  vec3 paint = mix(vec3(0.640, 0.612, 0.555), vec3(0.545, 0.510, 0.450), smoothstep(0.30, 0.78, blot));
+  vec3 paint = mix(vec3(0.480, 0.466, 0.432), vec3(0.400, 0.380, 0.345), smoothstep(0.30, 0.78, blot));
   paint *= 0.80 + 0.30*brush;
   float dust = smoothstep(0.42, 0.78, fbm1(uv, ivec2(18, 10), 5, 40));
   paint *= 1.0 - 0.13*dust;
@@ -738,7 +738,7 @@ void surface(vec2 uv, vec2 m, inout Surf s){
 
 // 텍스처를 새로 굽지 않고 다른 재질을 물들여 만드는 이름들
 const TINTS = {
-  frameGrey: { desc: '회색 칠 창틀', base: 'trimPaint', color: [0.61, 0.66, 0.70], roughness: 0.80 },
+  frameGrey: { desc: '회색 칠 창틀', base: 'trimPaint', color: [0.81, 0.87, 0.91], roughness: 0.80 },
   ceilingHall: { desc: '복도 천장 (잿빛)', base: 'ceiling', color: [0.98, 1.0, 1.0] },
   woodRed: { desc: '붉은 옻칠 목재 (거실 탁자)', base: 'woodDark', color: [1.75, 0.82, 0.62], roughness: 0.62 },
   woodLight: { desc: '밝은 목재 (서랍장, 책상)', base: 'woodDark', color: [2.0, 1.95, 1.75], roughness: 1.05 },

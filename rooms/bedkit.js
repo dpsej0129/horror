@@ -699,7 +699,7 @@ export function createKit(ctx, seed = 1) {
 
   // 살이 달린 옷장. 원점은 바닥 뒤 가운데, 폭 x, 앞은 +z.
   // 문은 따로 움직이는 두 개의 그룹으로 돌려준다: doors[k].set(각도 0~1)
-  function wardrobe(b, { w = 1.1, h = 2.12, d = 0.60, wood = 'woodRed', color = null, slat = 8, brass = true, visible = [-1, 1] }) {
+  function wardrobe(b, { w = 1.1, h = 2.12, d = 0.60, wood = 'woodRed', color = null, slat = 8, brass = true, visible = [-1, 1], rodZ = d*0.50, rodDrop = 0.13 }) {
     const T = 0.024, base = 0.285, y1 = h - 0.085, st = 0.065, W = w - 0.03;
     // 옆판: 틀 + 안으로 들어간 판
     for (const s of [-1, 1]) {
@@ -731,11 +731,11 @@ export function createKit(ctx, seed = 1) {
       for (const s of [-1, 1]) o.add(lathe([[0, 0.006], [0.006, 0.005], [0.011, 0.001], [0.012, 0]], 12), m, { at: [s*0.040, 0, 0], rot: [Math.PI/2, 0, 0] });
     }
     // 옷걸이 봉
-    b.add(cyl(0.013, 0.013, W - T*2, 12), 'metal', { at: [0, y1 - 0.13, d*0.50], rot: [0, 0, Math.PI/2], color: 0x8a8880 });
+    b.add(cyl(0.013, 0.013, W - T*2, 12), 'metal', { at: [0, y1 - rodDrop, rodZ], rot: [0, 0, Math.PI/2], color: 0x8a8880 });
     // 문: 로컬 원점은 경첩, 문짝은 +x*s 방향
     const dw = W/2 - 0.004, y0 = base + 0.012, dh = y1 - 0.012 - y0, t = 0.024, mid = 0.93 - y0, doors = [];
     for (const s of [-1, 1]) {
-      const g = batch(), P = (x, y, z) => [-s*x, y, z], S = 0.058;
+      const g = batch(), P = (x, y, z) => [-s*x, y, z], S = 0.044;
       for (const x of [S/2, dw - S/2]) g.add(rbox(S, dh, t, 0.004), wood, { at: P(x, dh/2, 0), color });
       const rail = (y, hh) => g.add(rbox(dw - S*2 + 0.002, hh, t*0.92, 0.004), wood, { at: P(dw/2, y, 0), color });
       rail(0.045, 0.09); rail(mid, 0.075); rail(dh - 0.040, 0.08);
@@ -753,7 +753,7 @@ export function createKit(ctx, seed = 1) {
       const pivot = new THREE.Group(); pivot.position.set(s*(W/2 - 0.002), y0, d + t/2 - 0.004); pivot.add(leaf);
       doors.push({ side: s, pivot, angle: 0, want: 0, place(a) { this.angle = a; pivot.rotation.y = s*a; } }); // 양쪽 모두 밖(+z)으로 열린다
     }
-    return { doors, inside: { y: base + 0.011, w: W - T*2 - 0.02, d: d - 0.04, rod: y1 - 0.13, z: d*0.50 }, door: { width: dw, height: dh, y: y0 } };
+    return { doors, inside: { y: base + 0.011, w: W - T*2 - 0.02, d: d - 0.04, rod: y1 - rodDrop, z: rodZ }, door: { width: dw, height: dh, y: y0 } };
   }
 
   // 옷걸이에 걸린 옷. 원점은 봉의 중심, 옷의 폭은 z, 두께는 x
@@ -763,7 +763,7 @@ export function createKit(ctx, seed = 1) {
     o.add(tube([[0, -0.012, 0], [0.012, 0.004, 0], [0.004, 0.020, 0], [-0.012, 0.012, 0], [-0.010, -0.014, 0], [0, -0.032, 0], [0, -0.058, 0]], 0.0016, { seg: 30, sides: 5 }), 'metal');
     o.add(tube([[0, -0.125, -hw*0.90], [0, -0.092, -hw*0.62], [0, -0.058, 0], [0, -0.092, hw*0.62], [0, -0.125, hw*0.90]], 0.0085, { seg: 28, sides: 8 }), 'ply', { scale: [1.5, 1, 1] });
     const quilt = kind === 'puffer', ribs = quilt ? 11 : 0;
-    const bump = (u, v, a) => 0.10*noise3(Math.cos(a)*2.2, v*3.4, seedNo) + 0.07*ridge3(Math.sin(a)*3 + seedNo, v*2.2, seedNo) - 0.03 + (quilt ? 0.20*Math.abs(Math.sin(v*l*ribs*Math.PI))**0.45 - 0.12 : 0);
+    const bump = (u, v, a) => 0.14*noise3(Math.cos(a)*2.2, v*3.4, seedNo) + 0.20*ridge3(Math.sin(a)*4.2 + seedNo, v*1.7, seedNo) - 0.09 + (quilt ? 0.20*Math.abs(Math.sin(v*l*ribs*Math.PI))**0.45 - 0.12 : 0);
     const R = (y, rz, rx, dz = 0) => ({ c: [0.01*noise3(y*3, seedNo), y, dz], a: [rx, 0, 0], b: [0, 0, rz], n: 1.25 });
     const body = [R(-0.070, hw*0.20, t*0.26), R(-0.098, hw*0.55, t*0.36), R(-0.140, hw*0.92, t*0.44), R(-0.23, hw*0.97, t*0.50), R(-0.42, hw*0.90, t*0.52), R(-0.66, hw*0.92, t*0.55), R(-l, hw*1.0, t*0.58)];
     o.add(loft(body, detail ? 34 : 18, { sub: quilt ? 9 : 5, bump: (u, v, a) => bump(u, v, a)*smooth(0, 0.12, v), color: (u, v) => 0.80 + 0.20*noise3(u*7, v*5, seedNo) }), m, { color: c });
@@ -883,7 +883,7 @@ export function createKit(ctx, seed = 1) {
           float run = (smoothstep(0.54, 0.80, s1.g*0.55 + s2.r*0.45)*0.75 + smoothstep(0.60, 0.74, s3.g*0.5 + s2.b*0.5)*0.55)*smoothstep(0.25, 0.75, big.b)*uStreak*(0.45 + 0.55*smoothstep(0.1, 1.9, vW.y));
           float blot = smoothstep(0.55, 0.80, big.r*0.6 + n1.a*0.4)*uStreak*0.35;
           float mold = smoothstep(0.58, 0.76, n1.g*0.33 + n2.r*0.30 + n3.a*0.20 + (n3.r - 0.5)*0.16 + big.g*0.27 + 0.16*(1.0 - smoothstep(0.0, 0.9, vW.y)))*uMold;
-          vec3 base = uFilmTone*(0.86 + 0.20*n1.r)*(0.88 + 0.14*n2.b + 0.12*n3.b)*mix(0.82 + 0.36*big.g, 0.98, uChip*0.65)*(1.0 - 0.20*dk + 0.10*lt)*(1.0 - 0.22*rim*n3.a*2.0);
+          vec3 base = uFilmTone*(0.86 + 0.20*n1.r)*(0.88 + 0.14*n2.b + 0.12*n3.b)*mix(0.82 + 0.36*big.g, 0.98, uChip*0.65)*(1.0 - 0.11*dk + 0.08*lt)*(1.0 - 0.22*rim*n3.a*2.0);
           float layer = max(dk, lt)*0.30*uStreak, film = clamp(uFilm + layer, 0.0, 0.92), rb = clamp(max(run*0.50, blot*0.45), 0.0, 1.0);
           float al = rb + film*(1.0 - rb); vec3 c = mix(base, vec3(0.115, 0.085, 0.050), rb/max(al, 0.001));
           c = mix(c, vec3(0.012, 0.012, 0.010), step(0.001, mold)*mold); al = max(al, mold*0.88);

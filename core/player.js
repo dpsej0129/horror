@@ -197,12 +197,12 @@ export function createPlayer(ctx, { scene, camera, container, world, floorOf }) 
   const stick = { id: null, x: 0, y: 0, ox: 0, oy: 0 }, look = { id: null, x: 0, y: 0 };
 
   /* 손전등: 빔(그림자 있음) + 바닥/벽에 튄 빛을 흉내 내는 약한 점광원 */
-  const beam = new THREE.SpotLight(0xfff4e6, 0, 18, 0.76, 1, 1.75);
+  const beam = new THREE.SpotLight(0xfff4e6, 0, 18, 0.77, 1, 1.40);
   beam.castShadow = true; beam.map = cookieTexture(); beam.shadow.camera.near = 0.06; beam.shadow.camera.far = 17;
   beam.shadow.bias = -0.0009; beam.shadow.normalBias = 0.012; beam.shadow.radius = 2.2; beam.shadow.mapSize.set(1024, 1024);
   const bounce = new THREE.PointLight(0xf2d6ae, 0, 4.2, 1.7);
   scene.add(beam, beam.target, bounce);
-  const FLASH = { intensity: 14.0, bounce: 0.70 };
+  const FLASH = { intensity: 12.4, bounce: 0.95 };
   const hand = buildHand(ctx.materials), HAND_SCALE = 0.30; // 카메라에 바짝 붙여 작게 그리면 벽에 파묻히지 않는다
   hand.root.scale.setScalar(HAND_SCALE); camera.add(hand.root); scene.add(camera);
   const aim = new THREE.Vector3(0, 0, -1), aimYaw = { v: 0 }, aimPitch = { v: 0 };
@@ -436,7 +436,7 @@ export function createPlayer(ctx, { scene, camera, container, world, floorOf }) 
     if (aim.y < -0.01) d = Math.min(d, -camera.position.y/aim.y); if (aim.y > 0.01) d = Math.min(d, (2.4 - camera.position.y)/aim.y);
     d = Math.min(d, 6);
     // 벽에 가까이 서면 눈이 적응한 것처럼 빛을 줄여 하얗게 타지 않게 한다
-    const want = THREE.MathUtils.clamp(Math.pow(d/2.2, 1.35), 0.13, 1); adapt += (want - adapt)*(dt ? 1 - Math.exp(-dt*6) : 1); beam.intensity *= adapt;
+    const want = THREE.MathUtils.clamp(Math.pow(d/5.0, 0.95), 0.10, 1.18); adapt += (want - adapt)*(dt ? 1 - Math.exp(-dt*6) : 1); beam.intensity *= adapt;
     v2.copy(camera.position).addScaledVector(aim, Math.max(0.25, d - 0.45));
     bounce.position.lerp(v2, dt ? 1 - Math.exp(-dt*10) : 1); bounce.intensity = FLASH.bounce*on*THREE.MathUtils.clamp(2.2/(0.7 + d), 0.35, 1.6)*adapt;
   }
