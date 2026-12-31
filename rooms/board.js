@@ -93,8 +93,8 @@ export function createRoom(ctx) {
   const pick = (kind) => KIND[kind][Math.floor(rnd()*KIND[kind].length)];
 
   /* ------------------------------------------------------------ 재질 */
-  const wood = kit.aged('woodLight', { color: [1.05, 0.62, 0.40], grime: 0.5, chip: { color: 0x8a6a46, amount: 0.16, edge: 0.22, rough: 0.85 } });
-  const woodOld = kit.aged('woodDark', { color: [2.0, 2.0, 1.8], grime: 0.4, chip: { color: 0x7d6344, amount: 0.18, edge: 0.18 } });
+  const wood = kit.wood(0x6f523a, { roughness: 0.44, streak: 0.75, grime: 0.6, grimeColor: 0x7a5434, chip: { color: 0x8a6a46, amount: 0.16, edge: 0.22, rough: 0.85 } });
+  const woodOld = kit.wood(0x4a392b, { roughness: 0.6, streak: 0.7, grime: 0.4, chip: { color: 0x7d6344, amount: 0.18, edge: 0.18 } });
   const cream = kit.aged('plastic', { color: 0xefe6d0, grime: 0.7, roughness: 0.95, chip: { color: 0x4a4034, amount: 0.10, edge: 0.18 } });
   const dark = kit.aged('plastic', { color: 0x1c1a18, roughness: 0.8, grime: 0.2 });
   const steel = kit.aged('metal', { grime: 0.4, roughness: 0.9 });
@@ -189,8 +189,8 @@ export function createRoom(ctx) {
   const me = sub('center_photo', board); me.visible = false;
   { const b = kit.batch(); b.add(photoMat, sheet(0.128, 0.150, { nx: 4, ny: 4, shape: curl(0.012, 0.016, 0.002, 0.003), uvRect: uvOf(KIND.me[0]) }), { p: [X(676), Y(385), WALL + 0.013], r: [0, 0, 1.5*deg] }); b.add(pinMat, pinGeo, { p: [X(676), Y(362), WALL + 0.012] }); b.build(me, { name: 'center_photo' }); }
 
-  /* ------------------------------------------------------------ 책상 (1.12 x 0.62, 높이 0.86) */
-  const DX = 5.63, DZ = -9.985, DH = 0.86;
+  /* ------------------------------------------------------------ 책상 (1.12 x 0.62, 높이 0.915) */
+  const DX = 5.63, DZ = -9.985, DH = 0.915;
   {
     const b = kit.batch(), W = 1.12, D = 0.62;
     b.at({ p: [DX, 0, DZ] }, () => {
@@ -269,7 +269,7 @@ export function createRoom(ctx) {
   kit.patch(glassMat, { color: '', emissive: 'float gl = clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0); totalEmissiveRadiance *= 0.35 + 3.2*pow(gl, 2.2); diffuseColor.a = mix(0.85, 0.55, gl);', bump: false });
   const halo = new THREE.Sprite(kit.keep(new THREE.SpriteMaterial({ map: kit.canvas(128, 128, (g) => { const q = g.createRadialGradient(64, 64, 2, 64, 64, 64); q.addColorStop(0, 'rgba(255,232,196,.95)'); q.addColorStop(0.12, 'rgba(255,220,176,.42)'); q.addColorStop(0.35, 'rgba(255,206,150,.12)'); q.addColorStop(1, 'rgba(255,200,140,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); }), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, opacity: 0.55 })));
   const wireMat = kit.keep(new THREE.MeshBasicMaterial({ color: new THREE.Color(26, 19, 10), fog: false }));
-  const lamp = new THREE.PointLight(0xffdcb2, 2.7, 8, 2.1); lamp.castShadow = true; lamp.position.set(0, -0.515, 0); lampPivot.add(lamp); lights.push(lamp); halo.position.set(0, -0.53, 0); halo.scale.setScalar(0.62); halo.renderOrder = 6; lampPivot.add(halo);
+  const lamp = new THREE.PointLight(0xffe1be, 2.45, 8, 2.0); lamp.castShadow = true; lamp.position.set(0, -0.515, 0); lampPivot.add(lamp); lights.push(lamp); halo.position.set(0, -0.53, 0); halo.scale.setScalar(0.62); halo.renderOrder = 6; lampPivot.add(halo);
   {
     const b = kit.batch();
     b.add(dark, lathe([[0.0004, -0.030], [0.020, -0.029], [0.044, -0.020], [0.056, -0.006], [0.058, 0]], { seg: 24 }), { c: 1.6 });
@@ -349,7 +349,7 @@ export function createRoom(ctx) {
   const stops = [events.on('interact', ({ id }) => { if (id === 'testimony_tape_b' || id === 'testimony_tape_true') spin = 24; })];
 
   let loop = 1, time = 0, gutter = 0, nextGutter = 6;
-  const BASE = [null, 2.7, 2.6, 2.45, 2.3, 2.2];
+  const BASE = [null, 2.45, 2.4, 2.25, 2.1, 2.0];
   const api = {
     id: 'board', group, colliders, interactables, lights, hideSpots,
     setBoardProgress(p) { manual = true; progress = Math.max(0, Math.min(1, Number(p) || 0)); },
@@ -361,7 +361,7 @@ export function createRoom(ctx) {
       memo.visible = n === 4; me.visible = false; ledMat.emissiveIntensity = n >= 4 ? 5 : 0; spin = 0;
       board.rotation.z = 0; board.position.set(0, 0, 0); if (n >= 4) { const a = (n - 3)*-0.9*deg; board.rotation.z = a; board.position.set(5.6 - Math.cos(a)*5.6 + Math.sin(a)*1.5, 1.5 - Math.sin(a)*5.6 - Math.cos(a)*1.5, 0); } // 보드가 조금씩 기운다
       if (!manual) progress = shown = [0, 0.22, 0.42, 0.62, 0.82, 1][n] ?? 1; applyProgress();
-      lamp.color.set(n >= 5 ? 0xffc488 : 0xffdcb2); lamp.shadow.needsUpdate = true;
+      lamp.color.set(n >= 5 ? 0xffc488 : 0xffe1be); lamp.shadow.needsUpdate = true;
     },
     update(dt) {
       if (Math.abs(shown - progress) > 1e-4) { shown += Math.sign(progress - shown)*Math.min(Math.abs(progress - shown), dt*0.16); applyProgress(); if (group.visible) lamp.shadow.needsUpdate = true; }
