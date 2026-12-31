@@ -263,7 +263,7 @@ export function createKit(ctx, { seed = 1, beyond = '' } = {}) {
 
   // 낡은 아이보리 벽지: 물 얼룩, 흘러내린 자국, 이음매, 찢긴 자리. 골격 벽 바로 앞에 얇게 덧댄다.
   // tint 는 sRGB 색, torn 찢김, mold 곰팡이, stain 얼룩의 세기, extra 는 덧붙일 셰이더
-  function wallMaterial({ tint = 0xa89c80, torn = 0.5, mold = 0.6, stain = 1, flake = 0, extra = '' } = {}) {
+  function wallMaterial({ tint = 0xa89c80, torn = 0.5, mold = 0.6, stain = 1, flake = 0, flakeLess = '0.0', extra = '' } = {}) {
     const m = new THREE.MeshStandardMaterial({ color: tint, roughness: 0.93 }); own.push(m);
     return patch(m, {
       head: flake ? 'float kFl(vec2 p) { return texture2D(uKNoise, p*vec2(0.83, 0.47) + 0.37).g*0.52 + texture2D(uKNoise, mat2(0.966, 0.259, -0.259, 0.966)*p*vec2(2.9, 1.7) + 0.11).r*0.30 + texture2D(uKNoise, p*vec2(9.1, 6.7)).b*0.18; }' : '',
@@ -289,7 +289,7 @@ export function createKit(ctx, { seed = 1, beyond = '' } = {}) {
         kH += lip*0.0012 - tn*0.0012 + (k4.g - 0.5)*0.0007 + (k3.b - 0.5)*0.0012 + (k5.r - 0.5)*0.00022;
         float kSpecks = smoothstep(0.73, 0.80, k4.a*0.45 + k3.b*0.30 + k2.r*0.25); diffuseColor.rgb *= 1.0 - 0.38*kSpecks;
         ${flake ? `for (int i = 0; i < 2; i++) { // 떨어져 나간 칠. 위쪽 가장자리에는 그늘, 아래쪽 단면에는 빛이 걸린다
-          vec2 fo = vec2(float(i)*0.43, float(i)*0.29); float ft = ${fl(0.680 - 0.05*flake)} - uAge*0.035, f0 = kFl(ku + fo), f1 = kFl(ku + fo + vec2(-0.0022, 0.0050)), s0 = smoothstep(ft, ft + 0.006, f0), s1 = smoothstep(ft, ft + 0.006, f1);
+          vec2 fo = vec2(float(i)*0.43, float(i)*0.29); float ft = ${fl(0.680 - 0.05*flake)} + (${flakeLess}) - uAge*0.035, f0 = kFl(ku + fo), f1 = kFl(ku + fo + vec2(-0.0022, 0.0050)), s0 = smoothstep(ft, ft + 0.006, f0), s1 = smoothstep(ft, ft + 0.006, f1);
           diffuseColor.rgb = mix(diffuseColor.rgb, i == 0 ? diffuseColor.rgb*vec3(1.10, 1.06, 0.98) + 0.008 : diffuseColor.rgb*vec3(0.88, 0.82, 0.70), s0*0.8);
           diffuseColor.rgb *= 1.0 - 0.46*max(s0 - s1, 0.0); diffuseColor.rgb *= 1.0 + 0.20*max(s1 - s0, 0.0); }` : ''}
         ${extra}`,
@@ -344,7 +344,7 @@ export function createKit(ctx, { seed = 1, beyond = '' } = {}) {
       rough: 'roughnessFactor = clamp(roughnessFactor + mG*0.4, 0.05, 1.0);', bump: false,
       emissive: /* glsl */`{ vec3 rv = reflect(-normalize(vViewPosition), normal), rw = normalize((vec4(rv, 0.0)*viewMatrix).xyz), wp = cameraPosition - (vec4(vViewPosition, 0.0)*viewMatrix).xyz; rw = normalize(rw + (k4.rgb - 0.5)*0.05);
         vec3 en = mix(${c(below)}, ${c(side)}, smoothstep(-0.30, 0.04, rw.y)); en = mix(en, ${c(above)}, smoothstep(0.12, 0.60, rw.y)); en += ${c(wall)}*smoothstep(0.15, 0.80, rw.z)*(1.0 - smoothstep(0.20, 0.60, rw.y));
-        en *= 0.55 + 0.95*smoothstep(0.30, 0.72, texture2D(uKNoise, rw.xz*0.42 + rw.y*0.23).r); float ld = max(dot(rw, normalize(${c(light)} - wp)), 0.0); en += ${c(lampColor)}*(pow(ld, ${fl(sharp)})*5.0 + pow(ld, 16.0)*0.22);
+        { vec3 lt = normalize(${c(light)} - wp); en *= 0.32 + 1.15*smoothstep(-0.55, 0.75, dot(rw.xz, lt.xz + vec2(0.0001))); } en *= 0.62 + 0.80*smoothstep(0.30, 0.72, texture2D(uKNoise, rw.xz*0.42 + rw.y*0.23).r); float ld = max(dot(rw, normalize(${c(light)} - wp)), 0.0); en += ${c(lampColor)}*(pow(ld, ${fl(sharp)})*5.0 + pow(ld, 16.0)*0.22);
         totalEmissiveRadiance += en*metal*(1.0 - 0.8*mG)*uGlow; }`,
     });
   }
