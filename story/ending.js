@@ -84,7 +84,7 @@ export function createSystem(ctx, engine) {
     setFlag('exit'); await K.fade(1, 0.9, '#120c06'); if (!alive(n)) return; hide(); openDoor(); await K.wait(1.0); if (!alive(n)) return;
     await K.fade(0, 2.6); if (!alive(n)) return; walking = true; K.resumeLook(); await K.parts.hud?.say(ENDING.leave, { delay: 0.6 }); if (alive(n) && walking) K.parts.hud?.say(ENDING.exitHint, { delay: 5 });
   }
-  function openDoor() { state.locks[DOOR] = false; dawn(true); events.emit('door:toggle', { id: DOOR, open: true }); K.sound('dawn'); K.parts.hud?.refresh(true); }
+  function openDoor() { state.locks[DOOR] = false; engine?.player?.toggleFlashlight?.(false); dawn(true); events.emit('door:toggle', { id: DOOR, open: true }); K.sound('dawn'); K.parts.hud?.refresh(true); }
 
   /* 1. 거짓 증언 세 항목 바로잡기. 순서는 자유롭고, 틀리면 이유를 알려 준 뒤 그대로 다시 고른다. */
   function testimony() {

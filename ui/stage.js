@@ -121,14 +121,14 @@ export function canvas2d(w, h) { const c = document.createElement('canvas'); c.w
 // 구겨지고 얼룩진 종이 바탕
 export function paint(g, w, h, seed, { base = '#cbb88e', stain = '#7a5a2c', wear = 1 } = {}) {
   const r = rng(seed); g.fillStyle = base; g.fillRect(0, 0, w, h);
-  // 넓은 얼룩: 작은 그림을 크게 늘려 부드럽게 만든다
-  const [n, q] = canvas2d(24, Math.max(4, Math.round(24*h/w))), d = q.createImageData(n.width, n.height), c = parseInt(stain.slice(1), 16);
-  for (let i = 0; i < d.data.length; i += 4) { d.data[i] = c >> 16; d.data[i + 1] = c >> 8 & 255; d.data[i + 2] = c & 255; d.data[i + 3] = Math.max(0, r() - 0.35)*105*wear; }
-  q.putImageData(d, 0, 0); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(n, 0, 0, w, h);
-  for (let k = 0; k < 3*wear; k++) { // 물 얼룩의 테두리
-    const x = r()*w, y = r()*h, R = (0.08 + r()*0.22)*w; g.strokeStyle = `rgba(94,66,30,${0.05 + r()*0.10})`; g.lineWidth = w*0.006; g.beginPath(); g.ellipse(x, y, R, R*(0.6 + r()*0.5), r()*3, 0, 7); g.stroke();
+  // 얼룩: 크기가 다른 작은 그림 세 장을 크게 늘려 겹친다
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; const c = parseInt(stain.slice(1), 16);
+  for (const [cells, amount] of [[4, 62], [11, 40], [46, 26]]) {
+    const [n, q] = canvas2d(cells, Math.max(3, Math.round(cells*h/w))), d = q.createImageData(n.width, n.height);
+    for (let i = 0; i < d.data.length; i += 4) { d.data[i] = c >> 16; d.data[i + 1] = c >> 8 & 255; d.data[i + 2] = c & 255; d.data[i + 3] = r()*amount*wear; }
+    q.putImageData(d, 0, 0); g.drawImage(n, -w*0.1, -h*0.1, w*1.2, h*1.2);
   }
-  for (let k = 0; k < 7*wear; k++) { // 접힌 자국
+  for (let k = 0; k < 5*wear; k++) { // 접힌 자국
     const x = r()*w, y = r()*h, a = r()*6.3, l = (0.2 + r()*0.6)*w; g.lineWidth = Math.max(1, w*0.004);
     g.strokeStyle = 'rgba(60,42,18,.16)'; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a)*l, y + Math.sin(a)*l); g.stroke();
     g.strokeStyle = 'rgba(255,246,220,.16)'; g.beginPath(); g.moveTo(x + 1.5, y + 1.5); g.lineTo(x + Math.cos(a)*l + 1.5, y + Math.sin(a)*l + 1.5); g.stroke();

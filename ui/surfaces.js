@@ -12,62 +12,61 @@ float band(float x, float c, float w){ return exp(-pow((x - c)/w, 2.0)); }
 float box(vec2 p, vec2 a, vec2 b){ vec2 d = max(a - p, p - b); return max(d.x, d.y); }
 `;
 
-// 오래된 벽지. 매끈한 바탕에 옅은 얼룩, 겹겹이 뜯긴 층, 세로 이음매, 드문드문한 금과 못 자국.
+// 오래된 회벽 위의 벽지. 바탕은 고르고, 세로로 번진 때와 가는 결이 전체를 덮는다. 찢긴 곳은 이음매 둘레에만 둔다.
 const WALL = /* glsl */`
 vec4 wall(vec2 p, float seed, float ruin){
   p += seed*7.31;
-  vec2 w = p + 0.09*(vec2(fbm(p*2.3 + 3.0), fbm(p*2.3 + 9.0)) - 0.5) + 0.012*(vec2(fbm(p*16.0), fbm(p*16.0 + 5.0)) - 0.5);
-  float big = fbm(p*0.95 + 11.0), mid = fbm(w*4.2 + 2.0), fine = fbm(p*46.0), grain = noise(p*520.0), g2 = noise(p*250.0 + 3.0);
-  vec3 c = mix(vec3(0.605, 0.560, 0.470), vec3(0.725, 0.682, 0.590), smoothstep(0.30, 0.68, big));
+  vec2 w = p + 0.10*(vec2(fbm(p*2.1 + 3.0), fbm(p*2.1 + 9.0)) - 0.5) + 0.016*(vec2(fbm(p*18.0), fbm(p*18.0 + 5.0)) - 0.5);
+  float big = fbm(p*0.9 + 11.0), mid = fbm(w*vec2(4.6, 3.4) + 2.0), fib = fbm(vec2(p.x*34.0, p.y*85.0)), fine = fbm(p*70.0), grain = noise(p*430.0), g2 = noise(p*210.0 + 3.0);
+  vec3 c = mix(vec3(0.600, 0.553, 0.468), vec3(0.690, 0.645, 0.555), smoothstep(0.28, 0.70, big));
   float h = 0.5;
-  // 배어든 때: 넓고 부드럽게, 위쪽에서 흘러내린 세로 자국
-  c *= mix(0.83, 1.03, smoothstep(0.28, 0.66, fbm(p*vec2(2.6, 1.7) + 31.0)));
-  c *= mix(0.91, 1.0, smoothstep(0.32, 0.58, fbm(vec2(p.x*8.0, p.y*0.7) + 5.0)));
-  float olive = smoothstep(0.46, 0.66, fbm(p*1.5 + 61.0)); c = mix(c, c*vec3(0.95, 0.965, 0.91), olive);
-  float rust = smoothstep(0.54, 0.70, fbm(w*1.8 + 21.0)); c = mix(c, c*vec3(0.97, 0.91, 0.82), rust*0.8);
-  c *= 0.90 + 0.20*mid; c *= 0.945 + 0.11*fine; c *= 0.955 + 0.09*grain;
-  h += (mid - 0.5)*0.10 + (fine - 0.5)*0.115 + (grain - 0.5)*0.030 + (g2 - 0.5)*0.045;
-  // 겹쳐 뜯긴 층 두 겹. 가장자리는 곳곳에서만 또렷하다.
-  float show = smoothstep(0.50, 0.66, fbm(p*2.9 + 80.0));
-  float t = fbm(w*vec2(2.1, 1.5) + 91.0), A = smoothstep(0.560, 0.566, t); c = mix(c, c*vec3(0.86, 0.84, 0.80), A*0.55); h -= A*0.045;
-  c *= 1.0 - 0.30*band(t, 0.563, 0.0028)*show; h += 0.05*band(t, 0.556, 0.005)*show;
-  float t2 = fbm(w*vec2(2.7, 2.2) + 143.0), B = smoothstep(0.605, 0.610, t2); c = mix(c, c*vec3(1.08, 1.07, 1.05), B*0.7); h += B*0.035;
-  c *= 1.0 - 0.26*band(t2, 0.606, 0.0026)*show;
+  // 배어든 때: 넓고 부드럽게, 위에서 흘러내린 세로 자국
+  c *= mix(0.86, 1.03, smoothstep(0.25, 0.70, fbm(p*vec2(2.4, 1.5) + 31.0)));
+  c *= mix(0.94, 1.01, smoothstep(0.26, 0.62, fbm(vec2(p.x*9.0, p.y*0.8) + 5.0)));
+  c *= mix(0.96, 1.02, fbm(vec2(p.x*42.0, p.y*2.3) + 15.0));
+  float rust = smoothstep(0.50, 0.74, fbm(w*1.9 + 21.0)); c = mix(c, c*vec3(0.985, 0.925, 0.835), rust*0.8);
+  c *= 0.86 + 0.28*mid; c *= 0.93 + 0.14*fib; c *= 0.93 + 0.14*fine; c *= 0.95 + 0.10*grain;
+  h += (mid - 0.5)*0.10 + (fib - 0.5)*0.075 + (fine - 0.5)*0.10 + (grain - 0.5)*0.040 + (g2 - 0.5)*0.050;
+  // 얇게 벗겨진 겉지: 색 차이는 작고 경계는 군데군데만 보인다
+  float t = fbm(w*vec2(2.3, 1.6) + 91.0) + 0.03*(fbm(p*26.0) - 0.5), A = smoothstep(0.585, 0.600, t), show = smoothstep(0.52, 0.70, fbm(p*3.4 + 80.0));
+  c = mix(c, c*vec3(0.905, 0.885, 0.850), A*(0.25 + 0.6*show)); h -= A*0.030*show; c *= 1.0 - 0.13*band(t, 0.594, 0.005)*show;
+  // 번진 갈색 얼룩
+  float m0 = fbm(p*vec2(6.5, 5.0) + 66.0), m1 = smoothstep(0.55, 0.80, m0)*smoothstep(0.46, 0.66, fbm(p*1.6 + 12.0)); c = mix(c, c*vec3(0.70, 0.62, 0.50), m1*0.55);
   // 이음매: 0.53m 마다 세로로 들뜬 선. 군데군데 벌어진다.
-  float k = p.x/0.53 + 0.37, cell = floor(k), sx = (fract(k) - 0.5 + 0.016*(noise(vec2(cell*9.0, p.y*4.0)) - 0.5) + 0.006*(noise(vec2(cell, p.y*30.0)) - 0.5))*0.53;
-  float open = smoothstep(0.45, 0.80, noise(vec2(cell*3.7 + 1.0, p.y*1.9 + seed)));
-  c *= 1.0 - 0.60*exp(-pow(sx/0.0014, 2.0))*(0.22 + open); h -= 0.16*exp(-pow(sx/0.0020, 2.0))*(0.3 + open); h += 0.12*exp(-pow((sx - 0.007)/0.006, 2.0))*(0.25 + open); c *= 1.0 + 0.10*exp(-pow((sx - 0.006)/0.004, 2.0))*open;
-  // 이음매에서 뜯겨 나간 자리: 안쪽은 누런 회벽
-  float near = exp(-pow(sx/0.115, 2.0))*(0.25 + 0.75*open), tr = fbm(w*vec2(5.0, 3.0) + 55.0) + near*0.125*(0.7 + ruin) + 0.05*(fbm(p*24.0) - 0.5), cut = 0.735;
-  float gone = smoothstep(cut, cut + 0.004, tr);
-  c = mix(c, vec3(0.625, 0.555, 0.430)*(0.80 + 0.30*fbm(p*20.0))*(0.90 + 0.2*grain), gone*0.8); c *= 1.0 - 0.55*band(tr, cut + 0.004, 0.0045); c *= 1.0 + 0.16*band(tr, cut - 0.006, 0.006); h = mix(h, 0.34 + 0.16*fbm(p*30.0), gone) + 0.10*band(tr, cut - 0.005, 0.007);
-  // 짧은 금
-  float cr = ridge(w*6.5 + 13.0), m2 = smoothstep(0.56, 0.68, fbm(p*3.3 + 47.0)), line = smoothstep(0.985, 1.0, cr)*m2; c *= 1.0 - 0.38*line; h -= 0.12*line;
-  // 못 자국과 검은 점: 드물게
-  float sp = noise(p*58.0 + 7.0)*0.6 + noise(p*131.0 + 2.0)*0.4, where = smoothstep(0.50, 0.70, fbm(p*3.1 + 40.0)); float dot_ = smoothstep(0.895, 0.940, sp + where*0.045); c *= 1.0 - 0.62*dot_; h -= dot_*0.15;
-  float moss = smoothstep(0.58, 0.74, fbm(p*vec2(3.5, 2.2) + 120.0))*smoothstep(0.40, 0.70, fbm(p*60.0)); c = mix(c, c*vec3(0.46, 0.45, 0.36), moss*0.30*ruin);
+  float k = p.x/0.53 + 0.37, cell = floor(k), sx = (fract(k) - 0.5 + 0.020*(noise(vec2(cell*9.0, p.y*4.0)) - 0.5) + 0.007*(noise(vec2(cell, p.y*30.0)) - 0.5))*0.53;
+  float open = smoothstep(0.50, 0.86, noise(vec2(cell*3.7 + 1.0, p.y*1.7 + seed)));
+  c *= 1.0 - 0.34*exp(-pow(sx/0.0013, 2.0))*(0.18 + open); h -= 0.11*exp(-pow(sx/0.0022, 2.0))*(0.25 + open); h += 0.13*exp(-pow((sx - 0.009)/0.007, 2.0))*(0.15 + open); c *= 1.0 + 0.07*exp(-pow((sx - 0.007)/0.005, 2.0))*open;
+  // 이음매에서 뜯겨 나간 자리: 안쪽은 누런 회벽, 찢긴 가장자리가 들려 있다
+  float near = exp(-pow(sx/0.095, 2.0))*open, tr = fbm(w*vec2(6.0, 2.6) + 55.0) + near*0.16*(0.7 + ruin) + 0.06*(fbm(p*30.0) - 0.5), cut = 0.745, gone = smoothstep(cut, cut + 0.008, tr);
+  c = mix(c, vec3(0.590, 0.515, 0.395)*(0.80 + 0.36*fbm(p*24.0))*(0.90 + 0.2*grain), gone*0.85); c *= 1.0 - 0.24*band(tr, cut + 0.012, 0.010); c *= 1.0 + 0.09*band(tr, cut - 0.008, 0.007); h = mix(h, 0.36 + 0.16*fbm(p*30.0), gone) + 0.05*band(tr, cut - 0.008, 0.012);
+  // 가는 금
+  float cr = ridge(w*5.0 + 13.0), m2 = smoothstep(0.60, 0.74, fbm(p*2.7 + 47.0)), line = smoothstep(0.990, 1.0, cr)*m2; c *= 1.0 - 0.26*line; h -= 0.10*line;
+  // 못 자국: 아주 드물게
+  float sp = noise(p*62.0 + 7.0)*0.62 + noise(p*141.0 + 2.0)*0.38, dot_ = smoothstep(0.900, 0.950, sp + 0.03*smoothstep(0.5, 0.7, fbm(p*3.1 + 40.0))); c *= 1.0 - 0.45*dot_; h -= dot_*0.12;
+  float moss = smoothstep(0.56, 0.76, fbm(p*vec2(3.5, 2.2) + 120.0))*smoothstep(0.42, 0.72, fbm(p*60.0)); c = mix(c, c*vec3(0.52, 0.49, 0.40), moss*0.32*ruin);
   return vec4(c, h);
 }`;
 
 export const SURFACES = {
   wall: `${WALL}\nvec4 surface(vec2 p, float s){ return wall(p, s, 0.6); }`,
-  ceiling: `${WALL}\nvec4 surface(vec2 p, float s){ vec4 c = wall(p*0.9 + 31.0, s, 0.2); float g = fbm(p*3.0 + 8.0); return vec4(mix(c.rgb, vec3(dot(c.rgb, vec3(0.33))), 0.25)*(0.62 + 0.5*g), c.a); }`,
+  ceiling: `${WALL}\nvec4 surface(vec2 p, float s){ vec4 c = wall(p*0.9 + 34.6, s, -0.5); float g = fbm(p*3.0 + 8.0); return vec4(mix(c.rgb, vec3(dot(c.rgb, vec3(0.33))), 0.25)*(0.62 + 0.5*g), c.a); }`,
 
-  // 사진을 붙인 바탕: 벽 위에 겹쳐 바른 누런 종이와 코르크
+  // 사진을 붙인 바탕: 벽 위에 겹쳐 바른 누런 종이. 벽보다 조금 어둡고 결이 거칠다.
   board: `${WALL}
   vec4 surface(vec2 p, float s){
-    float a = fbm(p*2.4 + 4.0), g = noise(p*260.0), g2 = noise(p*120.0 + 9.0), m = fbm(p*11.0);
-    vec3 c = mix(vec3(0.505, 0.425, 0.315), vec3(0.655, 0.575, 0.450), smoothstep(0.30, 0.68, a));
-    c *= 0.78 + 0.28*g + 0.20*(g2 - 0.5); c *= 0.80 + 0.42*m;
-    float h = 0.45 + 0.13*(g - 0.5) + 0.16*(g2 - 0.5) + 0.12*(m - 0.5);
+    float a = fbm(p*2.2 + 4.0), g = noise(p*330.0), g2 = noise(p*150.0 + 9.0), m = fbm(p*12.0), f = fbm(vec2(p.x*30.0, p.y*70.0) + 3.0);
+    vec3 c = mix(vec3(0.560, 0.480, 0.368), vec3(0.670, 0.597, 0.480), smoothstep(0.28, 0.70, a));
+    c *= 0.90 + 0.13*g + 0.09*(g2 - 0.5); c *= 0.84 + 0.32*m; c *= 0.90 + 0.20*f;
+    float h = 0.45 + 0.09*(g - 0.5) + 0.10*(g2 - 0.5) + 0.10*(m - 0.5) + 0.10*(f - 0.5);
+    // 흘러내린 갈색 자국
+    float run = smoothstep(0.56, 0.76, fbm(vec2(p.x*15.0, p.y*1.9) + 71.0))*smoothstep(0.42, 0.64, fbm(p*3.0 + 17.0)); c = mix(c, c*vec3(0.74, 0.60, 0.45), run*0.62);
     // 뜯어낸 종이 자국: 가운데로 갈수록 많다
     vec2 q = p + 0.05*vec2(fbm(p*6.0), fbm(p*6.0 + 4.0)); float mid = exp(-pow(length((p - vec2(0.743, 0.42))/vec2(0.30, 0.50)), 2.0));
-    float t = fbm(q*vec2(6.5, 5.0) + 30.0) + 0.10*(fbm(p*30.0) - 0.5) + mid*0.36, o = smoothstep(0.600, 0.606, t);
-    vec3 pale = mix(vec3(0.715, 0.655, 0.545), vec3(0.775, 0.720, 0.610), fbm(p*9.0 + 2.0))*(0.90 + 0.18*fbm(p*40.0));
-    c = mix(c, pale, o*0.72); h = mix(h, 0.53 + 0.06*fbm(p*50.0), o); c *= 1.0 - 0.20*band(t, 0.603, 0.004);
-    float t3 = fbm(q*vec2(9.0, 7.0) + 77.0) + mid*0.13, o3 = smoothstep(0.690, 0.695, t3); // 붉은 갈색 풀 자국
-    c = mix(c, vec3(0.54, 0.42, 0.29)*(0.85 + 0.3*g2), o3*0.45); c *= 1.0 - 0.22*band(t3, 0.692, 0.004);
-    float sp = noise(p*70.0 + 3.0)*0.6 + noise(p*150.0 + 12.0)*0.4; c *= 1.0 - 0.65*smoothstep(0.875, 0.92, sp + mid*0.02);
+    c = mix(c, vec3(0.700, 0.632, 0.520)*(0.88 + 0.24*fbm(p*36.0)), mid*0.36);
+    float t = fbm(q*vec2(7.5, 6.0) + 30.0) + 0.12*(fbm(p*34.0) - 0.5) + mid*0.075, o = smoothstep(0.662, 0.676, t);
+    c = mix(c, vec3(0.735, 0.680, 0.578)*(0.88 + 0.24*fbm(p*40.0)), o*0.20); h = mix(h, 0.50 + 0.06*fbm(p*50.0), o); c *= 1.0 - 0.07*band(t, 0.658, 0.010);
+    float t3 = fbm(q*vec2(10.0, 8.0) + 77.0) + mid*0.08, o3 = smoothstep(0.705, 0.725, t3); c = mix(c, vec3(0.520, 0.415, 0.300)*(0.85 + 0.3*g2), o3*0.40); // 풀 자국
+    float sp = noise(p*76.0 + 3.0)*0.6 + noise(p*160.0 + 12.0)*0.4; c *= 1.0 - 0.45*smoothstep(0.895, 0.945, sp + mid*0.012);
     return vec4(c, h);
   }`,
 
@@ -76,13 +75,13 @@ export const SURFACES = {
   vec4 surface(vec2 p, float s){
     p += s*3.7; float v = floor(p.y/0.168 + 0.3), f = fract(p.y/0.168 + 0.3);
     vec2 q = vec2(p.x*0.9 + v*4.3, p.y*15.0 + v*9.0); float w = fbm(vec2(p.x*1.7, p.y*5.0) + v), g = fbm(q + vec2(0.0, w*3.2)), g2 = fbm(vec2(p.x*9.0, p.y*210.0)), a = fbm(p*vec2(3.0, 5.0) + 8.0);
-    vec3 c = mix(vec3(0.262, 0.160, 0.102), vec3(0.420, 0.278, 0.182), smoothstep(0.22, 0.78, g)*0.75 + 0.25*a); c *= 0.84 + 0.30*g2; c *= 0.93 + 0.14*hash(vec2(v, 2.0));
+    vec3 c = mix(vec3(0.285, 0.200, 0.146), vec3(0.478, 0.350, 0.258), smoothstep(0.22, 0.78, g)*0.75 + 0.25*a); c *= 0.84 + 0.30*g2; c *= 0.93 + 0.14*hash(vec2(v, 2.0));
     float h = 0.5 + 0.08*(g - 0.5) + 0.10*(g2 - 0.5);
-    float worn = smoothstep(0.50, 0.74, a + 0.10*(fbm(p*30.0) - 0.5)); c = mix(c, vec3(0.500, 0.385, 0.275)*(0.80 + 0.4*g2), worn*0.60);
+    float worn = smoothstep(0.50, 0.74, a + 0.10*(fbm(p*30.0) - 0.5)); c = mix(c, vec3(0.530, 0.430, 0.325)*(0.80 + 0.4*g2), worn*0.70);
     float line = 1.0 - smoothstep(0.0, 0.009, min(f, 1.0 - f)); c *= 1.0 - 0.45*line; h -= 0.20*line;
-    vec2 r = p*mat2(0.94, 0.34, -0.34, 0.94); float sc = smoothstep(0.978, 1.0, ridge(vec2(r.x*5.0, r.y*70.0)))*smoothstep(0.52, 0.66, fbm(p*5.0 + 3.0)); c = mix(c, vec3(0.600, 0.480, 0.350), sc*0.55); h -= sc*0.10;
-    vec2 r2 = p*mat2(0.80, -0.60, 0.60, 0.80); float s2 = smoothstep(0.980, 1.0, ridge(vec2(r2.x*4.0 + 9.0, r2.y*90.0)))*smoothstep(0.55, 0.68, fbm(p*4.0 + 23.0)); c = mix(c, vec3(0.560, 0.440, 0.315), s2*0.5);
-    c *= 1.0 - 0.28*smoothstep(0.60, 0.80, fbm(p*7.0 + 60.0));
+    vec2 r = p*mat2(0.94, 0.34, -0.34, 0.94); float sc = smoothstep(0.978, 1.0, ridge(vec2(r.x*5.0, r.y*70.0)))*smoothstep(0.52, 0.66, fbm(p*5.0 + 3.0)); c = mix(c, vec3(0.660, 0.540, 0.410), sc*0.75); h -= sc*0.10;
+    vec2 r2 = p*mat2(0.80, -0.60, 0.60, 0.80); float s2 = smoothstep(0.980, 1.0, ridge(vec2(r2.x*4.0 + 9.0, r2.y*90.0)))*smoothstep(0.55, 0.68, fbm(p*4.0 + 23.0)); c = mix(c, vec3(0.620, 0.500, 0.370), s2*0.7);
+    c *= 1.0 - 0.30*smoothstep(0.55, 0.78, fbm(p*7.0 + 60.0)); c *= 0.82 + 0.36*fbm(p*vec2(38.0, 60.0) + 4.0); float nick = smoothstep(0.80, 0.90, noise(p*90.0)*0.6 + noise(p*190.0)*0.4); c = mix(c, vec3(0.600, 0.470, 0.330), nick*0.6);
     return vec4(c, h);
   }`,
 
@@ -90,8 +89,8 @@ export const SURFACES = {
   trim: `
   vec4 surface(vec2 p, float s){
     float g = fbm(vec2(p.x*2.2, p.y*46.0) + s*5.0), g2 = fbm(vec2(p.x*9.0, p.y*240.0));
-    vec3 c = mix(vec3(0.185, 0.120, 0.080), vec3(0.345, 0.235, 0.155), smoothstep(0.26, 0.74, g))*(0.78 + 0.4*g2);
-    float chip = smoothstep(0.66, 0.70, fbm(p*vec2(9.0, 24.0) + 7.0)); c = mix(c, vec3(0.42, 0.29, 0.18), chip*0.35);
+    vec3 c = mix(vec3(0.150, 0.112, 0.082), vec3(0.285, 0.216, 0.158), smoothstep(0.26, 0.74, g))*(0.78 + 0.4*g2);
+    float chip = smoothstep(0.66, 0.70, fbm(p*vec2(9.0, 24.0) + 7.0)); c = mix(c, vec3(0.36, 0.27, 0.19), chip*0.30);
     return vec4(c, 0.5 + 0.14*(g - 0.5) + 0.14*(g2 - 0.5) - chip*0.08);
   }`,
 
@@ -99,7 +98,7 @@ export const SURFACES = {
   vec4 surface(vec2 p, float s){
     float g = fbm(p*24.0 + s), k = noise(p*900.0); vec3 c = vec3(0.92)*(0.84 + 0.20*g)*(0.975 + 0.05*k);
     float sc = smoothstep(0.975, 1.0, ridge(vec2(p.x*60.0 + p.y*30.0, p.y*400.0)))*smoothstep(0.5, 0.7, fbm(p*30.0)); c *= 1.0 - sc*0.25; c *= 1.0 - 0.32*smoothstep(0.58, 0.80, fbm(p*18.0 + 9.0));
-    return vec4(c, 0.5 + 0.2*(k - 0.5) - sc*0.1);
+    return vec4(c, 0.5 + 0.05*(k - 0.5) + 0.05*(g - 0.5) - sc*0.1);
   }`,
 
   metal: `

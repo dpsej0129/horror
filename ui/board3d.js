@@ -42,21 +42,21 @@ export function createBoardScene(K, stage) {
   const wallMat = stage.material('wall', { size: [3, 2.4], px: 2048, bump: 1.5, seed: 0 }, { roughness: 0.94 });
   const sideMat = stage.material('wall', { size: [2.4, 2.4], px: 1024, bump: 1.4, seed: 3 }, { roughness: 0.94 });
   const ceilMat = stage.material('ceiling', { size: [3, 2.4], px: 1024, bump: 1.2, seed: 1 }, { roughness: 0.96 });
-  const trimMat = T.M.wood();
+  const trimMat = own(T.M.wood().clone()); trimMat.roughness = 0.82; trimMat.color.set(0xfff0e2);
   // 벽은 표면을 0~1 로 구웠으므로 그대로 붙인다(반복 없음)
   const plane = (w, h) => new THREE.PlaneGeometry(w, h);
   add(plane(3, 2.4), wallMat, [0, 1.2, 0]).castShadow = false;
-  const leftMat = own(sideMat.clone()); leftMat.color.setScalar(0.60);
+  const leftMat = own(sideMat.clone()); leftMat.color.setScalar(0.72);
   add(plane(2.4, 2.4), leftMat, [-1.5, 1.2, 1.2], [0, Math.PI/2, 0]).castShadow = false;
-  add(plane(2.4, 2.4), sideMat, [1.5, 1.2, 1.2], [0, -Math.PI/2, 0]).castShadow = false;
-  add(plane(3, 2.4), ceilMat, [0, 2.4, 1.2], [Math.PI/2, 0, 0]).castShadow = false;
+  const rightMat = own(sideMat.clone()); rightMat.color.setScalar(0.98); add(plane(2.4, 2.4), rightMat, [1.5, 1.2, 1.2], [0, -Math.PI/2, 0]).castShadow = false;
+  ceilMat.color.setScalar(0.80); add(plane(3, 2.4), ceilMat, [0, 2.373, 1.2], [Math.PI/2, 0, 0]).castShadow = false;
   // 천장 몰딩: 단면을 따라 길게 뽑는다
-  const profile = new THREE.Shape(); [[0, 0], [0.012, 0], [0.012, 0.012], [0.018, 0.020], [0.018, 0.036], [0.030, 0.046], [0.034, 0.058], [0.034, 0.064], [0, 0.064]].forEach(([x, y], k) => profile[k ? 'lineTo' : 'moveTo'](x, y));
+  const profile = new THREE.Shape(); [[0, 0], [0.012, 0], [0.012, 0.012], [0.018, 0.020], [0.018, 0.032], [0.030, 0.042], [0.034, 0.052], [0.034, 0.058], [0, 0.058]].forEach(([x, y], k) => profile[k ? 'lineTo' : 'moveTo'](x, y));
   const crown = (len) => { const g = new THREE.ExtrudeGeometry(profile, { depth: len, bevelEnabled: false }); g.translate(0, 0, -len/2); const q = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, q.getZ(i), q.getY(i) + q.getX(i)*0.7); return g; };
-  const cb = add(crown(3), trimMat, [0, 2.336, 0]); cb.rotation.y = -Math.PI/2;
-  add(crown(2.4), trimMat, [-1.5, 2.336, 1.2]); const cr = add(crown(2.4), trimMat, [1.5, 2.336, 1.2]); cr.rotation.y = Math.PI;
+  const CH = 2.373, cb = add(crown(3), trimMat, [0, CH - 0.064, 0]); cb.rotation.y = -Math.PI/2;
+  add(crown(2.4), trimMat, [-1.5, CH - 0.064, 1.2]); const cr = add(crown(2.4), trimMat, [1.5, CH - 0.064, 1.2]); cr.rotation.y = Math.PI;
   // 오른쪽 벽의 문틀
-  add(T.rounded(0.085, 1.25, 0.05, 0.006), trimMat, [1.485, 1.60, 0.275], [0, Math.PI/2, 0]); add(T.rounded(0.9, 0.085, 0.05, 0.006), trimMat, [1.485, 2.185, 0.70], [0, Math.PI/2, 0]); add(T.rounded(0.98, 0.036, 0.095, 0.006), trimMat, [1.465, 0.965, 0.70], [0, Math.PI/2, 0]);
+  const darkTrim = own(trimMat.clone()); darkTrim.color.setScalar(1.15); add(T.uvm(T.rounded(0.070, 1.25, 0.034, 0.006), true), darkTrim, [1.490, 1.60, 0.375], [0, Math.PI/2, 0]); add(T.rounded(0.9, 0.070, 0.034, 0.006), darkTrim, [1.490, 2.190, 0.78], [0, Math.PI/2, 0]); add(T.rounded(0.96, 0.030, 0.075, 0.006), darkTrim, [1.470, 0.965, 0.80], [0, Math.PI/2, 0]);
 
   /* 사진을 붙인 바탕: 가장자리가 찢긴 두꺼운 종이 */
   const x0 = X(398), x1 = X(987), y0 = Y(545), y1 = Y(236), bw = x1 - x0, bh = y1 - y0;
@@ -114,7 +114,7 @@ export function createBoardScene(K, stage) {
   }
 
   /* ---------------------------------------------------------------- 압정과 실 */
-  function threadMat() { return thread.mat ??= T.std({ map: T.tex(32, 32, (g, w, h) => { g.fillStyle = '#9c2a20'; g.fillRect(0, 0, w, h); for (let k = -2; k < 6; k++) { g.strokeStyle = k % 2 ? 'rgba(88,20,14,.30)' : 'rgba(196,78,62,.26)'; g.lineWidth = 7; g.beginPath(); g.moveTo(k*10 - 8, h + 4); g.lineTo(k*10 + 26, -4); g.stroke(); } }), color: 0xffffff, roughness: 0.82 }); }
+  function threadMat() { return thread.mat ??= T.std({ map: T.tex(32, 32, (g, w, h) => { g.fillStyle = '#84302a'; g.fillRect(0, 0, w, h); for (let k = -2; k < 6; k++) { g.strokeStyle = k % 2 ? 'rgba(88,20,14,.30)' : 'rgba(176,84,72,.30)'; g.lineWidth = 7; g.beginPath(); g.moveTo(k*10 - 8, h + 4); g.lineTo(k*10 + 26, -4); g.stroke(); } }), color: 0xffffff, roughness: 0.82 }); }
   function thread(a, b, { radius = 0.0029, sag = 0, seg = 14 } = {}) {
     const len = a.distanceTo(b), mid = a.clone().lerp(b, 0.5); mid.y -= len*0.012 + sag; mid.z += 0.002;
     const g = new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, mid.multiplyScalar(2).sub(a.clone().add(b).multiplyScalar(0.5)), b), seg, radius, 6), uv = g.attributes.uv;
@@ -126,7 +126,7 @@ export function createBoardScene(K, stage) {
   {
     const head = T.lathe([[0, 0.0235], [0.0036, 0.0232], [0.0056, 0.0215], [0.0064, 0.0190], [0.0058, 0.0165], [0.0036, 0.0148], [0.0032, 0.0105], [0.0052, 0.0092], [0.0050, 0.0080], [0.0009, 0.0074], [0.0009, 0]], 16); head.rotateX(Math.PI/2);
     const im = new THREE.InstancedMesh(head, T.std({ color: 0xffffff, roughness: 0.42, metalness: 0.15 }), pins.length), r = rng(3), m = new THREE.Matrix4(), c = new THREE.Color();
-    pins.forEach(([x, y, z], k) => { m.compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler((r() - 0.5)*0.5 - 0.15, (r() - 0.5)*0.5, 0)), V(0.9, 0.9, 0.9)); im.setMatrixAt(k, m); im.setColorAt(k, c.set(['#4a2a18', '#3a2114', '#5b2416', '#2c1c12'][k % 4])); }); im.castShadow = true; im.frustumCulled = false; scene.add(im);
+    pins.forEach(([x, y, z], k) => { m.compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler((r() - 0.5)*0.5 - 0.15, (r() - 0.5)*0.5, 0)), V(0.9, 0.9, 0.9)); im.setMatrixAt(k, m); im.setColorAt(k, c.set(['#8a5c40', '#6e4530', '#8d4a34', '#5a3a28'][k % 4])); }); im.castShadow = true; im.frustumCulled = false; scene.add(im);
   }
   // 장식 실: 하나의 물체로 합치고, 앞에서부터 필요한 만큼만 그린다
   const threads = new THREE.Mesh(new THREE.BufferGeometry(), threadMat()); threads.castShadow = threads.receiveShadow = true; threads.frustumCulled = false; scene.add(threads);
@@ -160,13 +160,13 @@ export function createBoardScene(K, stage) {
   function createStudio() {
     const s = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 0.05, 10), lamp = new THREE.PointLight(0xffc98c, 1.5, 0, 2); lamp.castShadow = true; lamp.shadow.mapSize.set(512, 512); lamp.shadow.bias = -0.002; lamp.position.set(-0.35, 0.55, 0.65); s.add(lamp, new THREE.HemisphereLight(0x9a8a70, 0x20160c, 0.35));
     const back = T.mesh(plane(3, 3), sideMat, [0, 0, -0.22], [0, 0, 0], s); back.castShadow = false;
-    return (name, dist, rot = [0, 0, 0], y = 0, w = 384, h = 384, opt = {}) => { const o = T[name](...(opt.args || [])); o.rotation.set(...rot); o.position.y = y; s.add(o); if (opt.floor !== undefined) { const f = T.mesh(plane(3, 3), T.M.desk(), [0, opt.floor, 0], [-Math.PI/2, 0, 0], s); f.name = 'floor'; } cam.position.set(...(opt.from || [0, 0.04, 1])).normalize().multiplyScalar(dist); cam.lookAt(0, opt.look || 0, 0); const c = stage.snapshot(s, cam, w, h, { blur: 2.4, exposure: opt.exposure || 1.15 }); s.remove(o); const f = s.getObjectByName('floor'); if (f) s.remove(f); return c; };
+    return (name, dist, rot = [0, 0, 0], y = 0, w = 384, h = 384, opt = {}) => { const o = T[name](...(opt.args || [])); o.rotation.set(...rot); o.position.y = y; s.add(o); if (opt.floor !== undefined) { const f = T.mesh(plane(3, 3), T.M.desk(), [0, opt.floor, 0], [-Math.PI/2, 0, 0], s); f.name = 'floor'; } cam.position.set(...(opt.from || [0, 0.04, 1])).normalize().multiplyScalar(dist); cam.lookAt(0, opt.look || 0, 0); const c = stage.snapshot(s, cam, w, h, { blur: 2.4, exposure: opt.exposure || 1.05 }); T.fade(c.getContext('2d'), w, h, 0.52); s.remove(o); const f = s.getObjectByName('floor'); if (f) s.remove(f); return c; };
   }
   function drawClue(id, g, x, y, w, h) {
     const shot = (c) => { g.drawImage(c, x, y, w, h); const v = g.createRadialGradient(x + w/2, y + h/2, h*0.2, x + w/2, y + h/2, h*0.8); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(14,8,3,.62)'); g.fillStyle = v; g.fillRect(x, y, w, h); }, r = w/h;
     const px = 360, py = Math.round(px/r), hand = (t, X0, Y0, s, a = 0) => { g.save(); g.translate(x + w*X0, y + h*Y0); g.rotate(a); g.font = `${Math.round(h*s)}px ${HAND}`; g.fillStyle = 'rgba(34,24,20,.88)'; g.fillText(t, 0, 0); g.restore(); };
     if (id === 'clock_1010') shot(studio('clock', 0.72, [0, -0.12, 0], 0, px, py));
-    else if (id === 'scratched_photo') { const [c, q] = canvas2d(Math.round(w), Math.round(h)); T.groupPhoto(q, c.width, c.height, { blur: 3 }); g.drawImage(c, x, y, w, h); }
+    else if (id === 'scratched_photo') { const [c, q] = canvas2d(Math.round(w), Math.round(h)); T.groupPhoto(q, c.width, c.height, { blur: 3 }); T.fade(q, c.width, c.height, 0.45); g.drawImage(c, x, y, w, h); }
     else if (id === 'empty_trophy_spot') shot(studio('shelf', 0.78, [0.16, 0.05, 0], -0.02, px, py, { from: [0, 0.25, 1] }));
     else if (id === 'broken_frame') shot(studio('frame', 0.80, [0, 0.16, 0.02], 0, px, py));
     else if (id === 'hidden_trophy') shot(studio('trophy', 0.62, [0, 0.35, 0], -0.115, px, py, { from: [0.1, 0.16, 1], floor: -0.116 }));
@@ -174,7 +174,7 @@ export function createBoardScene(K, stage) {
     else if (id === 'mirror_uncovered') shot(studio('mirror', 0.78, [0, 0.10, 0], 0, px, py, { exposure: 1.5 }));
     else if (id === 'sofa_view') { // 소파에서 본 복도 입구: 방문은 보이지 않는다
       const [c, q] = canvas2d(320, Math.round(320/r)), W = c.width, H = c.height, v = q.createLinearGradient(0, 0, W, 0); v.addColorStop(0, '#6d5a3e'); v.addColorStop(0.5, '#8a7350'); v.addColorStop(1, '#4a3b28'); q.fillStyle = v; q.fillRect(0, 0, W, H); q.fillStyle = '#2f1c10'; q.fillRect(0, H*0.84, W, H*0.16);
-      q.fillStyle = '#0d0906'; q.fillRect(W*0.42, H*0.14, W*0.24, H*0.74); q.fillStyle = '#4c3e2b'; q.beginPath(); q.moveTo(W*0.66, H*0.14); q.lineTo(W*0.58, H*0.24); q.lineTo(W*0.58, H*0.80); q.lineTo(W*0.66, H*0.88); q.fill(); q.fillStyle = '#24160d'; q.fillRect(W*0.395, H*0.10, W*0.026, H*0.78); q.fillRect(W*0.66, H*0.10, W*0.026, H*0.78); q.fillStyle = '#3b2c1d'; q.fillRect(0, H*0.66, W*0.30, H*0.34); T.soften(q, W, H, 3.2); shot(c);
+      q.fillStyle = '#0d0906'; q.fillRect(W*0.42, H*0.14, W*0.24, H*0.74); q.fillStyle = '#4c3e2b'; q.beginPath(); q.moveTo(W*0.66, H*0.14); q.lineTo(W*0.58, H*0.24); q.lineTo(W*0.58, H*0.80); q.lineTo(W*0.66, H*0.88); q.fill(); q.fillStyle = '#24160d'; q.fillRect(W*0.395, H*0.10, W*0.026, H*0.78); q.fillRect(W*0.66, H*0.10, W*0.026, H*0.78); q.fillStyle = '#3b2c1d'; q.fillRect(0, H*0.66, W*0.30, H*0.34); T.soften(q, W, H, 3.2); T.fade(q, W, H, 0.4); shot(c);
     } else if (id === 'night_shift_memo') { hand('서연 오늘', 0.10, 0.36, 0.21, -0.03); hand('야간 근무', 0.10, 0.60, 0.21, -0.03); hand('9시~6시', 0.12, 0.82, 0.15, -0.03); }
     else if (id === 'work_record') { g.fillStyle = 'rgba(34,26,18,.86)'; g.font = `700 ${Math.round(h*0.115)}px ${FONT}`; g.fillText('근무 기록표', x + w*0.18, y + h*0.15); g.font = `${Math.round(h*0.092)}px ${FONT}`; ['20:52  출근', '21:34  판매', '22:10  판매  서연', '23:05  확인', '06:03  퇴근'].forEach((t, k) => g.fillText(t, x + w*0.18, y + h*(0.325 + k*0.166))); g.strokeStyle = 'rgba(168,40,26,.9)'; g.lineWidth = h*0.014; g.beginPath(); g.ellipse(x + w*0.40, y + h*0.625, w*0.28, h*0.088, -0.03, 0, 7); g.stroke(); }
     else if (id === 'unsent_letter') { hand('너에게.', 0.12, 0.13, 0.085); const l = rng(6); g.strokeStyle = 'rgba(40,30,26,.62)'; g.lineWidth = h*0.0052; for (let k = 0; k < 13; k++) { const Y0 = y + h*(0.21 + k*0.049); if (k === 5 || k === 9) continue; g.beginPath(); for (let t = 0.12; t < 0.72 + l()*0.18; t += 0.012) g.lineTo(x + w*t, Y0 + (l() - 0.5)*h*0.016); g.stroke(); } hand('서연', 0.66, 0.93, 0.085); }
@@ -182,10 +182,10 @@ export function createBoardScene(K, stage) {
   }
 
   /* ---------------------------------------------------------------- 전구 */
-  const lampPos = V(0.008, 2.0, 0.53), hang = T.group(); hang.position.set(lampPos.x, 2.4, lampPos.z); hang.scale.setScalar(1.07); scene.add(hang);
-  const light = new THREE.PointLight(0xffead6, 1, 0, 2); light.castShadow = true; light.shadow.mapSize.setScalar(stage.low ? 1024 : 2048); light.shadow.camera.near = 0.08; light.shadow.camera.far = 4; light.shadow.bias = -0.0012; light.shadow.normalBias = 0.004; light.shadow.radius = 5;
-  light.position.set(0, (lampPos.y - 2.4)/1.07, 0); hang.add(light);
-  const black = T.M.flat('#120d08', 0.5), unlit = new THREE.MeshBasicMaterial({ color: 0x211a12 });
+  const lampPos = V(0.008, 1.986, 0.53), hang = T.group(); hang.position.set(lampPos.x, 2.4, lampPos.z); hang.scale.setScalar(1.07); scene.add(hang);
+  const light = new THREE.PointLight(0xffead6, 1, 0, 2); light.castShadow = true; light.shadow.mapSize.setScalar(stage.low ? 1024 : 2048); light.shadow.camera.near = 0.08; light.shadow.camera.far = 4; light.shadow.bias = -0.0012; light.shadow.normalBias = 0.004; light.shadow.radius = 7; light.shadow.intensity = 0.80;
+  light.position.set(0, (lampPos.y - 2.4)/1.07 - 0.045, 0); hang.add(light);
+  const black = T.M.flat('#120d08', 0.5), unlit = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, map: T.tex(128, 4, (g, w, h) => { const e = g.createLinearGradient(0, 0, w, 0); [[0, '#3b3124'], [0.10, '#2c241a'], [0.22, '#120e09'], [0.78, '#120e09'], [0.90, '#4a3e2d'], [1, '#3b3124']].forEach(([k, c]) => e.addColorStop(k, c)); g.fillStyle = e; g.fillRect(0, 0, w, h); }) });
   {
     const off = (lampPos.y - 2.4)/1.07; // 전구 중심. 소켓과 전선은 빛 바로 옆이라 조명을 받지 않는 검은 재질로 둔다.
     const B = (geo, mat, at, rot) => { const m = T.mesh(geo, mat, at, rot, hang); m.castShadow = m.receiveShadow = false; return m; };
@@ -193,19 +193,19 @@ export function createBoardScene(K, stage) {
     B(T.tube([V(-0.004, 0.02, 0), V(-0.007, -0.070, 0.002), V(-0.024, -0.130, 0.003), V(-0.024, -0.157, 0.003), V(-0.008, -0.166, 0.004), V(0.008, -0.148, 0.003), V(0.019, -0.112, 0.002), V(0.014, -0.070, 0), V(0.006, 0.02, 0)], 0.0036, 80, 8), unlit);
     const frayed = new THREE.MeshBasicMaterial({ color: 0x6b5232 }); B(T.tube([V(0, -0.186, 0.004), V(-0.006, -0.206, 0.005), V(-0.021, -0.240, 0.004)], 0.0012, 12, 5), frayed); B(T.tube([V(0.001, -0.166, 0.004), V(0.005, -0.186, 0.005), V(0.011, -0.200, 0.004)], 0.0020, 12, 5), unlit);
     B(T.lathe([[0, 0.142], [0.0050, 0.142], [0.0075, 0.131], [0.0165, 0.126], [0.0205, 0.118], [0.0212, 0.108], [0.0205, 0.1065], [0.0200, 0.080], [0.0205, 0.0780], [0.0205, 0.0665], [0.0165, 0.0650], [0, 0.065]], 32), unlit, [0, off, 0]);
-    B(T.lathe([[0.0206, 0.0800], [0.0216, 0.0785], [0.0206, 0.0765]], 32), new THREE.MeshBasicMaterial({ color: 0x8a7248 }), [0, off, 0]); B(T.lathe([[0.0213, 0.1085], [0.0216, 0.1078], [0.0213, 0.107]], 32), new THREE.MeshBasicMaterial({ color: 0x3a2c1a }), [0, off, 0]);
+    B(T.lathe([[0.0206, 0.0815], [0.0219, 0.0800], [0.0219, 0.0780], [0.0206, 0.0765]], 32), new THREE.MeshBasicMaterial({ color: 0xb39a6a, side: THREE.DoubleSide }), [0, off, 0]); B(T.lathe([[0.0213, 0.1085], [0.0216, 0.1078], [0.0213, 0.107]], 32), new THREE.MeshBasicMaterial({ color: 0x5a4a30, side: THREE.DoubleSide }), [0, off, 0]);
     B(new THREE.CylinderGeometry(0.0022, 0.0022, 0.016, 10), unlit, [0.027, off + 0.099, 0], [0, 0, Math.PI/2]); B(new THREE.SphereGeometry(0.0048, 14, 10), unlit, [0.0375, off + 0.0995, 0]);
     // 유리: 가운데는 밝고 테두리는 옅게 비친다
     const glass = new THREE.Mesh(T.lathe([[0, -0.0385], [0.010, -0.0378], [0.0210, -0.0335], [0.0300, -0.0250], [0.0352, -0.0130], [0.0365, -0.0010], [0.0345, 0.0120], [0.0290, 0.0255], [0.0230, 0.0380], [0.0195, 0.0500], [0.0185, 0.0660]], 48), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.BackSide, uniforms: { uK: { value: 1 } },
       vertexShader: 'varying vec3 n, e; varying float y; void main(){ vec4 m = modelViewMatrix*vec4(position, 1.0); n = normalize(normalMatrix*normal); e = normalize(-m.xyz); y = position.y; gl_Position = projectionMatrix*m; }',
-      fragmentShader: `uniform float uK; varying vec3 n, e; varying float y; void main(){ float f = clamp(abs(dot(n, e)), 0.0, 1.0), core = exp(-pow((y + 0.006)/0.020, 2.0)); vec3 c = mix(vec3(0.98, 0.90, 0.74), vec3(1.0, 0.975, 0.92), f*core)*(0.86 + 0.30*core); float a = mix(0.95, 0.52, smoothstep(0.0, 0.45, f)); a = mix(a, 1.0, f*f*core); gl_FragColor = vec4(c*uK, a*mix(0.55, 1.0, smoothstep(0.062, 0.020, y))); }` })); glass.position.y = off; hang.add(glass);
+      fragmentShader: `uniform float uK; varying vec3 n, e; varying float y; void main(){ float f = clamp(abs(dot(n, e)), 0.0, 1.0), core = exp(-pow((y + 0.004)/0.030, 2.0)); float rim = 1.0 - smoothstep(0.10, 0.42, f); core *= f*f; vec3 c = mix(vec3(0.93, 0.85, 0.69), vec3(1.0, 0.985, 0.94), max(core, rim*0.75)); float a = max(mix(0.62, 1.0, core), rim*0.92); gl_FragColor = vec4(c*uK, a*mix(0.75, 1.0, smoothstep(0.062, 0.020, y))); }` })); glass.position.y = off; hang.add(glass);
     const hot = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2.8, 2.3) }), wire = new THREE.Mesh(T.tube([V(-0.002, off + 0.036, 0), V(-0.011, off - 0.008, 0), V(-0.006, off - 0.002, 0.003), V(0, off - 0.010, -0.002), V(0.006, off - 0.002, 0.003), V(0.011, off - 0.008, 0), V(0.002, off + 0.036, 0)], 0.0009, 60, 6), hot); hang.add(wire); const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.0030, 0.0045, 0.028, 12), hot); stem.position.y = off + 0.050; hang.add(stem);
     hang.userData = { glass, wire };
     // 전구 둘레의 번짐
     const glowTex = own(stage.texture((() => { const [c, g] = canvas2d(256, 256), e = g.createRadialGradient(128, 128, 0, 128, 128, 128); e.addColorStop(0, 'rgba(255,232,190,1)'); e.addColorStop(0.10, 'rgba(255,214,150,.62)'); e.addColorStop(0.28, 'rgba(255,186,110,.20)'); e.addColorStop(0.6, 'rgba(255,160,80,.05)'); e.addColorStop(1, 'rgba(255,150,70,0)'); g.fillStyle = e; g.fillRect(0, 0, 256, 256); return c; })()));
     const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.34 })); glow.scale.setScalar(0.66); glow.position.y = off; hang.add(glow); hang.userData.glow = glow;
   }
-  const fill = new THREE.HemisphereLight(0xbdb09a, 0x5a4a38, 0.30); scene.add(fill); const front = new THREE.PointLight(0xc9a67c, 0.16, 0, 2); front.position.set(0.1, 1.05, 1.9); scene.add(front);
+  const fill = new THREE.HemisphereLight(0xc2b59c, 0x66543e, 0.40); scene.add(fill); const front = new THREE.PointLight(0xcaa884, 0.62, 0, 2); front.position.set(0.1, 0.62, 1.75); scene.add(front);
 
   /* ---------------------------------------------------------------- 책상 */
   const desk = T.group(); scene.add(desk);
@@ -217,8 +217,8 @@ export function createBoardScene(K, stage) {
     const w = T.M.wood(); T.mesh(T.rounded(1.06, 0.115, 0.022, 0.003), w, [0, DY - 0.092, 0.50], [0, 0, 0], desk); T.mesh(T.rounded(0.40, 0.088, 0.016, 0.004), w, [0.315, DY - 0.094, 0.512], [0, 0, 0], desk);
     T.mesh(T.tube([V(-0.045, 0, 0), V(-0.040, -0.004, 0.014), V(0, -0.010, 0.020), V(0.040, -0.004, 0.014), V(0.045, 0, 0)], 0.0042, 24, 8), T.M.metal('#4d4030', 0.5), [0.315, DY - 0.090, 0.520], [0, 0, 0], desk);
     for (const x of [-0.515, 0.515]) for (const z of [0.075, 0.485]) T.mesh(T.rounded(0.055, 0.86, 0.055, 0.004), w, [x, DY - 0.46, z], [0, 0, 0], desk); for (const x of [-0.53, 0.53]) T.mesh(T.rounded(0.40, 0.115, 0.020, 0.003), w, [x, DY - 0.092, 0.28], [0, Math.PI/2, 0], desk);
-    const rec = T.recorder(); rec.position.set(-0.262, DY, 0.272); rec.rotation.y = 0.30; rec.scale.setScalar(0.96); desk.add(rec); desk.userData.recorder = rec;
-    const note = (k, lines) => T.tex(360, 480, (q, W, H) => { paint(q, W, H, 50 + k, { base: '#c9bb98', stain: '#86683a', wear: 1 }); const r = rng(k + 60); q.strokeStyle = 'rgba(46,36,26,.55)'; q.lineWidth = 3; for (let i = 0; i < lines; i++) { q.beginPath(); for (let t = 0.1; t < 0.76 + r()*0.16; t += 0.014) q.lineTo(W*t, H*(0.10 + i*0.043) + (r() - 0.5)*6); q.stroke(); } });
+    const rec = T.recorder(); rec.position.set(-0.272, DY, 0.262); rec.rotation.y = 0.34; rec.scale.setScalar(1.10); desk.add(rec); desk.userData.recorder = rec;
+    const note = (k, lines) => T.tex(360, 480, (q, W, H) => { paint(q, W, H, 50 + k, { base: '#bfb59e', stain: '#7c6746', wear: 1 }); const r = rng(k + 60); q.strokeStyle = 'rgba(46,36,26,.55)'; q.lineWidth = 3; for (let i = 0; i < lines; i++) { q.beginPath(); for (let t = 0.1; t < 0.76 + r()*0.16; t += 0.014) q.lineTo(W*t, H*(0.10 + i*0.043) + (r() - 0.5)*6); q.stroke(); } });
     const papers = [[-0.052, 0.185, 0.16, 0], [-0.030, 0.200, 0.03, 1], [0.215, 0.180, -0.30, 2], [0.250, 0.190, -0.10, 3], [0.315, 0.300, -0.20, 4]]; papers.forEach(([x, z, a, k]) => { const m = T.mesh(cardGeometry(0.150, 0.198, k + 2, 0.22), T.std({ map: note(k, 15 + k), roughness: 0.9 }), [x, DY + 0.0014 + k*0.0010, z], [-Math.PI/2, 0, a], desk); m.material.shadowSide = THREE.DoubleSide; m.scale.setScalar(0.92); });
     // 공책
     const book = T.group(); for (const [y, h, c] of [[0.0035, 0.004, '#b6a57f'], [0.012, 0.013, '#cbbd9b'], [0.0205, 0.004, '#bdae88']]) T.mesh(T.rounded(0.165, 0.205, h, 0.003), T.M.plastic(c, 0.85), [0, y, 0], [-Math.PI/2, 0, 0], book); const cover = T.tex(330, 410, (q, W, H) => { paint(q, W, H, 71, { base: '#c0b190', stain: '#76562a', wear: 0.9 }); q.fillStyle = 'rgba(36,26,18,.9)'; q.fillRect(0, 0, W*0.09, H); }); T.mesh(plane(0.163, 0.203), T.std({ map: cover, roughness: 0.85 }), [0, 0.0228, 0], [-Math.PI/2, 0, 0], book).castShadow = false; T.mesh(T.tube([V(0.078, 0.024, 0.03), V(0.092, 0.021, 0.024), V(0.096, 0.012, 0.034), V(0.084, 0.006, 0.05)], 0.0016, 16, 6), black, [0, 0, 0], [0, 0, 0], book); book.position.set(0.368, DY + 0.004, 0.292); book.rotation.y = -0.13; desk.add(book);
@@ -226,7 +226,7 @@ export function createBoardScene(K, stage) {
     T.mesh(T.tube([V(-0.18, DY + 0.006, 0.415), V(-0.10, DY + 0.004, 0.425), V(0.00, DY + 0.004, 0.36), V(0.045, DY + 0.005, 0.285), V(-0.01, DY + 0.007, 0.262), V(-0.055, DY + 0.005, 0.315), V(0.00, DY + 0.009, 0.345), V(0.055, DY + 0.008, 0.30), V(0.02, DY + 0.010, 0.235), V(-0.02, DY + 0.006, 0.225), V(0.0, DY + 0.005, 0.185), V(0.09, DY + 0.005, 0.205)], 0.0021, 160, 7), black, [0, 0, 0], [0, 0, 0], desk);
     T.mesh(T.tube([V(0.045, DY + 0.006, 0.30), V(0.085, DY + 0.005, 0.34), V(0.125, DY + 0.006, 0.325)], 0.0021, 24, 7), black, [0, 0, 0], [0, 0, 0], desk); T.mesh(T.lathe([[0, -0.018], [0.0035, -0.018], [0.0050, 0], [0.0095, 0.006], [0.0098, 0.014], [0.0060, 0.018], [0, 0.018]], 20), T.M.metal('#6b655a', 0.4), [0.142, DY + 0.010, 0.318], [0, 0, -Math.PI/2 + 0.2], desk);
     T.mesh(T.tube([V(-0.385, DY + 0.018, 0.30), V(-0.43, DY + 0.006, 0.325), V(-0.455, DY + 0.004, 0.36), V(-0.41, DY + 0.004, 0.385), V(-0.36, DY + 0.004, 0.395)], 0.0022, 40, 7), black, [0, 0, 0], [0, 0, 0], desk);
-    const r = rng(29), tack = T.lathe([[0, 0.008], [0.0045, 0.0078], [0.0055, 0.006], [0.0030, 0.004], [0.0028, 0.001], [0.0008, 0], [0.0004, -0.007]], 12), tacks = new THREE.InstancedMesh(tack, T.std({ color: 0xffffff, roughness: 0.4, metalness: 0.3 }), 26), m = new THREE.Matrix4(), c = new THREE.Color(); for (let k = 0; k < 26; k++) { const near = k < 20; m.compose(V(near ? 0.17 + r()*0.33 : -0.50 + r()*0.12, DY + 0.0045, near ? 0.10 + r()*0.30 : 0.24 + r()*0.18), new THREE.Quaternion().setFromEuler(new THREE.Euler(1.2 + r()*0.5, r()*6, r())), V(1.35, 1.35, 1.35)); tacks.setMatrixAt(k, m); tacks.setColorAt(k, c.set(['#6b5336', '#4a2f1c', '#8a3322', '#54452f'][k % 4])); } tacks.castShadow = true; desk.add(tacks);
+    const r = rng(29), tack = T.lathe([[0, 0.008], [0.0045, 0.0078], [0.0055, 0.006], [0.0030, 0.004], [0.0028, 0.001], [0.0008, 0], [0.0004, -0.007]], 12), tacks = new THREE.InstancedMesh(tack, T.std({ color: 0xffffff, roughness: 0.4, metalness: 0.3 }), 26), m = new THREE.Matrix4(), c = new THREE.Color(); for (let k = 0; k < 26; k++) { const near = k < 20; m.compose(V(near ? 0.17 + r()*0.33 : -0.50 + r()*0.12, DY + 0.0045, near ? 0.10 + r()*0.30 : 0.24 + r()*0.18), new THREE.Quaternion().setFromEuler(new THREE.Euler(1.2 + r()*0.5, r()*6, r())), V(1.35, 1.35, 1.35)); tacks.setMatrixAt(k, m); tacks.setColorAt(k, c.set(['#8d7350', '#6b4a30', '#7d5236', '#6d5b40'][k % 4])); } tacks.castShadow = true; desk.add(tacks);
     const scrap = T.tex(80, 60, (q, W, H) => paint(q, W, H, 81, { base: '#b9a47a', stain: '#6f5228', wear: 1 })); for (const [x, z, a] of [[-0.445, 0.265, 0.3], [0.07, 0.10, 0.9]]) T.mesh(cardGeometry(0.045, 0.028, 4, 0.5), T.std({ map: scrap, roughness: 0.9 }), [x, DY + 0.002, z], [-Math.PI/2, 0, a], desk);
   }
 
@@ -238,7 +238,7 @@ export function createBoardScene(K, stage) {
   const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ map: dustTex, size: 0.0085, transparent: true, opacity: 0.30, depthWrite: false, blending: THREE.AdditiveBlending })); dust.frustumCulled = false; scene.add(dust);
 
   /* ---------------------------------------------------------------- 상태 */
-  const links = new Map(), LAMP = 1.95;
+  const links = new Map(), LAMP = 1.74;
   let zoom = 1, zoomWant = 1, drag = null, flick = 0, focusRect = { x: 0, y: 0, w: 1, h: 1 }, aspect = 16/9, falling = [], converge = null;
 
   function setProgress(p) { // 0~1: 장식 실의 개수

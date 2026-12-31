@@ -31,8 +31,14 @@ async function main() {
   const solve = () => { closeTop(); cluesOf(state.loop).forEach((id) => take(id, false)); linksOf(state.loop).forEach((l) => K.parts.story.solveLink(l.id)); if (state.loop === 4) K.parts.story.solveOrder(); if (state.loop === 5) K.parts.story.placePhoto(); K.parts.story.completeLoop(); };
   const ending = (stage) => { go(5); solveAllBefore(); state.flags.story_ending = stage; events.emit('ending:start', {}); };
   const solveAllBefore = () => { cluesOf(5).forEach((id) => take(id, false)); linksOf(5).forEach((l) => K.parts.story.solveLink(l.id)); K.parts.story.placePhoto(); };
-  const view12 = () => { ending('exit'); setTimeout(() => window.shot12?.(), 3200/K.speed); };
-  Object.assign(window, { take, solve, go, ending, MEMORIES, runSpoilerCheck });
+  // 목표 이미지 12 와 같은 자리에서 멈춰 보기. 아무 키나 누르면 돌아온다.
+  const shot12 = ({ x = 3.3, y = 0.80, z = -13.66, fov = 67.7 } = {}) => {
+    player.toggleFlashlight(false); for (let k = 0; k < 30; k++) engine.step(0.05); engine.stop(); player.hand.visible = false; K.root.style.visibility = 'hidden'; player.ui.root.style.visibility = 'hidden';
+    const c = engine.camera, keep = { fov: c.fov }; c.position.set(x, y, z); c.rotation.set(0, 0, 0); c.fov = fov; c.updateProjectionMatrix(); c.updateMatrixWorld(); engine.render(0.016);
+    addEventListener('keydown', () => { K.root.style.visibility = player.ui.root.style.visibility = ''; c.fov = keep.fov; c.updateProjectionMatrix(); engine.start(); }, { once: true });
+  };
+  const view12 = () => { ending('exit'); const wait = setInterval(() => { if (engine.shell.doorById.door_front.angle > 1) { clearInterval(wait); shot12(); } }, 200); };
+  Object.assign(window, { take, solve, go, ending, MEMORIES, runSpoilerCheck, shot12, view12 });
 
   function refresh() {
     loops.replaceChildren(...[1, 2, 3, 4, 5].map((n) => { const b = button(`${n}회차`, () => go(n)); b.setAttribute('aria-pressed', String(K.parts.story.playing && state.loop === n && !state.flags.story_ending)); return b; }));

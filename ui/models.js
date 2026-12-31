@@ -99,33 +99,37 @@ function createModels(stage) {
     const t = g.createRadialGradient(w/2, h/2, h*0.3, w/2, h/2, h*0.95); t.addColorStop(0, 'rgba(60,36,14,.10)'); t.addColorStop(1, 'rgba(24,13,5,.66)'); g.fillStyle = t; g.fillRect(0, 0, w, h);
   }
 
+  // 오래된 사진처럼 색을 뺀다
+  const fade = (g, w, h, k) => { g.save(); g.globalCompositeOperation = 'saturation'; g.fillStyle = `rgba(128,128,128,${k})`; g.fillRect(0, 0, w, h); g.restore(); };
+
   // 보드에 붙은 이름 모를 사진들
   function strangePhoto(g, x, y, w, h, seed) {
     const r = rng(seed + 5), [c, q] = canvas2d(96, Math.round(96*h/w)), W = c.width, H = c.height, kind = seed % 5, warm = 0.95 + r()*0.75;
     q.fillStyle = `rgb(${Math.round(44*warm)},${Math.round(33*warm)},${Math.round(25*warm)})`; q.fillRect(0, 0, W, H);
-    for (let k = 0; k < 9; k++) { const cx = r()*W, cy = r()*H, R = W*(0.12 + r()*0.4), gr = q.createRadialGradient(cx, cy, 0, cx, cy, R), l = r() < 0.5 ? [196, 152, 112] : [18, 12, 9]; gr.addColorStop(0, `rgba(${l},${0.16 + r()*0.46})`); gr.addColorStop(1, `rgba(${l},0)`); q.fillStyle = gr; q.fillRect(0, 0, W, H); }
-    if (kind === 0 || kind === 3) person(q, ['seoyeon', 'dohyun', 'third'][seed % 3], W*(0.40 + r()*0.2), H*(0.42 + r()*0.1), H*0.19, 0.72 + r()*0.3);
+    for (let k = 0; k < 9; k++) { const cx = r()*W, cy = r()*H, R = W*(0.12 + r()*0.4), gr = q.createRadialGradient(cx, cy, 0, cx, cy, R), l = r() < 0.5 ? [172, 146, 122] : [12, 9, 8]; gr.addColorStop(0, `rgba(${l},${0.16 + r()*0.46})`); gr.addColorStop(1, `rgba(${l},0)`); q.fillStyle = gr; q.fillRect(0, 0, W, H); }
+    if (kind === 0 || kind === 3) person(q, ['seoyeon', 'dohyun', 'third'][seed % 3], W*(0.40 + r()*0.2), H*(0.42 + r()*0.1), H*0.19, 0.60 + r()*0.25);
     else if (kind === 1) { person(q, 'dohyun', W*0.34, H*0.5, H*0.13, 0.75); person(q, 'seoyeon', W*0.66, H*0.53, H*0.125, 0.8); }
     else if (kind === 2) { q.fillStyle = 'rgba(12,8,6,.85)'; q.fillRect(W*0.36, H*0.16, W*0.3, H*0.84); q.fillStyle = 'rgba(206,168,116,.55)'; q.fillRect(W*0.12, H*0.12, W*0.13, H*0.5); }
     else { q.fillStyle = 'rgba(196,166,122,.5)'; q.fillRect(W*0.2, H*0.55, W*0.6, H*0.07); q.fillStyle = 'rgba(14,9,6,.7)'; q.beginPath(); q.ellipse(W*0.5, H*0.42, W*0.16, H*0.26, 0, 0, 7); q.fill(); }
-    soften(q, W, H, 6 + (seed % 3)); soften(q, W, H, 3); g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(c, x, y, w, h);
-    g.fillStyle = 'rgba(178,146,106,.13)'; g.fillRect(x, y, w, h); const v = g.createLinearGradient(x, y, x + w, y + h); v.addColorStop(0, 'rgba(255,238,206,.12)'); v.addColorStop(0.35, 'rgba(255,238,206,0)'); g.fillStyle = v; g.fillRect(x, y, w, h); g.restore();
+    for (let k = 0; k < 7; k++) { const cx = r()*W, l = r() < 0.55 ? [190, 170, 148] : [10, 8, 7], ww = W*(0.05 + r()*0.18), gr = q.createLinearGradient(cx - ww, 0, cx + ww, 0), a = 0.16 + r()*0.34; gr.addColorStop(0, `rgba(${l},0)`); gr.addColorStop(0.5, `rgba(${l},${a})`); gr.addColorStop(1, `rgba(${l},0)`); q.save(); q.translate(0, H/2); q.rotate((r() - 0.5)*0.5); q.fillStyle = gr; q.fillRect(-W, -H, W*3, H*2); q.restore(); }
+    soften(q, W, H, 7 + (seed % 3)); soften(q, W, H, 3); fade(q, W, H, 0.34); q.globalCompositeOperation = 'multiply'; q.fillStyle = 'rgb(236,206,178)'; q.fillRect(0, 0, W, H); q.globalCompositeOperation = 'soft-light'; q.fillStyle = 'rgba(0,0,0,.12)'; q.fillRect(0, 0, W, H); q.globalCompositeOperation = 'source-over'; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(c, x, y, w, h);
+     const v = g.createLinearGradient(x, y, x + w, y + h); v.addColorStop(0, 'rgba(255,238,206,.12)'); v.addColorStop(0.35, 'rgba(255,238,206,0)'); g.fillStyle = v; g.fillRect(x, y, w, h); g.restore();
   }
 
   /* 폴라로이드와 메모 한 장을 (x, y, w, h) 칸에 그린다 */
   function drawCard(g, x, y, w, h, type, seed, inner) {
     const r = rng(seed + 11); g.save(); g.translate(x, y); g.beginPath(); g.rect(0, 0, w, h); g.clip();
     if (type === 'polaroid' || type === 'wide') {
-      paint(g, w, h, seed, { base: '#c3b8a2', stain: '#7d6745', wear: 1 });
+      paint(g, w, h, seed, { base: '#b9b09d', stain: '#74624a', wear: 1.1 });
       const m = w*(type === 'wide' ? 0.055 : 0.075), foot = h*(type === 'wide' ? 0.12 : 0.215), iw = w - m*2, ih = h - m*1.1 - foot;
       if (inner) { g.save(); g.beginPath(); g.rect(m, m*1.1, iw, ih); g.clip(); inner(g, m, m*1.1, iw, ih); g.restore(); } else strangePhoto(g, m, m*1.1, iw, ih, seed);
       g.strokeStyle = 'rgba(40,28,14,.55)'; g.lineWidth = Math.max(1, w*0.006); g.strokeRect(m, m*1.1, iw, ih);
-    } else if (type === 'sticky') { paint(g, w, h, seed, { base: '#bda464', stain: '#7d6434', wear: 0.6 }); const s = g.createLinearGradient(0, 0, 0, h); s.addColorStop(0, 'rgba(70,46,10,.26)'); s.addColorStop(0.2, 'rgba(70,46,10,0)'); g.fillStyle = s; g.fillRect(0, 0, w, h); inner?.(g, 0, 0, w, h);
+    } else if (type === 'sticky') { paint(g, w, h, seed, { base: '#b8a66e', stain: '#7a683f', wear: 0.6 }); const s = g.createLinearGradient(0, 0, 0, h); s.addColorStop(0, 'rgba(70,46,10,.26)'); s.addColorStop(0.2, 'rgba(70,46,10,0)'); g.fillStyle = s; g.fillRect(0, 0, w, h); inner?.(g, 0, 0, w, h);
     } else if (type === 'index') {
       paint(g, w, h, seed, { base: '#c6bcaa', stain: '#8b7b60', wear: 0.5 }); g.strokeStyle = 'rgba(92,84,86,.42)'; g.lineWidth = Math.max(1, h*0.007); for (let k = 2; k < 12; k++) { g.beginPath(); g.moveTo(0, h*k/12); g.lineTo(w, h*k/12); g.stroke(); }
       g.strokeStyle = 'rgba(150,60,46,.55)'; g.beginPath(); g.moveTo(w*0.14, 0); g.lineTo(w*0.14, h); g.stroke(); inner?.(g, 0, 0, w, h);
     } else {
-      paint(g, w, h, seed, { base: type === 'grey' ? '#b3ab9b' : '#b9a883', stain: type === 'grey' ? '#7d725c' : '#7f5b28', wear: 1.2 });
+      paint(g, w, h, seed, { base: type === 'grey' ? '#ada594' : '#b6aa8e', stain: type === 'grey' ? '#7a6f5a' : '#7a623c', wear: 1.2 });
       if (inner) inner(g, 0, 0, w, h); else if (seed % 3 === 0) { g.strokeStyle = 'rgba(58,42,22,.34)'; g.lineWidth = Math.max(1, h*0.006); for (let k = 0; k < 9; k++) { const yy = h*(0.2 + k*0.075); g.beginPath(); g.moveTo(w*0.13, yy); for (let t = 0.13; t < 0.86 - (k === 8 ? 0.3 : 0); t += 0.02) g.lineTo(w*t, yy + (r() - 0.5)*h*0.014); g.stroke(); } }
     }
     g.restore();
@@ -153,23 +157,23 @@ function createModels(stage) {
 
   // 탁상용 녹음기. 목표 이미지의 책상 왼쪽에 있는 것
   function recorder() {
-    const g = group(), W = 0.25, L = 0.30, H = 0.052, shell = M.plastic('#a89b7c', 0.52), black = M.plastic('#1b1712', 0.45);
+    const g = group(), W = 0.25, L = 0.30, H = 0.043, shell = M.plastic('#a19782', 0.55), black = M.plastic('#1b1712', 0.45);
     const top = mesh(rounded(W, L, H, 0.012), shell, [0, H/2 + 0.012, 0], [-Math.PI/2, 0, 0], g); top.name = 'body';
     mesh(rounded(W*0.98, L*0.99, 0.014, 0.008), black, [0, 0.007, 0], [-Math.PI/2, 0, 0], g);
-    mesh(rounded(W*1.01, 0.012, 0.006, 0.002), M.metal('#a59c88', 0.3), [0, 0.032, L/2 + 0.001], [0, 0, 0], g);
+    mesh(rounded(W*1.01, 0.012, 0.006, 0.002), M.metal('#6f6758', 0.4), [0, 0.026, L/2 + 0.001], [0, 0, 0], g);
     const y = H + 0.012;
     const grill = tex(512, 256, (q, w, h) => { paint(q, w, h, 9, { base: '#9c8f72', stain: '#54411f', wear: 1 }); for (let k = 0; k < 22; k++) { const yy = h*(0.05 + k*0.0425); q.fillStyle = '#0f0c08'; q.fillRect(w*0.03, yy, w*0.94, h*0.021); q.fillStyle = 'rgba(255,244,210,.25)'; q.fillRect(w*0.03, yy + h*0.021, w*0.94, 1.5); } });
-    const G = mesh(new THREE.PlaneGeometry(W*0.90, L*0.40), std({ map: grill, roughness: 0.6 }), [0, y + 0.0008, -L*0.27], [-Math.PI/2, 0, 0], g); G.castShadow = false;
+    const G = mesh(new THREE.PlaneGeometry(W*0.90, L*0.42), std({ map: grill, roughness: 0.6 }), [0, y + 0.0008, -L*0.255], [-Math.PI/2, 0, 0], g); G.castShadow = false;
     // 카세트가 보이는 창
-    mesh(rounded(W*0.90, L*0.235, 0.006, 0.004), black, [0, y + 0.001, L*0.06], [-Math.PI/2, 0, 0], g);
-    const tape = cassette('증언', true); tape.rotation.x = -Math.PI/2; tape.position.set(-W*0.06, y + 0.0002, L*0.06); tape.scale.set(1.18, 0.86, 0.9); g.add(tape);
-    const glass = mesh(new THREE.PlaneGeometry(W*0.62, L*0.18), std({ color: 0x1c1712, roughness: 0.12, metalness: 0.2, transparent: true, opacity: 0.38, envMap: env(), envMapIntensity: 1.4 }), [-W*0.06, y + 0.0092, L*0.06], [-Math.PI/2, 0, 0], g); glass.castShadow = false;
-    const reels = [-1, 1].map((s) => { const r = group(); for (let k = 0; k < 3; k++) mesh(new THREE.BoxGeometry(0.013, 0.0014, 0.0022), M.flat('#d8caa4', 0.6), [0, 0, 0], [0, k*Math.PI/3, 0], r); r.position.set(-W*0.06 + s*0.0195, y + 0.0078, L*0.057); g.add(r); return r; });
+    mesh(rounded(W*0.90, L*0.235, 0.006, 0.004), black, [0, y + 0.001, L*0.10], [-Math.PI/2, 0, 0], g);
+    const tape = cassette('증언', true); tape.rotation.x = -Math.PI/2; tape.position.set(-W*0.06, y + 0.0002, L*0.10); tape.scale.set(1.18, 0.86, 0.9); g.add(tape);
+    const glass = mesh(new THREE.PlaneGeometry(W*0.62, L*0.18), std({ color: 0x1c1712, roughness: 0.12, metalness: 0.2, transparent: true, opacity: 0.38, envMap: env(), envMapIntensity: 1.4 }), [-W*0.06, y + 0.0092, L*0.10], [-Math.PI/2, 0, 0], g); glass.castShadow = false;
+    const reels = [-1, 1].map((s) => { const r = group(); for (let k = 0; k < 3; k++) mesh(new THREE.BoxGeometry(0.013, 0.0014, 0.0022), M.flat('#d8caa4', 0.6), [0, 0, 0], [0, k*Math.PI/3, 0], r); r.position.set(-W*0.06 + s*0.0195, y + 0.0078, L*0.097); g.add(r); return r; });
     // 버튼 여섯 개, 첫 번째만 붉은색
-    const keys = []; for (let k = 0; k < 6; k++) { const b = mesh(rounded(W*0.118, 0.036, 0.018, 0.003), k ? M.plastic('#26211a', 0.42) : M.plastic('#a3231a', 0.45), [-W*0.36 + k*W*0.128, y + 0.0015, L*0.335], [-Math.PI/2 + 0.12, 0, 0], g); b.userData.y = b.position.y; keys.push(b); }
+    const keys = []; for (let k = 0; k < 6; k++) { const b = mesh(rounded(W*0.128, 0.044, 0.020, 0.003), k ? M.plastic('#3a352c', 0.5) : M.plastic('#98261d', 0.5), [-W*0.36 + k*W*0.136, y + 0.0010, L*0.385], [-Math.PI/2 + 0.12, 0, 0], g); b.userData.y = b.position.y; keys.push(b); }
     const mark = tex(256, 32, (q, w, h) => { q.fillStyle = '#9c8f72'; q.fillRect(0, 0, w, h); q.fillStyle = '#2a2116'; q.font = `600 15px ${FONT}`; ['녹음', '재생', '되감기', '감기', '멈춤', '꺼내기'].forEach((t, k) => q.fillText(t, 8 + k*42, 21)); });
-    const K = mesh(new THREE.PlaneGeometry(W*0.78, 0.012), std({ map: mark, roughness: 0.7 }), [-W*0.04, y + 0.0009, L*0.235], [-Math.PI/2, 0, 0], g); K.castShadow = false;
-    for (let k = 0; k < 2; k++) mesh(new THREE.CylinderGeometry(0.0055, 0.006, 0.006, 20), M.metal('#8f8877', 0.35), [W*0.36, y + 0.003, L*(0.02 + k*0.08)], [0, 0, 0], g);
+    const K = mesh(new THREE.PlaneGeometry(W*0.78, 0.012), std({ map: mark, roughness: 0.7 }), [-W*0.04, y + 0.0009, L*0.270], [-Math.PI/2, 0, 0], g); K.castShadow = false;
+    for (let k = 0; k < 2; k++) mesh(new THREE.CylinderGeometry(0.0055, 0.006, 0.006, 20), M.metal('#8f8877', 0.35), [W*0.36, y + 0.003, L*(0.06 + k*0.08)], [0, 0, 0], g);
     g.userData = { reels, keys, play(on) { keys[1].position.y = keys[1].userData.y - (on ? 0.006 : 0); }, spin(dt) { reels.forEach((r) => { r.rotation.y -= dt*2.6; }); } };
     return g;
   }
@@ -308,6 +312,6 @@ function createModels(stage) {
   return {
     M, free, uvm, rounded, lathe, tube, std, mesh, group, sheet, tex, env, V, D,
     person, soften, groupPhoto, strangePhoto, drawCard,
-    cassette, recorder, clock, photo, trophy, shelf, frame, shoe, shoes, mirror,
+    fade, cassette, recorder, clock, photo, trophy, shelf, frame, shoe, shoes, mirror,
   };
 }
