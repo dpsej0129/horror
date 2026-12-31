@@ -22,9 +22,9 @@ export function createRoom(ctx) {
   const colliders = [], lights = [], normal = sub('normal'), always = sub('always'), dawn = sub('dawn'); dawn.visible = false;
 
   /* ---------------------------------------------------------------- 신발장 */
-  const cabinet = sub('shoeCabinet', always);
+  const cabinet = sub('shoeCabinet', always), sideTone = new THREE.Vector4(0.075, 0.043, 0.025, 0.55);
   {
-    const p = new Parts(), still = { value: 0 }, brown = kit.ruin(tinted('woodLight', 0.86, 0.84, 0.66), { level: still, fade: [0.100, 0.055, 0.022, 0.70] }), dark = kit.ruin(tinted('woodDark', 1.6, 1.45, 1.2), { level: still, fade: [0.075, 0.043, 0.025, 0.55] }), cream = tinted('doorPaint', 0.95, 0.93, 0.84), L = CAB.z0 - CAB.z1, x1 = CAB.x + CAB.w;
+    const p = new Parts(), still = { value: 0 }, brown = kit.ruin(tinted('woodLight', 0.80, 0.92, 0.52), { level: still, matte: true, fade: [0.104, 0.063, 0.024, 0.76] }), dark = kit.ruin(tinted('woodDark', 1.6, 1.45, 1.2), { level: still, matte: true, fade: sideTone }), cream = kit.ruin(tinted('doorPaint', 0.95, 0.93, 0.84), { level: still, matte: true }), L = CAB.z0 - CAB.z1, x1 = CAB.x + CAB.w;
     const zc = (CAB.z0 + CAB.z1)/2, W = CAB.w - 0.02, xc = CAB.x + W/2;
     for (const [z, c] of [[CAB.z0 - 0.011, 0.95], [CAB.z1 + 0.011, 0.6]]) p.add(dark, rbox(W, CAB.h, 0.022, 0.003), { p: [xc, CAB.h/2, z], c: (x, y) => c*(0.75 + 0.35*smooth(-1.1, 0.4, y)) });
     p.add(dark, rbox(W, 0.022, L, 0.003), { p: [xc, CAB.h - 0.011, zc], c: 0.8 }); p.add(dark, rbox(0.01, CAB.h, L - 0.03, 0.002), { p: [CAB.x + 0.012, CAB.h/2, zc], c: 0.45 });
@@ -56,8 +56,9 @@ export function createRoom(ctx) {
   }
 
   /* ---------------------------------------------------------------- 문턱, 타일 걸레받이, 스위치 */
+  const tile = tinted('tileEntry', 0.46, 0.50, 0.40), tileTone = tile.color.clone();
   {
-    const p = new Parts(), wood = kit.ruin(tinted('woodDark', 1.6, 1.5, 1.3), { level: { value: 0 }, fade: [0.115, 0.070, 0.042, 0.5] }), tile = tinted('tileEntry', 0.46, 0.50, 0.40), h = 0.125, t = 0.022;
+    const p = new Parts(), wood = kit.ruin(tinted('woodDark', 1.6, 1.5, 1.3), { level: { value: 0 }, fade: [0.115, 0.070, 0.042, 0.5] }), h = 0.125, t = 0.022;
     p.add(wood, rbox(1.4, 0.040, 0.115, 0.008), { p: [3.3, 0.016, -14.215], c: (x, y, z) => 0.9 + 0.35*fbm(x*6, y*9, z*22, 3) });
     const run = (a, b, x, z, along) => p.add(tile, rbox(along ? t : b - a, h, along ? b - a : t, 0.003), { p: along ? [x, h/2, (a + b)/2] : [(a + b)/2, h/2, z], c: (q, y, w) => 0.82 + 0.3*fbm((q + w)*9, y*20, 2, 3) });
     run(Z[0], CAB.z1 - 0.005, X[0] + t/2, 0, true); run(CAB.z0 + 0.005, Z[1], X[0] + t/2, 0, true); run(Z[0], Z[1], X[1] - t/2, 0, true); run(X[0], DOOR[0] - 0.09, 0, Z[0] + t/2); run(DOOR[1] + 0.09, X[1], 0, Z[0] + t/2);
@@ -78,29 +79,30 @@ export function createRoom(ctx) {
     p.add(domeMat, new THREE.LatheGeometry([[0.001, 0.008], [0.030, 0.009], [0.060, 0.016], [0.092, 0.031], [0.118, 0.054], [0.134, 0.078], [0.140, 0.096]].map((q) => new THREE.Vector2(...q)), 44), { c: 1 }); p.add('brass', lathe([[0.001, -0.004], [0.007, -0.001], [0.009, 0.006], [0.006, 0.012]], 14), { c: 0.6 });
     const g = sub('domeLamp', always); p.build(g, { cast: false }); g.position.copy(lampAt);
   }
-  const lamp = new THREE.PointLight(0xffe8c8, 0, 5.4, 1.8); lamp.castShadow = true; lamp.shadow.radius = 5; lamp.position.set(lampAt.x, 1.72, lampAt.z); lamp.name = 'entryLamp'; group.add(lamp); lights.push(lamp);
+  const lamp = new THREE.PointLight(0xffe8c8, 0, 4.4, 1.7); lamp.castShadow = true; lamp.shadow.radius = 5; lamp.position.set(lampAt.x, 1.72, lampAt.z); lamp.name = 'entryLamp'; group.add(lamp); lights.push(lamp);
   const halo = kit.glow(0xffc878, 0.9, 0.16); halo.position.set(lampAt.x, 2.28, lampAt.z); normal.add(halo);
 
   /* ---------------------------------------------------------------- 신발 세 켤레 */
-  const shoeMat = phys({ color: 0xb3a990, roughness: 0.88 }), soleMat = phys({ color: 0xa79e8b, roughness: 0.8 }), laceMat = phys({ color: 0xb9b09a, roughness: 0.9 }); shoeMat.name = 'sneaker'; soleMat.name = 'sole'; laceMat.name = 'lace';
+  const shoeMat = phys({ color: 0xb3a990, roughness: 0.88, side: THREE.DoubleSide }), soleMat = phys({ color: 0xa79e8b, roughness: 0.8, side: THREE.DoubleSide }), laceMat = phys({ color: 0xb9b09a, roughness: 0.9 }); shoeMat.name = 'sneaker'; soleMat.name = 'sole'; laceMat.name = 'lace';
   function sneaker(p, M, side, { dust = 0, tone = 1 } = {}) { // 앞코가 +z, 길이 28cm
     const L = 0.285, lerp = (T, t) => { let k = 1; while (k < T.length - 1 && T[k][0] < t) k++; const [a, u] = T[k - 1], [b, v] = T[k], q = clamp((t - a)/(b - a), 0, 1), e = q*q*(3 - 2*q); return u + (v - u)*e; };
-    const width = [[0, 0.022], [0.05, 0.033], [0.22, 0.035], [0.42, 0.034], [0.62, 0.045], [0.78, 0.047], [0.90, 0.039], [0.97, 0.024], [1, 0.010]], height = [[0, 0.070], [0.06, 0.088], [0.22, 0.070], [0.36, 0.080], [0.44, 0.094], [0.60, 0.070], [0.76, 0.052], [0.90, 0.043], [1, 0.022]];
+    const width = [[0, 0.017], [0.04, 0.029], [0.10, 0.034], [0.22, 0.035], [0.42, 0.034], [0.62, 0.045], [0.78, 0.047], [0.90, 0.039], [0.97, 0.024], [1, 0.010]], height = [[0, 0.066], [0.06, 0.080], [0.22, 0.062], [0.36, 0.070], [0.44, 0.086], [0.60, 0.070], [0.76, 0.052], [0.90, 0.043], [1, 0.022]];
     const cx = (t) => side*(0.010*Math.sin(t*Math.PI*0.9) - 0.006*t), rise = (t) => 0.012*smooth(0.76, 1, t) + 0.004*smooth(0.1, 0, t);
     const open = [[1, 0], [1.02, 0.35], [0.95, 0.72], [0.80, 1], [0.66, 0.96], [0.58, 0.45], [0, 0.34]], shut = [[1, 0], [1.03, 0.30], [0.96, 0.60], [0.78, 0.84], [0.50, 0.96], [0.24, 1.0], [0, 1.0]];
-    const N = 30, P = [], C = [], I = [], K = 13;
+    const N = 30, P = [], C = [], I = [], K = 13; // 단면 13점을 뒤꿈치에서 앞코까지 잇는다
     for (let i = 0; i <= N; i++) { const t = i/N, w = lerp(width, t), h = lerp(height, t), m = smooth(0.40, 0.47, t);
       for (let k = 0; k < K; k++) { const j = k < 7 ? k : 12 - k, s = k < 7 ? 1 : -1, u = open[j][0]*(1 - m) + shut[j][0]*m, v = open[j][1]*(1 - m) + shut[j][1]*m; P.push(cx(t) + s*w*u, 0.026 + rise(t) + h*v, (t - 0.5)*L);
         const inside = (1 - m)*(j >= 5 ? 1 : j === 4 ? 0.4 : 0), panel = (t > 0.80 || (t > 0.44 && j >= 4) || (t < 0.14) ? 0.84 : 1)*(Math.abs(t - 0.30) < 0.025 || Math.abs(t - 0.37) < 0.018 ? 0.7 : 1); C.push(tone*(1 - 0.86*inside)*panel*(0.78 + 0.34*fbm(t*9 + side*3, k*0.7, 5, 3)) + dust*0.25*smooth(0.4, 1, v)*(1 - inside)); } }
     for (let i = 0; i < N; i++) for (let k = 0; k < K - 1; k++) { const a = i*K + k, b = a + K; I.push(a, a + 1, b, b, a + 1, b + 1); }
+    for (const [i, f] of [[0, 1], [N, 0]]) for (let k = 0; k < (f ? 3 : 6); k++) { const a = i*K + k, b = i*K + 12 - k; if (k === 5) { if (f) I.push(a, b, a + 1); else I.push(a, a + 1, b); } else if (f) I.push(a, b, a + 1, a + 1, b, b - 1); else I.push(a, a + 1, b, a + 1, b - 1, b); } // 뒤꿈치와 앞코 막기
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); let q = 0; p.add(shoeMat, g, { m: M, c: () => C[q++] });
     const S = [], T = [], rows = [[1.05, 0], [1.14, 0.004], [1.15, 0.020], [1.08, 0.030], [0.95, 0.031]]; for (let i = 0; i <= N; i++) { const t = i/N, w = lerp(width, t) + 0.002, z = (t - 0.5)*(L + 0.014); for (const s of [1, -1]) for (const [e, y] of rows) S.push(cx(t) + s*w*e, y*(1.15 - 0.2*t) + rise(t)*(y > 0.002 ? 1 : 0.8), z); }
     for (let i = 0; i < N; i++) for (const o of [0, 5]) for (let k = 0; k < 4; k++) { const a = i*10 + o + k, b = a + 10; if (o) T.push(a, b, a + 1, b, b + 1, a + 1); else T.push(a, a + 1, b, b, a + 1, b + 1); }
     for (const [i, f] of [[0, 1], [N, -1]]) for (let k = 0; k < 4; k++) { const a = i*10 + k, b = i*10 + 5 + k; if (f < 0) T.push(a, a + 1, b, b, a + 1, b + 1); else T.push(a, b, a + 1, b, b + 1, a + 1); }
     const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(S, 3)); sg.setIndex(T); sg.computeVertexNormals(); p.add(soleMat, sg, { m: M, c: (x, y, z) => tone*(y < 0.008 ? 0.55 : 0.92)*(0.72 + 0.4*fbm(x*40, y*60, z*30, 3)) });
     for (let k = 0; k < 5; k++) { const t = 0.47 + k*0.062, w = lerp(width, t)*0.52, y = 0.026 + rise(t) + lerp(height, t), z = (t - 0.5)*L; p.add(laceMat, tube([[cx(t) - w, y - 0.008, z], [cx(t) - w*0.4, y + 0.0035, z + (k % 2 ? 0.004 : -0.004)], [cx(t) + w*0.4, y + 0.0035, z + (k % 2 ? -0.004 : 0.004)], [cx(t) + w, y - 0.008, z]], 0.0024, { seg: 12, radial: 5 }), { m: M, c: tone }); }
-    p.add(laceMat, tube([[cx(0.45), 0.124, -0.012], [cx(0.45) + 0.018, 0.127, -0.004], [cx(0.45) + 0.026, 0.118, -0.018], [cx(0.45), 0.122, -0.012], [cx(0.45) - 0.020, 0.126, -0.002], [cx(0.45) - 0.028, 0.114, -0.016]], 0.0020, { seg: 26, radial: 5 }), { m: M, c: tone*0.95 });
-    p.add(shoeMat, cushion(0.040, 0.010, 0.060, { r: 0.004, n: [6, 2, 6], wrinkle: 0.002, seed: 2 }), { m: M, p: [cx(0.40), 0.118, -0.030], r: [-0.62, 0, 0], c: tone*0.9 });
+    p.add(laceMat, tube([[cx(0.45), 0.113, -0.006], [cx(0.45) + 0.018, 0.116, 0.002], [cx(0.45) + 0.026, 0.118, -0.018], [cx(0.45), 0.112, -0.006], [cx(0.45) - 0.020, 0.115, 0.004], [cx(0.45) - 0.028, 0.114, -0.016]], 0.0020, { seg: 26, radial: 5 }), { m: M, c: tone*0.95 });
+    p.add(shoeMat, cushion(0.040, 0.010, 0.060, { r: 0.004, n: [6, 2, 6], wrinkle: 0.002, seed: 2 }), { m: M, p: [cx(0.43), 0.101, -0.019], r: [-0.22, 0, 0], c: tone*0.62 });
   }
   const pose = (x, z, a) => new THREE.Matrix4().compose(V(x, 0.002, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, a, 0)), V(1, 1, 1));
   // [x, z, 방향(0 = 앞코가 남쪽)] 평소 자리와 엔딩에서 가지런히 놓인 자리
@@ -124,7 +126,7 @@ export function createRoom(ctx) {
   const doorTex = canvas(512, 1208, (g, w, h) => {
     const r = random(27); g.fillStyle = '#8f979c'; g.fillRect(0, 0, w, h); kit.blots(g, w, h, r, 70, 'rgba(60,66,68,.20)', 130); kit.blots(g, w, h, r, 50, 'rgba(176,180,176,.12)', 90);
     for (let k = 0; k < 70; k++) { const x = r()*w, y = r()*h, l = 30 + r()*190; const gr = g.createLinearGradient(0, y, 0, y + l); gr.addColorStop(0, `rgba(66,58,46,${0.10 + r()*0.22})`); gr.addColorStop(1, 'rgba(66,58,46,0)'); g.fillStyle = gr; g.fillRect(x, y, 1.5 + r()*6, l); }
-    const chip = (x, y, s, rust) => { const pts = []; const n = 7 + (r()*6 | 0); for (let i = 0; i < n; i++) { const a = i/n*Math.PI*2, d = s*(0.3 + r()*0.9); pts.push([x + Math.cos(a)*d*1.25, y + Math.sin(a)*d*0.8]); } const fill = (c, o) => { g.fillStyle = c; g.beginPath(); pts.forEach(([a, b]) => g.lineTo(a + o, b + o)); g.fill(); }; fill('rgba(28,28,26,.55)', 1.2); fill(rust ? `rgb(${78 + r()*30},${62 + r()*20},${46 + r()*14})` : `rgb(${128 + r()*40},${124 + r()*36},${104 + r()*30})`, 0); };
+    const chip = (x, y, s, rust) => { const pts = []; const n = 7 + (r()*6 | 0); for (let i = 0; i < n; i++) { const a = i/n*Math.PI*2, d = s*(0.3 + r()*0.9); pts.push([x + Math.cos(a)*d*1.25, y + Math.sin(a)*d*0.8]); } const fill = (c, o) => { g.fillStyle = c; g.beginPath(); pts.forEach(([a, b]) => g.lineTo(a + o, b + o)); g.fill(); }; fill('rgba(28,28,26,.55)', 1.2); const v = r(); fill(rust ? `rgb(${80 + v*26},${66 + v*18},${52 + v*12})` : `rgb(${132 + v*36},${130 + v*34},${118 + v*32})`, 0); };
     const spots = [[0.25, 0.05], [0.65, 0.20], [0.80, 0.28], [0.80, 0.56], [0.86, 0.62], [0.30, 0.42], [0.62, 0.77], [0.75, 0.78], [0.12, 0.88], [0.90, 0.95]];
     for (const [x, y] of spots) for (let k = 0; k < 16; k++) chip((x + (r() - 0.5)*0.22)*w, (y + (r() - 0.5)*0.06)*h, 1.5 + r()**3*17, r() < 0.45);
     for (let k = 0; k < 190; k++) { const e = r() < 0.5, x = e ? (r() < 0.5 ? r()**3*0.10 : 1 - r()**3*0.10) : r(), y = e ? r() : (r() < 0.4 ? r()**3*0.05 : 1 - r()**3*0.10); chip(x*w, y*h, 1 + r()**2*8, true); }
@@ -172,7 +174,11 @@ export function createRoom(ctx) {
   { // 바랜 벽지: 무늬가 거의 남지 않게 누런 막을 얹는다
     const m = kit.track(new THREE.MeshStandardMaterial({ color: 0x6f6756, roughness: 0.95, transparent: true, opacity: 0.55, depthWrite: false })); m.name = 'fadedPaper';
     for (const g of [kit.wallQuad('x', X[0], 1, Z[0], Z[1], 0.10, 2.33, 0.0018), kit.wallQuad('x', X[1], -1, Z[0], Z[1], 0.10, 2.33, 0.0018), kit.wallQuad('z', Z[0], 1, X[0], DOOR[0] - 0.09, 0.10, 2.33, 0.0018), kit.wallQuad('z', Z[0], 1, DOOR[1] + 0.09, X[1], 0.10, 2.33, 0.0018), kit.wallQuad('z', Z[0], 1, DOOR[0] - 0.09, DOOR[1] + 0.09, 2.14, 2.33, 0.0018)]) { const o = new THREE.Mesh(g, m); o.receiveShadow = true; normal.add(o); }
-    const c = new THREE.PlaneGeometry(2, 2); c.rotateX(Math.PI/2); c.translate(3.3, 2.3982, -15.2); const dim = kit.track(m.clone()); dim.color.setHex(0x2a2519); dim.opacity = 0.5; const o = new THREE.Mesh(c, dim); o.receiveShadow = true; normal.add(o);
+    const c = new THREE.PlaneGeometry(2, 2); c.rotateX(Math.PI/2); c.translate(3.3, 2.3982, -15.2); const dim = kit.track(m.clone()); dim.color.setHex(0x2a2519); dim.opacity = 0.66; const o = new THREE.Mesh(c, dim); o.receiveShadow = true; normal.add(o);
+  }
+  { // 들뜬 벽지
+    const m = kit.track(materials.wallpaperHall.clone()); m.side = THREE.DoubleSide; m.color.multiplyScalar(0.8); const p = new Parts();
+    for (const [x, y, z, ry, w, h, c] of [[X[1] - 0.004, 2.22, -15.35, -Math.PI/2, 0.12, 0.62, 1.2], [X[1] - 0.004, 1.02, -15.05, -Math.PI/2, 0.09, 0.40, 1.5], [2.70, 1.22, Z[0] + 0.005, 0, 0.13, 0.36, 1.6], [2.72, 0.62, Z[0] + 0.005, 0, 0.12, 0.42, 1.4], [4.02, 0.72, Z[0] + 0.005, 0, 0.10, 0.34, 1.6]]) p.add(m, kit.flap(w, h, { curl: c, seed: y*10 | 0 }), { p: [x, y, z], r: [0, ry, 0], c: 0.9 }); p.build(normal);
   }
   const clockList = [...kit.scatter({ u: [-16.1, -14.3], y: [0.95, 2.25], count: 13, r: [0.10, 0.155], seed: 91 }).map((c) => ({ p: [X[1] - 0.004, c.y, c.u], n: [-1, 0], r: c.r, tilt: c.tilt })), { p: [4.06, 1.72, Z[0] + 0.004], n: [0, 1], r: 0.13 }, { p: [4.10, 0.78, Z[0] + 0.004], n: [0, 1], r: 0.12 }, { p: [4.02, 2.10, Z[0] + 0.004], n: [0, 1], r: 0.11 }];
   const clocks = kit.clocks(clockList, sub('clocks', normal));
@@ -181,12 +187,20 @@ export function createRoom(ctx) {
   let built = false, leaf = null; const parts = {};
   const sun = new THREE.PointLight(0xffce8c, 0, 20, 0); sun.position.set(3.32 - SUN.x*7.2, 1.45 - SUN.y*7.2, Z[0] - 7.2); sun.castShadow = true; sun.shadow.radius = 3; sun.name = 'dawnSun'; group.add(sun); lights.push(sun);
   const skyFill = new THREE.PointLight(0xffdcb0, 0, 10, 1.1); skyFill.position.set(3.55, 1.45, -15.9); skyFill.name = 'dawnDoorway'; group.add(skyFill); lights.push(skyFill);
-  const roomFill = new THREE.PointLight(0xffd2a0, 0, 9, 1.0); roomFill.position.set(3.45, 1.75, -12.9); roomFill.name = 'dawnRoom'; group.add(roomFill); lights.push(roomFill);
+  const roomFill = new THREE.PointLight(0xffe4cc, 0, 9, 0.9); roomFill.position.set(3.45, 1.75, -12.9); roomFill.name = 'dawnRoom'; group.add(roomFill); lights.push(roomFill);
   function buildDawn() {
     if (built) return; built = true;
     /* 새벽빛을 받는 벽: 벽지가 바래 회벽처럼 보인다 */
-    const p = new Parts(), wall = kit.ruin(tinted('plaster', 1.35, 1.20, 0.95), { level: { value: 0.34 }, fade: [0.49, 0.43, 0.325, 0.62], plaster: [0.30, 0.25, 0.18] }), wood = tinted('woodDark', 2.1, 1.35, 0.95), wash = (g) => p.add(wall, g, { c: (x, y, z) => (0.86 + 0.30*fbm(x*2 + z*2, y*2, 4, 4))*(0.80 + 0.20*smooth(0.1, 0.6, y)) });
-    const Q = (axis, at, n, a, b, y0, y1) => wash(kit.wallQuad(axis, at, n, a, b, y0, y1, 0.004));
+    const p = new Parts(), wall = kit.ruin(tinted('plaster', 1.35, 1.20, 0.95), { level: { value: 0.52 }, matte: true, fade: [0.50, 0.44, 0.335, 0.58], plaster: [0.34, 0.285, 0.21] }), stain = canvas(1024, 1024, (g, W) => { // 물 자국, 갈라진 금, 일어난 칠
+      const r = random(61); g.clearRect(0, 0, W, W);
+      for (let k = 0; k < 90; k++) { const x = r()*W, y = r()*W*0.7, l = 80 + r()*420, t = 3 + r()*26, gr = g.createLinearGradient(0, y, 0, y + l); gr.addColorStop(0, 'rgba(104,74,38,0)'); gr.addColorStop(0.2, `rgba(104,74,38,${0.05 + r()*0.13})`); gr.addColorStop(1, 'rgba(104,74,38,0)'); g.fillStyle = gr; g.fillRect(x, y, t, l); }
+      kit.blots(g, W, W, r, 46, 'rgba(96,66,32,.16)', 90); kit.blots(g, W, W, r, 60, 'rgba(70,48,24,.20)', 26);
+      const chip = (x, y, s) => { const b = Array.from({ length: 9 }, () => { const q = r()*7, d = s*r()*0.9; return [x + Math.cos(q)*d*0.45, y + Math.sin(q)*d*1.3, s*(0.18 + r()*0.34), s*(0.22 + r()*0.5), r() - 0.5]; }), put = (o, c) => { g.fillStyle = c; g.beginPath(); b.forEach(([u, v, w, h, t]) => { g.moveTo(u + o + w, v + o); g.ellipse(u + o, v + o, w, h, t, 0, 7); }); g.fill('nonzero'); }; put(1.6, 'rgba(58,40,22,.42)'); put(-1, 'rgba(214,192,152,.40)'); put(0, 'rgba(164,138,100,1)'); };
+      for (let k = 0; k < 44; k++) chip(r()*W, r()*W, 3 + r()**3*30);
+      for (let k = 0; k < 16; k++) { let x = r()*W, y = r()*W; g.strokeStyle = `rgba(62,42,20,${0.25 + r()*0.35})`; g.lineWidth = 0.8 + r()*1.4; g.beginPath(); g.moveTo(x, y); for (let i = 0; i < 9; i++) { x += (r() - 0.5)*26; y += 14 + r()*30; g.lineTo(x, y); } g.stroke(); }
+    }), stainMat = kit.track(new THREE.MeshStandardMaterial({ map: stain, transparent: true, depthWrite: false, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2 })), wood = tinted('woodDark', 2.1, 1.35, 0.95), wash = (g) => p.add(wall, g, { c: (x, y, z) => (0.86 + 0.30*fbm(x*2 + z*2, y*2, 4, 4))*(0.80 + 0.20*smooth(0.1, 0.6, y)) });
+    stain.wrapS = stain.wrapT = THREE.RepeatWrapping; stain.repeat.set(0.46, 0.46); stainMat.name = 'dawnStain'; wall.normalScale?.multiplyScalar(0.45);
+    const Q = (axis, at, n, a, b, y0, y1) => { wash(kit.wallQuad(axis, at, n, a, b, y0, y1, 0.004)); p.add(stainMat, kit.wallQuad(axis, at, n, a, b, y0, y1, 0.0055)); };
     Q('x', X[0], 1, Z[0], Z[1], 0.12, 2.33); Q('x', X[1], -1, Z[0], Z[1], 0.12, 2.33); Q('z', Z[0], 1, X[0], DOOR[0] - 0.088, 0.12, 2.33); Q('z', Z[0], 1, DOOR[1] + 0.088, X[1], 0.12, 2.33); Q('z', Z[0], 1, DOOR[0] - 0.088, DOOR[1] + 0.088, 2.137, 2.33);
     Q('x', 2.6, 1, Z[1], -13.145, 0.09, 2.34); Q('x', 4.0, -1, Z[1], -12.145, 0.09, 2.34);
     for (const [x, n, a, b] of [[2.6, 1, -13.145, Z[1]], [4.0, -1, -12.145, Z[1]]]) p.add(wood, rbox(0.024, 0.125, b < a ? a - b : b - a, 0.004), { p: [x + n*0.012, 0.0625, (a + b)/2], c: 0.9 });
@@ -194,14 +208,20 @@ export function createRoom(ctx) {
     p.build(dawn, { cast: false });
     /* 열리는 문짝: 경첩이 서쪽 */
     leaf = sub('dawnLeaf', dawn); leaf.position.set(DOOR[0] + 0.028, 0.012, OUT + 0.012);
-    const paint = steel(0xa9afaf), d = new Parts(), w = 0.842, h = 1.995; parts.paint = paint; parts.paintTo = new THREE.Color(2.3, 1.98, 1.60); parts.paintFrom = paint.color.clone();
+    const paint = steel(0xa9afaf), d = new Parts(), w = 0.842, h = 1.995; parts.paint = paint; parts.paintTo = new THREE.Color(3.0, 2.42, 1.86); parts.paintFrom = paint.color.clone();
     d.add('metalDark', rbox(w, h, 0.040, 0.003), { p: [w/2, h/2, 0.020], c: 2.0 }); { const f = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.004, h - 0.004), paint); f.position.set(w/2, h/2, 0.0412); f.receiveShadow = true; leaf.add(f); }
     const closerMat = phys({ color: 0x8f8a80, roughness: 0.4, metalness: 0.3 }); d.add(closerMat, rbox(0.19, 0.058, 0.050, 0.006), { p: [0.27, h - 0.075, 0.067], c: 0.8 }); d.add(closerMat, rbox(0.26, 0.016, 0.007, 0.002), { p: [0.39, h - 0.030, 0.10], r: [0, -0.62, 0.05], c: 0.75 }); d.add(closerMat, rbox(0.24, 0.016, 0.007, 0.002), { p: [0.40, h - 0.018, 0.17], r: [0, 0.75, 0], c: 0.7 });
     d.add(closerMat, rbox(0.030, 0.090, 0.022, 0.003), { p: [w - 0.05, 0.25, 0.052], c: 0.7 }); d.build(leaf);
     const hw = new THREE.Group(); const H = doorHardware(hw, { chain: false, width: w }); H.scale.x = -1; H.position.set(w, 0, 0.0420); H.traverse((o) => { if (o.isMesh) o.material.side = THREE.DoubleSide; }); leaf.add(H);
+    { // 문틀 안쪽: 빛을 받은 회색 철판. 골격 문틀의 안쪽 면(x 2.878 ~ 3.722)까지 덮는다
+      const j = new Parts(), jm = phys({ color: 0x8c877b, roughness: 0.8, emissive: 0x1c1812 }), z0 = OUT - 0.012, z1 = Z[0] + 0.004, zc = (z0 + z1)/2, D2 = z1 - z0; jm.name = 'jamb';
+      for (const x of [DOOR[0] + 0.0135, DOOR[1] - 0.0135]) j.add(jm, rbox(0.030, 2.05, D2, 0.002), { p: [x, 1.025, zc] }); j.add(jm, rbox(DOOR[1] - DOOR[0], 0.044, D2, 0.002), { p: [3.3, 2.032, zc] }); j.build(dawn, { cast: false });
+      // 타일: 햇빛에 하얗게 뜨지 않도록 무광 막을 얹는다
+      const tm2 = kit.ruin(phys({ color: 0x5a4c38, roughness: 0.95, transparent: true, opacity: 0.74, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), { level: { value: 0.2 }, flat: true, matte: true }), g = new THREE.PlaneGeometry(X[1] - X[0] - 0.36, 1.93); g.rotateX(-Math.PI/2); tm2.name = 'tileMatte'; p.add(tm2, g, { p: [3.48, 0.0016, -15.235] }); p.build(dawn, { cast: false });
+    }
     /* 바깥 복도 */
-    const railMat = phys({ color: 0xcfc6b4, roughness: 0.35, metalness: 0.3 }), o = new Parts(), con = phys({ color: 0xa8a196, roughness: 0.88, emissive: 0x2e2820 }), far = -18.75, slab = (w2, h2, d2, at, k = 1) => o.add(con, rbox(w2, h2, d2, 0.004, { seg: 1 }), { p: at, c: (x, y, z) => k*(0.80 + 0.34*fbm(x*1.7, y*3, z*2.3, 4)) });
-    slab(9, 0.05, 2.5, [3.6, -0.030, OUT - 1.25], 0.95); slab(9, 0.10, 1.9, [3.6, 2.36, OUT - 0.95], 0.85); slab(9, 0.94, 0.12, [3.6, 0.47, far], 1.12); o.add(phys({ color: 0x55524d, roughness: 0.8 }), rbox(9, 0.13, 0.014, 0.002), { p: [3.6, 0.065, far + 0.066], c: 0.8 });
+    const railMat = phys({ color: 0xcfc6b4, roughness: 0.35, metalness: 0.3 }), o = new Parts(), con = phys({ color: 0xa8a196, roughness: 0.88, emissive: 0x4a4236 }), walk = phys({ color: 0x5f5b54, roughness: 0.92 }), far = -18.75, slab = (w2, h2, d2, at, k = 1) => o.add(con, rbox(w2, h2, d2, 0.004, { seg: 1 }), { p: at, c: (x, y, z) => k*(0.80 + 0.34*fbm(x*1.7, y*3, z*2.3, 4)) });
+    o.add(walk, rbox(9, 0.05, 2.5, 0.004, { seg: 1 }), { p: [3.6, -0.030, OUT - 1.25], c: (x, y, z) => 0.80 + 0.45*fbm(x*1.7, 3, z*2.3, 4) }); slab(9, 0.10, 1.9, [3.6, 2.36, OUT - 0.95], 0.85); slab(9, 0.94, 0.12, [3.6, 0.47, far], 1.12); o.add(phys({ color: 0x55524d, roughness: 0.8 }), rbox(9, 0.13, 0.014, 0.002), { p: [3.6, 0.065, far + 0.066], c: 0.8 });
     o.add(railMat, new THREE.CylinderGeometry(0.022, 0.022, 9, 14), { p: [3.6, 1.135, far], r: [0, 0, Math.PI/2], c: 1.1 }); for (let k = 0; k < 9; k++) o.add(railMat, new THREE.CylinderGeometry(0.013, 0.013, 0.20, 10), { p: [0.12 + k*0.98, 1.035, far], c: 1 });
     const out = sub('corridor', dawn); o.build(out, { cast: false });
     const sky = canvas(2048, 1280, (g, W, Hh) => { // 새벽 하늘: 지평선(위에서 0.70)이 가장 밝다
@@ -246,9 +266,9 @@ export function createRoom(ctx) {
     events.emit('door:toggle', { id: 'door_front', open: value }); applyColliders(); drawDawn();
   }
   function drawDawn() {
-    if (!ending) { trimMat.color.setHex(0x3f484c); plug.color.copy(plugTone); sun.intensity = skyFill.intensity = roomFill.intensity = 0; return; }
+    if (!ending) { trimMat.color.setHex(0x3f484c); plug.color.copy(plugTone); tile.color.copy(tileTone); sideTone.set(0.075, 0.043, 0.025, 0.55); sun.intensity = skyFill.intensity = roomFill.intensity = 0; return; }
     const e = open*open*(3 - 2*open), k = smooth(0.05, 1, open); leaf.rotation.y = OPENED*e;
-    sun.intensity = 10.5*k; skyFill.intensity = 1.7*k; roomFill.intensity = 0.25 + 1.45*k; trimMat.color.setHex(0x3f484c).lerp(new THREE.Color(0x8c877b), k); plug.color.copy(plugTone).multiplyScalar(1 + 0.9*k); parts.shaft.uniforms.uK.value = 0.075*k; parts.motes.opacity = 0.8*k; parts.sky.color.setScalar(0.45 + 0.27*k); parts.paint.color.lerpColors(parts.paintFrom, parts.paintTo, k);
+    sun.intensity = 10.5*k; skyFill.intensity = 1.7*k; roomFill.intensity = 0.25 + 2.25*k; trimMat.color.setHex(0x3f484c).lerp(new THREE.Color(0x8c877b), k); plug.color.copy(plugTone).multiplyScalar(1 + 0.9*k); tile.color.copy(tileTone).multiplyScalar(1 + 2.2*k); sideTone.set(0.075 + 0.15*k, 0.043 + 0.08*k, 0.025 + 0.035*k, 0.55 + 0.2*k); parts.shaft.uniforms.uK.value = 0.075*k; parts.motes.opacity = 0.8*k; parts.sky.color.setScalar(0.45 + 0.27*k); parts.paint.color.lerpColors(parts.paintFrom, parts.paintTo, k);
   }
   function update(dt) {
     time += dt; hookDoor();

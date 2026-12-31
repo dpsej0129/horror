@@ -59,8 +59,8 @@ vec4 ruin(vec3 p, float level){
 }`;
 
 // 재질에 손상을 입힌다. 공용 재질의 복제본에만 쓴다.
-function applyRuin(THREE, material, { noiseMap, level, flat = false, plaster = [0.33, 0.315, 0.27], cold = 0, fade = [0, 0, 0, 0], overlay = false, fog = null }) {
-  const uniforms = { uNoise: { value: noiseMap }, uRuin: level, uCold: { value: cold }, uPlaster: { value: new THREE.Vector3(...plaster) }, uFade: { value: new THREE.Vector4(...fade) } };
+function applyRuin(THREE, material, { noiseMap, level, flat = false, plaster = [0.33, 0.315, 0.27], cold = 0, fade = [0, 0, 0, 0], overlay = false, fog = null, matte = false }) {
+  const uniforms = { uNoise: { value: noiseMap }, uRuin: level, uCold: { value: cold }, uPlaster: { value: new THREE.Vector3(...plaster) }, uFade: { value: fade.isVector4 ? fade : new THREE.Vector4(...fade) } };
   if (fog) Object.assign(uniforms, fog);
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
@@ -92,9 +92,10 @@ function applyRuin(THREE, material, { noiseMap, level, flat = false, plaster = [
       vec4 hc = mix(uHazeFar, uHazeNear, hz);
       float hd = length(vRuinPos - cameraPosition);
       gl_FragColor.rgb = mix(gl_FragColor.rgb, hc.rgb, 1.0 - exp(-hd*hd*hc.a*hc.a));`);
+    if (matte) f = f.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularF90 = 0.06; material.roughness = max(material.roughness, 0.85);'); // 비스듬한 빛이 번들거리지 않게
     shader.fragmentShader = f;
   };
-  material.customProgramCacheKey = () => `s2-ruin-${flat}-${overlay}-${!!fog}`;
+  material.customProgramCacheKey = () => `s2-ruin-${flat}-${overlay}-${!!fog}-${matte}`;
   return material;
 }
 
@@ -369,9 +370,9 @@ export function createKit(ctx) {
     return g;
   }
   // 여러 개짜리. list: [{ p: [x,y,z], n: [x,z](벽 법선), r: 반지름, tilt }]
-  function clocks(list, parent) {
+  function clocks(list, parent, { tone: range = [0.62, 1.0], cold = false } = {}) {
     const out = [], o = new THREE.Object3D(), rnd = random(list.length*7 + 3), color = new THREE.Color();
-    const tone = list.map(() => { const v = rnd.range(0.62, 1.0); return [v, v*rnd.range(0.95, 1.0), v*rnd.range(0.86, 0.98)]; });
+    const tone = list.map(() => { const v = rnd.range(...range); return cold ? [v*0.95, v*rnd.range(0.99, 1.03), v*rnd.range(1.02, 1.12)] : [v, v*rnd.range(0.95, 1.0), v*rnd.range(0.86, 0.98)]; });
     for (const [m, geo] of clockParts(true).geos) {
       const im = new THREE.InstancedMesh(geo, m, list.length); im.castShadow = m.name === 'clockRim'; im.receiveShadow = true; im.userData.shared = true; im.name = `clocks_${m.name}`;
       list.forEach((c, k) => { o.position.set(...c.p); o.rotation.set(0, Math.atan2(c.n[0], c.n[1]), c.tilt || 0, 'YXZ'); o.scale.setScalar(c.r*2); o.updateMatrix(); im.setMatrixAt(k, o.matrix); im.setColorAt(k, m.name === 'clockFace' ? color.setRGB(...tone[k]) : color.setRGB(1, 1, 1)); });

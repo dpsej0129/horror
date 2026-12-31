@@ -14,8 +14,8 @@ const LOOPS = {
   //    스탠드 밝기, 색, 갓 기울기  벽 손상   시계  들뜬 벽지  창빛   안개   사진 기울기
   1: { lamp: 1.00, warm: 0xffc68c, tilt: 0,    ruin: 0.00, clocks: 0,  flaps: 0,  cold: 0.0, mist: 0,    photo: 0.018, planks: 0 },
   2: { lamp: 0.72, warm: 0xffb478, tilt: 0.05, ruin: 0.22, clocks: 2,  flaps: 3,  cold: 0.5, mist: 0.10, photo: 0.075, planks: 0 },
-  3: { lamp: 0.44, warm: 0xff9455, tilt: 0.16, ruin: 0.46, clocks: 8,  flaps: 8,  cold: 1.1, mist: 0.28, photo: 0.17,  planks: 7 },
-  4: { lamp: 0.10, warm: 0xff7a48, tilt: 0.34, ruin: 0.72, clocks: 21, flaps: 16, cold: 2.0, mist: 0.55, photo: null,  planks: 18 },
+  3: { lamp: 0.44, warm: 0xff9455, tilt: 0.16, ruin: 0.46, clocks: 8,  flaps: 8,  cold: 1.1, mist: 0.20, photo: 0.17,  planks: 7 },
+  4: { lamp: 0.10, warm: 0xff7a48, tilt: 0.34, ruin: 0.72, clocks: 21, flaps: 16, cold: 2.0, mist: 0.42, photo: 'floor', planks: 18 },
   5: { lamp: 0,    warm: 0xff7a48, tilt: 0,    ruin: 1.00, clocks: 0,  flaps: 0,  cold: 0,   mist: 0,    photo: null,  planks: 0 },
 };
 
@@ -420,6 +420,7 @@ export function createRoom(ctx) {
   const more = kit.scatter({ u: [-5.42, -1.5], y: [0.98, 2.28], count: 14, r: [0.10, 0.165], seed: 21, avoid: [[-2.30, 1.65, -1.86, 2.09], [-4.95, 0, -4.05, 1.32], [-4.0, 0, -1.75, 1.05]] })
     .map((c) => ({ p: [0.004, c.y, c.u], n: [1, 0], r: c.r, tilt: c.tilt, at: Math.abs(c.u + 3) }));
   const north = kit.scatter({ u: [0.15, 2.5], y: [0.9, 2.25], count: 9, r: [0.10, 0.16], seed: 8 }).map((c) => ({ p: [c.u, c.y, -5.496], n: [0, 1], r: c.r, tilt: c.tilt }));
+  const onPhoto = (c) => c.p[2] > -4.02 && c.p[2] < -2.50 && c.p[1] < 2.16; more.sort((a, b) => onPhoto(a) - onPhoto(b)); // 사진이 걸려 있는 동안은 그 위에 걸지 않는다
   const extra = [more[0], north[0], ...more.slice(1, 5), north[1], north[2], ...more.slice(5), ...north.slice(3)].filter(Boolean);
   const extraClocks = kit.clocks(extra, sub('extraClocks'));
   // 들뜬 마루 널
@@ -473,8 +474,9 @@ export function createRoom(ctx) {
     const S = last ? STRETCH.sofa : SOFA, tx = last ? STRETCH.table.x : 1.97, tz = last ? STRETCH.table.z : -2.55;
     sofa.position.set(S.x, 0, S.z); sofa.scale.x = last ? 0.86 : 1; table.position.set(tx, 0, tz); table.scale.x = last ? 0.84 : 1; table.rotation.y = n === 4 ? 0.06 : 0;
     for (const g of [side, wall, tv, fan, curtains, ceilingLamp, floor, ruinWalls]) g.visible = !last;
-    for (const [m, c] of sofaTone) { m.color.copy(c); if (last) { m.color.r *= 0.70; m.color.g *= 0.78; m.color.b *= 0.94; } }
-    photo.visible = L.photo !== null; photo.rotation.z = L.photo ?? 0; slippers.visible = n < 4;
+    for (const [m, c] of sofaTone) { m.color.copy(c); if (last) { m.color.r *= 0.62; m.color.g *= 0.70; m.color.b *= 0.88; } }
+    photo.visible = L.photo !== null; const fallen = L.photo === 'floor'; // 4회차에는 떨어져 바닥에 있다
+    if (fallen) { photo.position.set(1.52, 0.012, -4.72); photo.rotation.set(-Math.PI/2 + 0.02, 0.42, 0); } else { photo.position.set(0.004, 1.63, -3.26); photo.rotation.set(0, Math.PI/2, L.photo ?? 0); } slippers.visible = n < 4;
     clutter.base.visible = n < 3; clutter.spill.visible = n >= 3; clutter.broken.visible = n >= 4; recorder.visible = n <= 2;
     // 선풍기는 3회차부터 쓰러져 있다
     fan.scale.setScalar(1.12); fan.position.set(n >= 3 ? 0.44 : 0.37, n >= 3 ? 0.10 : 0, n >= 3 ? -1.62 : -1.50); fan.rotation.set(0, n >= 3 ? 0.5 : 0.40, n >= 3 ? -1.45 : 0, 'YXZ');

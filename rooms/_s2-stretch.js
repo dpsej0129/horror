@@ -26,8 +26,8 @@ export function createStretch(ctx, kit) {
   const fog = { uHazeNear: { value: new THREE.Vector4(0.0150, 0.0190, 0.0215, 0.045) }, uHazeFar: { value: new THREE.Vector4(0.034, 0.0046, 0.0042, 0.090) }, uHazeZ: { value: new THREE.Vector2(-1.0, 6.5) } };
   const decayed = (name, level, o = {}, params = {}) => { const m = materials.variant(name, { vertexColors: true, ...params }); m.name = `s2_${name}`; return kit.ruin(m, { level: { value: level }, fog, ...o }); };
   const M = {
-    wall: decayed('wallpaper', 0.92, { cold: 0.70, fade: [0.200, 0.200, 0.190, 0.45], plaster: [0.145, 0.143, 0.130] }), ceil: decayed('ceiling', 0.92, { flat: true, cold: 0.9, fade: [0.46, 0.46, 0.44, 0.45], plaster: [0.225, 0.222, 0.20] }),
-    floor: decayed('woodFloor', 0.30, { flat: true, plaster: [0.10, 0.075, 0.055] }, { color: 0xe6dcd6 }), trim: decayed('woodDark', 0.1, { cold: 0.2 }),
+    wall: decayed('wallpaper', 0.92, { cold: 0.65, fade: [0.170, 0.166, 0.156, 0.50], plaster: [0.150, 0.144, 0.126] }), ceil: decayed('ceiling', 0.92, { flat: true, cold: 0.9, fade: [0.92, 0.93, 0.90, 0.58], plaster: [0.40, 0.39, 0.355] }),
+    floor: decayed('woodFloor', 0.30, { flat: true, plaster: [0.10, 0.075, 0.055] }, { color: 0xb9a99c }), trim: decayed('woodDark', 0.1, { cold: 0.2 }),
     frame: decayed('frameGrey', 0.25, { cold: 1.0, fade: [0.23, 0.25, 0.27, 0.45], plaster: [0.10, 0.10, 0.10] }, { color: 0xffffff }), flap: decayed('wallpaper', 0.75, { cold: 0.9, fade: [0.20, 0.205, 0.20, 0.4] }, { side: THREE.DoubleSide, color: 0xb0aca0 }),
   };
 
@@ -137,6 +137,12 @@ export function createStretch(ctx, kit) {
   const wetMat = kit.track(new THREE.MeshStandardMaterial({ color: 0x0b0806, roughness: 0.045, transparent: true, opacity: 0.74, alphaMap: wet, depthWrite: false, envMapIntensity: 3.2, polygonOffset: true, polygonOffsetFactor: -3 }));
   for (const [x, z, w, d, a] of [[3.05, 14.0, 2.1, 2.6, 0], [1.75, 14.0, 1.0, 1.3, 1], [3.3, 7.6, 1.6, 2.4, 2], [2.2, 4.0, 2.4, 3.0, 3]]) { const g = new THREE.PlaneGeometry(w, d); g.rotateX(-Math.PI/2); const m = new THREE.Mesh(g, wetMat); m.position.set(x, 0.0035 + (z < 9 ? 0.012 : 0), z); if (a % 2) m.rotation.y = Math.PI; m.receiveShadow = true; m.renderOrder = 1; group.add(m); }
 
+  // 창 아래 젖은 마루에 비친 창빛: 널을 따라 길게 번진 흐린 자국
+  const streak = kit.canvas(256, 256, (g, w) => { const t = g.createImageData(w, w); for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) { const u = x/w, v = y/w, e = smooth(0, 0.35, Math.min(u, 1 - u))*smooth(0, 0.35, Math.min(v, 1 - v)), n = fbm(u*22, v*4.5, 9, 4) + 0.35*fbm(u*4, v*4, 5, 3), a = smooth(-0.12, 0.62, n)*e, i = (y*w + x)*4; t.data[i] = t.data[i + 1] = t.data[i + 2] = 255*a; t.data[i + 3] = 255; } g.putImageData(t, 0, 0); });
+  streak.colorSpace = THREE.NoColorSpace;
+  const sheen = kit.track(new THREE.MeshBasicMaterial({ color: 0x55707f, alphaMap: streak, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -4 })); sheen.name = 'sheen';
+  for (const [x, z, w, d, f] of [[3.05, 13.6, 2.2, 3.4, 0], [3.0, 11.2, 2.2, 3.4, 1], [2.9, 8.6, 2.2, 3.0, 0], [2.5, 5.0, 2.6, 3.2, 1]]) { const g = new THREE.PlaneGeometry(w, d); g.rotateX(-Math.PI/2); const m = new THREE.Mesh(g, sheen); m.position.set(x, 0.006 + (z < 9.5 ? 0.014 : 0), z); if (f) m.rotation.y = Math.PI; m.renderOrder = 2; group.add(m); }
+
   /* 뜯겨 늘어진 벽지 */
   const flap = (axis, at, n, u, y, w, h, curl, seed) => p.add(M.flap, kit.flap(w, h, { curl, seed }), { p: axis === 'x' ? [at + n*0.002, warpY(at, y, u), u] : [u, warpY(u, y, at), at + n*0.002], r: [0, axis === 'x' ? n*Math.PI/2 : n > 0 ? 0 : Math.PI, 0], c: 0.9 });
   [[0, 1, 11.05, 2.32, 0.34, 0.62, 1.5], [0, 1, 10.45, 2.32, 0.26, 0.95, 1.1], [0, 1, 9.62, 2.32, 0.22, 0.45, 1.8], [0, 1, 12.9, 1.05, 0.20, 0.50, 1.6], [0, 1, 5.7, 2.30, 0.24, 0.50, 1.7], [0, 1, 3.4, 2.28, 0.26, 0.80, 1.4], [0, 1, 14.6, 2.32, 0.30, 0.7, 1.5],
@@ -152,13 +158,13 @@ export function createStretch(ctx, kit) {
 
   /* 벽을 채운 시계. 앞쪽은 목표 이미지의 자리를 그대로 따른다 */
   const list = [], put = (axis, at, n, c) => { const y = Math.min(c.y, 2.18) - Math.max(0, sag(axis === 'x' ? at : c.u, axis === 'x' ? c.u : at))*c.y/H; list.push({ p: axis === 'x' ? [at + n*0.004, y, c.u] : [c.u, y, at + n*0.004], n: axis === 'x' ? [n, 0] : [0, n], r: c.r, tilt: c.tilt || 0 }); };
-  for (const [z, y, q] of [[12.81, 1.950, 0.141], [12.29, 1.947, 0.130], [13.21, 1.631, 0.140], [12.57, 1.570, 0.133], [12.94, 1.297, 0.140], [11.84, 1.609, 0.124], [12.24, 1.311, 0.128], [11.36, 1.727, 0.122], [10.76, 1.953, 0.129], [10.18, 1.860, 0.123], [9.76, 1.682, 0.124], [10.95, 1.496, 0.125], [10.49, 1.497, 0.118], [11.27, 1.228, 0.119], [10.12, 1.159, 0.119]]) put('x', X0, 1, { u: z, y, r: q });
-  for (const [z, y, q] of [[12.91, 1.998, 0.165], [13.35, 1.762, 0.158], [12.60, 1.566, 0.155], [13.00, 1.366, 0.166], [12.77, 1.048, 0.158], [13.29, 1.023, 0.172]]) put('x', X1, -1, { u: z, y, r: q });
+  for (const [z, y, q] of [[12.81, 1.950, 0.141], [12.29, 1.947, 0.130], [13.21, 1.631, 0.140], [12.57, 1.570, 0.133], [12.94, 1.297, 0.140], [11.84, 1.609, 0.124], [12.24, 1.311, 0.128], [11.36, 1.727, 0.122], [10.76, 1.953, 0.129], [10.18, 1.860, 0.123], [9.76, 1.682, 0.124], [10.95, 1.496, 0.125], [10.49, 1.497, 0.118], [11.27, 1.228, 0.119], [10.12, 1.159, 0.119]]) put('x', X0, 1, { u: z, y, r: q*1.13 });
+  for (const [z, y, q] of [[12.91, 1.998, 0.165], [13.35, 1.762, 0.158], [12.60, 1.566, 0.155], [13.00, 1.366, 0.166], [12.77, 1.048, 0.158], [13.29, 1.023, 0.172]]) put('x', X1, -1, { u: z, y, r: q*1.10 });
   const fill = (axis, at, n, u, y, count, seed, o = {}) => kit.scatter({ u, y, count: kit.low ? Math.ceil(count*0.6) : count, seed, r: [0.115, 0.165], ...o }).forEach((c) => put(axis, at, n, c));
   fill('x', X0, 1, [13.7, 16.9], [0.6, 2.2], 16, 5); fill('x', X0, 1, [3.6, 6.0], [0.7, 2.15], 17, 6); fill('x', X0, 1, [2.15, 3.6], [0.7, 2.1], 10, 7); fill('x', X0, 1, [-0.3, 1.05], [0.7, 2.1], 9, 8); fill('x', X0, 1, [-5.4, -1.5], [0.6, 2.2], 26, 9);
   fill('x', X1, -1, [6.3, 9.8], [0.75, 2.15], 23, 10); fill('x', X1, -1, [-0.35, 3.5], [0.95, 2.12], 26, 11); fill('x', X1, -1, [-5.4, -2.65], [0.6, 2.2], 16, 12); fill('x', X1, -1, [13.7, 16.9], [0.5, 2.2], 15, 13);
-  fill('z', Z1, -1, [0.1, 4.05], [0.5, 2.2], 24, 14); fill('z', Z0, 1, [0.1, 2.5], [0.6, 2.2], 15, 15);
-  kit.clocks(list, group);
+  fill('z', Z1, -1, [0.1, 4.05], [0.5, 2.2], 24, 14);
+  kit.clocks(list, group, { tone: [0.46, 0.80], cold: true });
 
   /* 안개 */
   const cards = [], c = random(77);
@@ -170,9 +176,9 @@ export function createStretch(ctx, kit) {
 
   /* 조명 */
   const add = (color, power, dist, decay, at, name, shadow = false) => { const l = new THREE.PointLight(color, power, dist, decay); l.position.set(...at); l.castShadow = shadow; l.name = name; group.add(l); lights.push(l); return l; };
-  add(0xbed4e0, 46.0, 16, 1.5, [6.9, 1.98, 10.3], 'moon', true).shadow.radius = 5;
+  add(0xbed4e0, 39.0, 16, 1.5, [6.9, 1.98, 10.3], 'moon', true).shadow.radius = 5;
   add(0xa2c4d6, 5.5, 8, 1.6, [3.0, 1.5, 5.6], 'window2');
-  add(0xbfd2dc, 3.2, 10, 1.2, [3.0, 1.75, 14.6], 'fill');
+  add(0xbfd2dc, 3.6, 10, 1.2, [3.0, 1.55, 14.4], 'fill');
   const red = add(0xff2414, 3.4, 9.5, 1.5, [2.4, 1.6, -1.2], 'red');
 
   /* 충돌: 새 벽, 알코브, 남쪽 끝. 서쪽 벽의 z<0 부분과 북쪽 벽은 골격의 것을 쓴다 */
