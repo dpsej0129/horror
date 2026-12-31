@@ -5,7 +5,7 @@ const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a)/(b - a))
 function wardrobe(ctx, { id, x, z, face }) { // x: 뒷벽, face: +1 이면 +x 를 본다
   const { THREE, materials } = ctx, g = new THREE.Group(), own = [], D = 0.62, W = 1.10, H = 2.08, OPEN = 0.292;
   g.position.set(x, 0, z); g.rotation.y = face > 0 ? Math.PI/2 : -Math.PI/2; // 안쪽 좌표: +z 가 앞, x 가 좌우
-  const wood = materials.variant('woodDark', { color: 0xe0a070, roughness: 0.80 });
+  const wood = materials.variant('woodDark', { color: 0xe8b98c, roughness: 0.66 });
   const box = (w, h, d, px, py, pz, m = wood, grain = 'u') => { const o = new THREE.Mesh(materials.boxUV(new THREE.BoxGeometry(w, h, d), { grain, offset: [px*3, py] }), m); o.position.set(px, py, pz); o.castShadow = o.receiveShadow = true; g.add(o); own.push(o.geometry); return o; };
   box(W, H, 0.02, 0, H/2, 0.012); box(0.025, H, D, -W/2 + 0.012, H/2, D/2); box(0.025, H, D, W/2 - 0.012, H/2, D/2); box(W, 0.03, D, 0, H - 0.015, D/2, wood, 'u'); box(W, 0.06, D, 0, 0.03, D/2, wood, 'u');
   const front = D - 0.012;
@@ -15,7 +15,7 @@ function wardrobe(ctx, { id, x, z, face }) { // x: 뒷벽, face: +1 이면 +x �
     box(OPEN - 0.02, 0.06, 0.022, s*OPEN/2, 1.95, front, wood, 'u'); box(OPEN - 0.02, 0.10, 0.022, s*OPEN/2, 0.11, front, wood, 'u');
     for (let k = 0; k < 5; k++) box(0.0205, 1.80, 0.014, s*(0.0615 + k*0.0435), 1.03, front).rotation.y = s*0.10;
   }
-  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, W - 0.04, 14), materials.metalDark); rod.rotation.z = Math.PI/2; rod.position.set(0, 1.86, 0.28); g.add(rod); own.push(rod.geometry);
+  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, W - 0.04, 14), materials.metalDark); rod.rotation.z = Math.PI/2; rod.position.set(0, 1.625, 0.30); g.add(rod); own.push(rod.geometry);
 
   // 걸린 옷. 앞뒤로 납작하고 어깨가 둥글며 아래로 처진 주름이 있다. quilt 는 패딩의 누빔
   const coat = (px, pz, { len, w, t, color, quilt = 0, seed, turn = 0 }) => {
@@ -25,17 +25,17 @@ function wardrobe(ctx, { id, x, z, face }) { // x: 뒷벽, face: +1 이면 +x �
       hw += f; ht += f; return [Math.sign(s)*Math.pow(Math.abs(s), 0.8)*hw, -v*len + 0.045*(1 - sh), Math.sign(c)*Math.pow(Math.abs(c), 0.8)*ht];
     };
     const arm = (side) => (u, v) => { const a = u*Math.PI*2, r = 0.056*(1 - 0.22*v) + 0.005*Math.sin(v*23 + 2.4*Math.sin(a + seed)) + (quilt ? 0.011*(Math.pow(Math.abs(Math.sin(v*Math.PI*quilt*0.72)), 0.55) - 0.5) : 0), k = smooth(0, 0.10, v); return [side*(w*0.90 + 0.020 + 0.035*v) + Math.sin(a)*r*k, -0.045 - v*0.60, Math.cos(a)*r*1.1*k + 0.028*Math.sin(v*2.4)]; };
-    const mat = materials.variant('fabric', { color, roughness: quilt ? 0.72 : 1.0 }), c = new THREE.Group(); c.position.set(px, 1.80, pz); c.rotation.y = Math.PI/2 + turn; g.add(c);
+    const mat = materials.variant('fabric', { color, roughness: quilt ? 0.72 : 1.0 }), c = new THREE.Group(); c.position.set(px, 1.535, pz); c.rotation.y = Math.PI/2 + turn; g.add(c);
     for (const fn of [body, arm(1), arm(-1)]) {
       const pos = [], uv = [], idx = []; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const p = fn((i % nu)/nu, j/nv); pos.push(...p); uv.push(i/nu*0.9, p[1]); if (i < nu && j < nv) { const q = j*(nu + 1) + i; idx.push(q, q + nu + 1, q + 1, q + 1, q + nu + 1, q + nu + 2); } }
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
       const m = new THREE.Mesh(geo, mat); mat.side = THREE.DoubleSide; m.castShadow = m.receiveShadow = true; c.add(m); own.push(geo);
     }
-    const hang = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[-w*0.86, -0.030, 0], [-w*0.5, 0.012, 0], [0, 0.034, 0], [w*0.5, 0.012, 0], [w*0.86, -0.030, 0]].map((p) => new THREE.Vector3(...p))), 24, 0.0095, 8), materials.woodLight); c.add(hang); own.push(hang.geometry);
+    const hang = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[-w*0.86, -0.030, 0], [-w*0.5, 0.012, 0], [0, 0.034, 0], [w*0.5, 0.012, 0], [w*0.86, -0.030, 0]].map((p) => new THREE.Vector3(...p))), 24, 0.0095, 8), materials.variant('woodLight', { color: 0xc9b9a0 })); c.add(hang); own.push(hang.geometry);
     const hook = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, 0.03, 0], [0, 0.055, 0], [0.012, 0.070, 0], [0.004, 0.088, 0], [-0.012, 0.080, 0]].map((p) => new THREE.Vector3(...p))), 20, 0.0016, 6), materials.metal); c.add(hook); own.push(hook.geometry);
   };
-  coat(-0.340, 0.330, { len: 0.72, w: 0.185, t: 0.050, color: 0x53585f, quilt: 7, seed: 1 }); coat(-0.415, 0.300, { len: 0.98, w: 0.20, t: 0.040, color: 0x5d564c, seed: 2.4, turn: 0.06 }); coat(-0.290, 0.150, { len: 0.90, w: 0.17, t: 0.034, color: 0x4b4841, seed: 4.1, turn: -0.10 });
-  coat(0.330, 0.340, { len: 0.80, w: 0.185, t: 0.046, color: 0x3f474c, seed: 3.3, turn: 0.05 }); coat(0.405, 0.290, { len: 0.95, w: 0.19, t: 0.038, color: 0x2c3344, seed: 5.2 }); coat(0.285, 0.140, { len: 0.86, w: 0.17, t: 0.036, color: 0x6a604f, seed: 6.4, turn: 0.12 });
+  coat(-0.340, 0.330, { len: 0.72, w: 0.185, t: 0.050, color: 0x5c6269, quilt: 7, seed: 1 }); coat(-0.415, 0.300, { len: 0.98, w: 0.20, t: 0.040, color: 0x5f584e, seed: 2.4, turn: 0.06 }); coat(-0.290, 0.150, { len: 0.90, w: 0.17, t: 0.034, color: 0x57534a, seed: 4.1, turn: -0.10 });
+  coat(0.330, 0.340, { len: 0.80, w: 0.185, t: 0.046, color: 0x465158, seed: 3.3, turn: 0.05 }); coat(0.405, 0.290, { len: 0.95, w: 0.19, t: 0.038, color: 0x343d52, seed: 5.2 }); coat(0.285, 0.140, { len: 0.86, w: 0.17, t: 0.036, color: 0x6a614f, seed: 6.4, turn: 0.12 });
 
   g.updateMatrixWorld(true);
   const world = (a, b, c) => g.localToWorld(new THREE.Vector3(a, b, c)), view = new THREE.Vector3(face, 0, 0);
