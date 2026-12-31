@@ -175,7 +175,7 @@ export function createRoom(ctx) {
 
   /* ------------------------------------------------------------ 거울 */
   // 김 서림(R), 물기 어린 윤곽(G), 손으로 닦인 자리(B)
-  const mask = (hands) => kit.canvas(kit.low ? 256 : 512, kit.low ? 306 : 612, (g, w, h) => {
+  const mask = (hands, swept) => kit.canvas(kit.low ? 256 : 512, kit.low ? 306 : 612, (g, w, h) => {
     const k = w/512; g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'lighter';
     const edge = (x0, y0, x1, y1, a) => { const q = g.createLinearGradient(x0, y0, x1, y1); q.addColorStop(0, `rgba(255,0,0,${a})`); q.addColorStop(1, 'rgba(255,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, w, h); };
 edge(0, 0, w*0.17, 0, 1); edge(w, 0, w*0.88, 0, 0.75); edge(0, 0, 0, h*0.15, 1); edge(0, h, 0, h*0.84, 1); for (const [x, y, r, v] of [[0.0, 0.0, 0.30, 0.7], [0.0, 1.0, 0.34, 0.7], [1.0, 0.0, 0.26, 0.5], [1.0, 1.0, 0.24, 0.6]]) { const q = g.createRadialGradient(x*w, y*h, 0, x*w, y*h, r*w); q.addColorStop(0, `rgba(255,0,0,${v})`); q.addColorStop(1, 'rgba(255,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, w, h); }
@@ -202,8 +202,12 @@ edge(0, 0, w*0.17, 0, 1); edge(w, 0, w*0.88, 0, 0.75); edge(0, 0, 0, h*0.15, 1);
       for (let i = 0; i < 5; i++) { const x = -96 + i*8, y0 = -14 + i*7; line(Array.from({ length: 8 }, (_, j) => [x, y0 + ran(3, 7)*j]), 1.3, 0.4, 0.3); }
       g.restore();
     }
+    if (swept) { // 누가 소매로 훔친 자리. 여기로 얼굴 높이가 보인다
+      g.globalCompositeOperation = 'source-over'; g.lineCap = 'round'; for (let i = 0; i < 26; i++) { const t = i/25, y = 0.085 + 0.175*t; g.strokeStyle = `rgba(0,0,${Math.round(ran(205, 255))},${(0.55 + 0.45*Math.sin(t*Math.PI)).toFixed(2)})`; g.lineWidth = ran(6, 15)*k; g.beginPath(); g.moveTo((0.30 + ran(-0.03, 0.05))*w, (y + 0.035)*h); g.quadraticCurveTo(0.50*w, (y - 0.030)*h, (0.72 + ran(-0.05, 0.04))*w, (y + 0.030)*h); g.stroke(); }
+      g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 12; i++) { const x = ran(0.30, 0.72)*w, y = ran(0.24, 0.29)*h; g.strokeStyle = 'rgba(0,70,90,1)'; g.lineWidth = ran(1, 2)*k; g.beginPath(); g.moveTo(x, y); g.lineTo(x + ran(-2, 2)*k, y + ran(0.03, 0.14)*h); g.stroke(); }
+    }
   }, { srgb: false });
-  const MASKS = [mask([[0.613, 0.552, 1.0, 0.0, 1]]), mask([[0.613, 0.552, 1.0, 0.0, 1], [0.36, 0.62, 0.94, -0.35, 0.65]]), mask([[0.613, 0.552, 1.0, 0.0, 1], [0.36, 0.62, 0.94, -0.35, 0.6], [0.30, 0.27, 1.0, 0.4, 0.5], [0.80, 0.24, 0.9, 0.2, 0.42], [0.56, 0.80, 1.05, -0.1, 0.5], [0.84, 0.72, 0.8, 0.5, 0.42]])];
+  const MASKS = [mask([[0.613, 0.552, 1.0, 0.0, 1]]), mask([[0.613, 0.552, 1.0, 0.0, 1], [0.36, 0.62, 0.94, -0.35, 0.65]]), mask([[0.613, 0.552, 1.0, 0.0, 1], [0.24, 0.64, 0.90, -0.35, 0.6], [0.13, 0.36, 0.80, 0.4, 0.5], [0.89, 0.37, 0.74, 0.2, 0.42], [0.40, 0.84, 0.95, -0.1, 0.45], [0.86, 0.76, 0.78, 0.5, 0.42]], true)];
   const uMask = { value: MASKS[0] }, uRefl = { value: null }, uFog = { value: 0 }, uShow = { value: 1 };
   const size = kit.low ? [256, 304] : kit.high ? [640, 768] : [416, 496];
   const target = kit.keep(new THREE.WebGLRenderTarget(size[0], size[1], { type: THREE.HalfFloatType, samples: kit.low ? 0 : 4, depthBuffer: true })); uRefl.value = target.texture;
@@ -214,7 +218,7 @@ edge(0, 0, w*0.17, 0, 1); edge(w, 0, w*0.88, 0, 0.75); edge(0, 0, 0, h*0.15, 1);
       float gn = texture2D(uKNoise, ku*61.0).g*0.5 + texture2D(uKNoise, ku.yx*143.0).b*0.5; mFog = smoothstep(0.12, 0.95, mk.r*1.10 + (mn - 0.5)*0.85*smoothstep(0.0, 0.35, mk.r) + (gn - 0.5)*0.55*smoothstep(0.02, 0.4, mk.r) + uFog*0.40); mFog = max(mFog, (0.02 + 0.55*uFog)*(0.6 + 0.8*k3.r)); mFog *= 1.0 - mk.b*0.92; mWet = mk.g;
       // 뒷면 은이 벗겨져 검게 죽은 자리
       float rx = smoothstep(0.40, 0.95, vMU.x)*smoothstep(0.62, 0.95, vMU.y), ry = smoothstep(0.70, 1.0, vMU.x)*smoothstep(0.42, 0.10, vMU.y); mRot = smoothstep(0.46, 0.66, max(rx, ry)*0.80 + (k2.g - 0.5)*0.9 + (k3.r - 0.5)*0.6 + uAge*0.12)*0.85; mRot = max(mRot, smoothstep(0.76, 0.84, k4.r*0.6 + k3.a*0.4)*0.6);
-      { float soot = smoothstep(0.10, 0.34, mk.r + (k3.g - 0.5)*0.25)*(1.0 - smoothstep(0.40, 0.75, mk.r + (k4.g - 0.5)*0.3))*smoothstep(0.62, 0.84, vMU.y); soot = max(soot, exp(-dot((vMU - vec2(0.76, 0.21))*vec2(1.0, 1.5), (vMU - vec2(0.76, 0.21))*vec2(1.0, 1.5))/0.012)*(0.5 + k3.r)); soot = max(soot, exp(-dot(vMU - vec2(0.51, 0.265), vMU - vec2(0.51, 0.265))/0.0022)*(0.35 + k4.g)); mRot = max(mRot, clamp(soot, 0.0, 1.0)*0.80); } // 가장자리 안쪽의 그을린 테와 아래쪽 얼룩
+      { float soot = smoothstep(0.10, 0.34, mk.r + (k3.g - 0.5)*0.25)*(1.0 - smoothstep(0.40, 0.75, mk.r + (k4.g - 0.5)*0.3))*smoothstep(0.62, 0.84, vMU.y); soot = max(soot, exp(-dot((vMU - vec2(0.76, 0.21))*vec2(1.0, 1.5), (vMU - vec2(0.76, 0.21))*vec2(1.0, 1.5))/0.012)*(0.5 + k3.r)); soot = max(soot, exp(-dot(vMU - vec2(0.51, 0.265), vMU - vec2(0.51, 0.265))/0.0022)*(0.35 + k4.g)); mRot = max(mRot, clamp(soot, 0.0, 1.0)*0.80); mRot *= 1.0 - 0.95*smoothstep(0.5, 0.9, mk.b)*(1.0 - smoothstep(0.0, 0.1, mk.g))*step(0.70, vMU.y); } // 가장자리 안쪽의 그을린 테와 아래쪽 얼룩
       vec2 off = (k4.rg - 0.5)*0.004*mFog; mSee = texture2D(uRefl, vec2(1.0 - vMU.x, vMU.y) + off).rgb*vec3(0.60, 0.66, 0.63)*uShow;
       float lampFog = 1.0 + 2.4*smoothstep(0.80, 1.0, vMU.y)*exp(-pow((vMU.x - 0.45)/0.30, 2.0)); diffuseColor.rgb = vec3(0.118, 0.134, 0.130)*mFog*(0.48 + 0.62*smoothstep(0.30, 0.70, k2.r*0.30 + k3.g*0.35 + k4.b*0.35) + 1.0*(gn - 0.40))*lampFog*(1.0 - 0.8*mRot*(1.0 - mFog)) + vec3(0.305, 0.350, 0.328)*mWet + vec3(0.012);`,
     rough: 'roughnessFactor = max(0.12, mix(0.13, 0.95, smoothstep(0.0, 0.6, mFog)) - mWet*0.2);', emissive: 'totalEmissiveRadiance += mSee*(1.0 - mFog*0.90)*(1.0 - mRot*0.93)*(1.0 - 0.4*mWet);',
@@ -225,7 +229,7 @@ edge(0, 0, w*0.17, 0, 1); edge(w, 0, w*0.88, 0, 0.75); edge(0, 0, 0, h*0.15, 1);
     const b = kit.batch(), edge = kit.aged(null, { color: 0x4c5450, roughness: 0.35, metalness: 0.4, grime: 0.8, grimeColor: 0x5a4430 }); b.add(edge, rbox(MIRROR.w + 0.003, MIRROR.h + 0.003, 0.0055, { r: 0.001, s: 1 }), { p: [0, 0, -0.0034], c: 0.7 });
     for (const [x, y] of [[-0.21, 1], [0.24, 1], [-0.21, -1], [0.24, -1]]) b.add(rusty, rbox(0.042, 0.015, 0.012, { r: 0.003 }), { p: [x, y*(MIRROR.h/2 + 0.001), 0.0005], c: 0.6 }); b.build(mirror, { name: 'mirror_back' });
   }
-  // 5회차의 실루엣. 거울 안에서만 켠다
+  // 5회차의 실루엣. 거울 안에서만 켠다. 거울 위 끝이 눈높이라 머리까지 비치도록 눈높이보다 28cm 낮게 세운다
   const figure = sub('mirror_figure'); figure.visible = false;
   {
     const skin = kit.keep(new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 1, envMapIntensity: 0.1 })), R = (a, c, y, z = 0, x = 0) => oval(a, c, y, { n: 2.3, cx: x, cz: z, seg: 24 }), b = kit.batch(), v = kit.patch(skin, { bump: false });
@@ -246,7 +250,7 @@ edge(0, 0, w*0.17, 0, 1); edge(w, 0, w*0.88, 0, 0.75); edge(0, 0, 0, h*0.15, 1);
       cam.projectionMatrix.makePerspective((-w + eye.x)*k, (w + eye.x)*k, (h - eye.y)*k, (-h - eye.y)*k, near, near + 9); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
       pose.makeTranslation(eye.x, eye.y, -eye.z).multiply(turn); cam.matrixWorld.multiplyMatrices(plane.matrixWorld, pose); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); cam.layers.mask = camera.layers.mask;
       busy = true; hidden.length = 0; for (const o of [...refs, mirror, step, duct]) if (o.visible) { o.visible = false; hidden.push(o); } flat.visible = true;
-      if (loop === 5) { figure.visible = true; figure.position.set(at.x, at.y - 1.60, at.z); figure.rotation.y = Math.atan2(MIRROR.x - at.x, MIRROR.z - at.z); }
+      if (loop === 5) { figure.visible = true; figure.position.set(at.x, at.y - 1.88, at.z); figure.rotation.y = Math.atan2(MIRROR.x - at.x, MIRROR.z - at.z); }
       const keepTarget = renderer.getRenderTarget(), auto = renderer.shadowMap.autoUpdate, need = renderer.shadowMap.needsUpdate, clear = renderer.autoClear;
       renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = false;
       try { renderer.setRenderTarget(target); renderer.autoClear = false; renderer.clear(); renderer.render(scene, cam); fresh = true; } finally {
@@ -259,7 +263,7 @@ edge(0, 0, w*0.17, 0, 1); edge(w, 0, w*0.88, 0, 0.75); edge(0, 0, 0, h*0.15, 1);
   const stages = {};
   { // 3회차부터 벽을 타고 내려온 검은 물, 5회차에는 온 벽에
     const seep = kit.patch(kit.keep(new THREE.MeshStandardMaterial({ color: 0x080705, roughness: 0.42, transparent: true, depthWrite: false })), { color: 'float sv = texture2D(uKNoise, vec2(ku.x*2.3, ku.y*0.10)).r*0.5 + texture2D(uKNoise, vec2(ku.x*9.0, ku.y*0.22)).g*0.5; float top = smoothstep(2.0 - uAge*2.0, 2.0, ku.y + (k3.r - 0.5)*0.3); diffuseColor.a = smoothstep(0.60 - uAge*0.13, 0.66 - uAge*0.10, sv + top*0.10)*top*0.86;', bump: false });
-    const g = sub('loop_3'), b = kit.batch(); b.add(seep, kit.wallPanel({ axis: 'z', at: N + 0.0075, n: 1, u: [W, E], y: [0, H - 0.03] })); b.add(seep, kit.wallPanel({ axis: 'x', at: E - 0.0015, n: -1, u: [N, S2], y: [0, H - 0.03] })); b.add(seep, kit.wallPanel({ axis: 'z', at: S - 0.0015, n: -1, u: [W, SX], y: [0, 2.35], holes: [[4.280, 0, 4.960, 1.855]] })); b.add(seep, kit.wallPanel({ axis: 'z', at: S2 - 0.0015, n: -1, u: [SX, E], y: [0, H - 0.03] })); b.build(g, { cast: false, name: 'seep' }).forEach((m) => { m.renderOrder = 2; }); stages[3] = g;
+    const g = sub('loop_3'), b = kit.batch(); b.add(seep, kit.wallPanel({ axis: 'z', at: N + 0.0075, n: 1, u: [W, E], y: [0, H - 0.03] })); b.add(seep, kit.wallPanel({ axis: 'x', at: E - 0.0015, n: -1, u: [N, S2], y: [0, H - 0.03] })); b.add(seep, kit.wallPanel({ axis: 'z', at: S - 0.0015, n: -1, u: [W, SX], y: [0, 2.35], holes: [[4.280, 0, 4.960, 1.855]] })); b.add(seep, kit.wallPanel({ axis: 'z', at: S2 - 0.0015, n: -1, u: [SX, E], y: [0, H - 0.03] })); b.add(seep, kit.wallPanel({ axis: 'z', at: N + 0.0075, n: 1, u: [W, HX], y: [H - 0.03, 2.35] })); b.build(g, { cast: false, name: 'seep' }).forEach((m) => { m.renderOrder = 2; }); stages[3] = g;
   }
   // 슬리퍼 [x, z, 방향(도, 0 = 발끝이 북쪽)] 과 대야. 회차가 갈수록 슬리퍼가 거울 앞으로 다가선다
   const SLIP = { 1: [[5.156, -7.090, -36], [5.312, -7.012, -36]], 2: [[4.93, -6.93, 150], [5.07, -6.88, 158]], 3: [[4.98, -7.00, 30], [5.12, -7.03, 24]], 4: [[4.68, -6.97, 3], [4.81, -6.97, -3]], 5: [[4.690, -7.060, 2], [4.805, -7.060, -2]] };

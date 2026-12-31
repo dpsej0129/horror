@@ -71,13 +71,13 @@ export function createRoom(ctx) {
       yel *= mix(vec3(1.0), vec3(0.62, 0.54, 0.34), greasy*0.26 + damp*0.40 + age2*0.5);
       float tr = texture2D(uKNoise, vec2(ku.x*4.2, ku.y*0.24)).r*0.5 + texture2D(uKNoise, vec2(ku.x*15.0, ku.y*0.6)).g*0.5; yel *= mix(vec3(1.0), vec3(0.42, 0.33, 0.19), smoothstep(0.56, 0.78, tr)*(0.22 + age2));
       yel *= 1.0 - 0.34*exp(-ed/0.0045)*(0.5 + k3.a); yel *= 1.0 - 0.14*smoothstep(0.70, 0.82, k3.b*0.45 + k4.a*0.55); yel *= 1.0 + 0.22*(1.0 - smoothstep(0.0, 0.0018 + fw, abs(ed - 0.0034)));
-      float cr = step(0.955 - age2*0.5, th.z)*0.7*(1.0 - smoothstep(0.0, 0.008 + fw*4.0, abs(texture2D(uKNoise, vUvT*1.7 + th.xy).r - 0.5))); yel *= 1.0 - 0.7*cr;
+      float cr = step(0.955 - age2*0.5, th.z)*0.7*(1.0 - smoothstep(0.0, 0.008 + fw*4.0, abs(texture2D(uKNoise, vUvT*1.7 + th.xy).r - 0.5))); yel *= 1.0 - 0.7*cr; { float sm = smoothstep(0.50, 0.70, texture2D(uKNoise, vec2(ku.x*17.0, ku.y*5.0) + th.xy).r*0.45 + k4.a*0.30 + k3.b*0.25)*step(0.42, th.w); yel *= mix(vec3(1.0), vec3(0.50, 0.42, 0.28), sm*0.62*smoothstep(1.35, 0.70, kp.y)); }
       float gone = step(0.996 - age2*0.12, th.w)*step(0.05, uAge); vec3 mortar = vec3(0.085, 0.074, 0.050)*(0.5 + k4.r);
       diffuseColor.rgb = mix(mix(yel, vec3(0.110, 0.104, 0.070)*(0.6 + 0.8*k3.r), grout), mortar, gone*0.95);
       kH += -0.0011*grout - 0.0003*exp(-ed/0.004) - 0.004*gone + dot(tf - 0.5, th.zw - 0.5)*0.0016 + (k3.g - 0.5)*0.0005 - 0.0004*cr;`,
-    rough: 'roughnessFactor = clamp(roughnessFactor + greasy*0.20 + damp*0.22 + grout*0.6 + gone*0.6 + 0.12*k3.a, 0.12, 1.0);', head: 'varying vec2 vUvT; uniform float uGlow;', vhead: 'varying vec2 vUvT;', vbody: 'vUvT = uv;', uniforms: { uGlow: kit.glow },
+    rough: 'roughnessFactor = clamp(roughnessFactor + greasy*0.20 + damp*0.22 + grout*0.6 + gone*0.6 + 0.12*k3.a, 0.12, 1.0);', head: 'varying vec2 vUvT; uniform float uGlow; float kHs(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7)))*43758.5453); } float kVn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3.0 - 2.0*f); return mix(mix(kHs(i), kHs(i + vec2(1.0, 0.0)), f.x), mix(kHs(i + vec2(0.0, 1.0)), kHs(i + 1.0), f.x), f.y); }', vhead: 'varying vec2 vUvT;', vbody: 'vUvT = uv;', uniforms: { uGlow: kit.glow },
     // 반들거리는 타일에 맺히는 희끄무레한 빛. 보는 자리에 따라 움직인다
-    emissive: `if (kn.z < -0.5) { vec3 wn = normalize((vec4(normal, 0.0)*viewMatrix).xyz), rw = reflect(normalize(kp - cameraPosition), wn); float hl = pow(max(dot(rw, normalize(vec3(-2.175, 1.05, -1.50) - kp)), 0.0), 170.0); totalEmissiveRadiance += vec3(0.20, 0.225, 0.20)*hl*(1.0 - grout)*(0.15 + 1.5*smoothstep(0.38, 0.66, k4.g*0.55 + k3.r*0.45))*uGlow; }`,
+    emissive: `if (kn.z < -0.5) { vec3 wn = normalize((vec4(normal, 0.0)*viewMatrix).xyz), rw = reflect(normalize(kp - cameraPosition), wn); float hl = pow(max(dot(rw, normalize(vec3(-2.175, 1.05, -1.50) - kp)), 0.0), 170.0); totalEmissiveRadiance += vec3(0.115, 0.148, 0.146)*hl*(1.0 - grout)*(0.30 + 1.25*smoothstep(0.36, 0.66, kVn(ku*210.0)*0.30 + kVn(ku*95.0 + 7.3)*0.30 + k4.b*0.22 + k3.r*0.18))*uGlow; }`,
   });
   const T = 1.529, TE = -0.935; // 타일 높이, 서쪽 벽 타일의 끝
   {

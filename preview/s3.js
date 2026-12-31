@@ -21,7 +21,7 @@ const STARTS = [
 // 목표 이미지를 찍은 것과 같은 자리. 비교할 때 쓴 값 그대로다
 const VIEWS = [
   { name: '05 주방', pos: [-0.26, 1.40, -1.65], foot: [-0.6, -2.0], yaw: 106, pitch: -15, roll: 0, fov: 69 },
-  { name: '09 욕실', pos: [4.28, 1.32, -6.74], foot: [4.5, -6.8], yaw: -48, pitch: -11, roll: 0.4, fov: 90, door: 'door_bath' },
+  { name: '09 욕실', pos: [4.265, 1.261, -6.63], foot: [4.5, -6.6], yaw: -41.74, pitch: -13.23, roll: 0.38, fov: 80 },
   { name: '11 보드 방', pos: [5.60, 1.53, -8.10], foot: [5.6, -8.8], yaw: 0, pitch: 0, roll: 0, fov: 50.4, progress: 1 },
 ];
 // 이야기 모듈(세션 5)이 아직 없어서 미리보기에서만 대신하는 자막
