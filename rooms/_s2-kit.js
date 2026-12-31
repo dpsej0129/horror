@@ -69,7 +69,7 @@ function applyRuin(THREE, material, { noiseMap, level, flat = false, plaster = [
       .replace('#include <project_vertex>', '#include <project_vertex>\nvRuinPos = (modelMatrix*vec4(transformed, 1.0)).xyz;');
     let f = shader.fragmentShader.replace('#include <common>', `#include <common>\n${head}`);
     f = f.replace('#include <color_fragment>', overlay ? /* glsl */`#include <color_fragment>
-      vec4 rn = ruin(vRuinPos, uRuin);
+      vec4 rn = ruin(vRuinPos, uRuin)*step(-0.5, uRuin); // level 이 -1 이면 손상도 물 자국도 없다
       vec4 rd = texture2D(uNoise, ruinUV(vRuinPos)*vec2(9.0, 7.0));
       vec3 bare = uPlaster*(0.62 + 0.66*rd.a)*(0.70 + 0.5*rd.g);
       float aT = rn.x*0.96, aL = rn.y*0.55, aM = rn.z*0.90, aW = rn.w*0.42;
@@ -78,7 +78,7 @@ function applyRuin(THREE, material, { noiseMap, level, flat = false, plaster = [
       rc = mix(rc, bare, aT); ra = max(ra, aT);
       rc = mix(rc, vec3(0.017, 0.017, 0.0135), aM); ra = max(ra, aM);
       diffuseColor.rgb = rc; diffuseColor.a = ra;` : /* glsl */`#include <color_fragment>
-      vec4 rn = ruin(vRuinPos, uRuin);
+      vec4 rn = ruin(vRuinPos, uRuin)*step(-0.5, uRuin); // level 이 -1 이면 손상도 물 자국도 없다
       vec4 rd = texture2D(uNoise, ruinUV(vRuinPos)*vec2(9.0, 7.0));
       float rl = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1));
       diffuseColor.rgb = mix(diffuseColor.rgb, rl*vec3(0.95, 1.0, 1.035), uCold);
@@ -330,11 +330,13 @@ export function createKit(ctx) {
 
   /* 10시 10분에 멈춘 벽시계. 지름 1, 앞면이 +z, 뒷면이 z=0 */
   const clockKit = {}; let clockFace = null;
+  // 멀리 걸린 시계의 유리면이 비스듬한 빛에 하얗게 뜨지 않게 한다
+  const dullFace = (m) => { m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularF90 = 0.10;'); }; m.customProgramCacheKey = () => 's2-dull'; };
   function clockParts(lite = false) {
     if (clockKit[lite]) return clockKit[lite];
     const face = clockFace ??= canvas(512, 512, (g, w) => {
       const r = random(77), c = w/2;
-      g.fillStyle = '#cfc9b6'; g.fillRect(0, 0, w, w);
+      g.fillStyle = '#cbc6b6'; g.fillRect(0, 0, w, w);
       const gr = g.createRadialGradient(c, c, w*0.12, c, c, w*0.5); gr.addColorStop(0, 'rgba(255,252,236,.30)'); gr.addColorStop(0.7, 'rgba(120,104,70,.12)'); gr.addColorStop(1, 'rgba(60,48,30,.55)');
       g.fillStyle = gr; g.fillRect(0, 0, w, w);
       blots(g, w, w, r, 26, 'rgba(112,84,44,.16)', 70); blots(g, w, w, r, 60, 'rgba(60,46,26,.16)', 14);
@@ -343,20 +345,20 @@ export function createKit(ctx) {
         const a = k/60*Math.PI*2, r1 = w*0.462, r0 = r1 - w*(k % 5 ? 0.018 : 0.032); g.lineWidth = k % 5 ? 2.2 : 5;
         g.beginPath(); g.moveTo(c + Math.sin(a)*r0, c - Math.cos(a)*r0); g.lineTo(c + Math.sin(a)*r1, c - Math.cos(a)*r1); g.stroke();
       }
-      g.font = `500 ${w*0.128}px "Helvetica Neue", Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-      for (let k = 1; k <= 12; k++) { const a = k/12*Math.PI*2, d = w*0.352; g.fillText(String(k), c + Math.sin(a)*d, c - Math.cos(a)*d + w*0.006); }
+      g.font = `bold ${w*0.124}px "Helvetica Neue", Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      for (let k = 1; k <= 12; k++) { const a = k/12*Math.PI*2, d = w*0.352; g.lineWidth = w*0.006; g.strokeText(String(k), c + Math.sin(a)*d, c - Math.cos(a)*d + w*0.006); g.fillText(String(k), c + Math.sin(a)*d, c - Math.cos(a)*d + w*0.006); }
       g.globalAlpha = 0.6; g.font = `${w*0.026}px Georgia, serif`; g.fillText('QUARTZ', c, c + w*0.15); g.globalAlpha = 1;
     });
     const rim = [[0.30, 0], [0.470, 0], [0.494, 0.020], [0.500, 0.060], [0.497, 0.105], [0.486, 0.128], [0.468, 0.136], [0.450, 0.130], [0.440, 0.110], [0.436, 0.078]];
     const p = new Parts();
     const N = lite ? 24 : 48, ring = lathe(lite ? [rim[1], rim[3], rim[5], rim[6], rim[9]] : rim, N); ring.rotateX(Math.PI/2);
-    const M = { rim: phys({ color: 0x191512, roughness: 0.42, metalness: 0.1, envMapIntensity: 1.6 }), face: phys({ map: face, roughness: 0.55 }), hand: phys({ color: 0x0c0b0a, roughness: 0.6 }) };
-    M.rim.name = 'clockRim'; M.face.name = 'clockFace'; M.hand.name = 'clockHand';
-    p.add(M.rim, ring);
+    const M = { rim: phys({ color: 0x3a2c1f, roughness: 0.42, metalness: 0.1, envMapIntensity: 1.6 }), face: phys({ map: face, roughness: 0.55, ...(lite ? { roughness: 0.95, envMapIntensity: 0.4 } : {}) }), hand: phys({ color: 0x0c0b0a, roughness: 0.6 }) };
+    if (lite) dullFace(M.face); M.rim.name = 'clockRim'; M.face.name = 'clockFace'; M.hand.name = 'clockHand';
+    p.add(M.rim, ring, { c: (x, y, z) => { const d = Math.hypot(x, y); return z < 0.05 ? 0.55 : d > 0.488 ? 0.95 : d > 0.462 ? 1.25 : 0.45; } });
     if (!lite) p.add(M.rim, new THREE.TorusGeometry(0.446, 0.005, 6, 48), { p: [0, 0, 0.122], c: 3.2 });
     const disc = new THREE.CircleGeometry(0.445, N); p.add(M.face, disc, { p: [0, 0, 0.078], c: (x, y) => 1 - 0.45*smooth(0.36, 0.445, Math.hypot(x, y)) });
     const hand = (len, wid, tail, a, z) => { const s = new THREE.Shape([[-wid*0.7, -tail], [wid*0.7, -tail], [wid, 0], [wid*0.45, len], [-wid*0.45, len], [-wid, 0]].map((q) => new THREE.Vector2(...q))); p.add(M.hand, new THREE.ShapeGeometry(s), { p: [0, 0, z], r: [0, 0, -a] }); };
-    const T = Math.PI*2; hand(0.232, 0.0125, 0.05, (10 + 10/60)/12*T, 0.092); hand(0.330, 0.0095, 0.06, 10/60*T, 0.098); hand(0.340, 0.0028, 0.09, 0.0, 0.103); // 10시 10분 0초
+    const T = Math.PI*2; hand(0.232, 0.0205, 0.05, (10 + 10/60)/12*T, 0.092); hand(0.335, 0.0155, 0.06, 10/60*T, 0.098); hand(0.340, 0.0026, 0.09, Math.PI, 0.103); // 10시 10분 30초
     if (!lite) { const cap = lathe([[0, 0.112], [0.012, 0.110], [0.016, 0.100], [0.016, 0.088]], 14); cap.rotateX(Math.PI/2); p.add(M.hand, cap); }
     const geos = new Map(); for (const [k, list] of p.map) geos.set(k, track(merge(list)));
     return (clockKit[lite] = { geos, M });
@@ -370,13 +372,18 @@ export function createKit(ctx) {
     return g;
   }
   // 여러 개짜리. list: [{ p: [x,y,z], n: [x,z](벽 법선), r: 반지름, tilt }]
-  function clocks(list, parent, { tone: range = [0.62, 1.0], cold = false } = {}) {
+  function clocks(list, parent, { tone: range = [0.62, 1.0], cold = false, depth = 1 } = {}) {
     const out = [], o = new THREE.Object3D(), rnd = random(list.length*7 + 3), color = new THREE.Color();
-    const tone = list.map(() => { const v = rnd.range(...range); return cold ? [v*0.95, v*rnd.range(0.99, 1.03), v*rnd.range(1.02, 1.12)] : [v, v*rnd.range(0.95, 1.0), v*rnd.range(0.86, 0.98)]; });
+    const tone = list.map(() => { const v = rnd.range(...range); return cold ? [v, v*rnd.range(0.97, 1.0), v*rnd.range(1.06, 1.16)] : [v, v*rnd.range(0.95, 1.0), v*rnd.range(0.86, 0.98)]; });
     for (const [m, geo] of clockParts(true).geos) {
       const im = new THREE.InstancedMesh(geo, m, list.length); im.castShadow = m.name === 'clockRim'; im.receiveShadow = true; im.userData.shared = true; im.name = `clocks_${m.name}`;
-      list.forEach((c, k) => { o.position.set(...c.p); o.rotation.set(0, Math.atan2(c.n[0], c.n[1]), c.tilt || 0, 'YXZ'); o.scale.setScalar(c.r*2); o.updateMatrix(); im.setMatrixAt(k, o.matrix); im.setColorAt(k, m.name === 'clockFace' ? color.setRGB(...tone[k]) : color.setRGB(1, 1, 1)); });
+      list.forEach((c, k) => { o.position.set(...c.p); o.rotation.set(0, Math.atan2(c.n[0], c.n[1]), c.tilt || 0, 'YXZ'); o.scale.set(c.r*2, c.r*2, c.r*2*depth); o.updateMatrix(); im.setMatrixAt(k, o.matrix); im.setColorAt(k, m.name === 'clockFace' ? color.setRGB(...tone[k]) : color.setRGB(1, 1, 1)); });
       im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); parent.add(im); out.push(im);
+    }
+    { // 벽에 번진 그늘
+      clockKit.shade ??= { g: track(new THREE.PlaneGeometry(1.75, 1.75)), m: track(new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.62, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -3, map: null, alphaMap: Object.assign(canvas(128, 128, (g) => { g.fillStyle = '#000'; g.fillRect(0, 0, 128, 128); const k = g.createRadialGradient(64, 64, 30, 64, 64, 64); k.addColorStop(0, '#fff'); k.addColorStop(0.32, '#777'); k.addColorStop(1, '#000'); g.fillStyle = k; g.fillRect(0, 0, 128, 128); }), { colorSpace: THREE.NoColorSpace }) })) };
+      const im = new THREE.InstancedMesh(clockKit.shade.g, clockKit.shade.m, list.length); im.userData.shared = true; im.name = 'clocks_shade'; im.renderOrder = 2;
+      list.forEach((c, k) => { o.position.set(c.p[0] + c.n[0]*0.003, c.p[1] - c.r*0.16, c.p[2] + c.n[1]*0.003); o.rotation.set(0, Math.atan2(c.n[0], c.n[1]), 0, 'YXZ'); o.scale.setScalar(c.r*1.55); o.updateMatrix(); im.setMatrixAt(k, o.matrix); }); im.computeBoundingSphere(); parent.add(im); out.push(im);
     }
     return out;
   }
@@ -494,7 +501,7 @@ export function createKit(ctx) {
   const boxOf = (x0, y0, z0, x1, y1, z1) => new THREE.Box3(V(Math.min(x0, x1), Math.min(y0, y1), Math.min(z0, z1)), V(Math.max(x0, x1), Math.max(y0, y1), Math.max(z0, z1)));
 
   return {
-    low, V, track, own, rbox, cushion, tube, lathe, post, extrude, sheet, crumple, drape, smoothNormals, merge, Parts, mat, phys, canvas, blots,
+    THREE, low, V, track, own, rbox, cushion, tube, lathe, post, extrude, sheet, crumple, drape, smoothNormals, merge, Parts, mat, phys, canvas, blots,
     clock, clocks, scatter, ruinOverlay, wallQuad, flap, plank, PLANK, tinted, grime, mist, glow, boxOf,
     ruin: (material, o) => applyRuin(THREE, material, { noiseMap: materials.noise, ...o }),
     // group 안의 지오메트리와 이 도구가 만든 재질, 텍스처를 지운다. 공용 재질은 엔진이 정리한다

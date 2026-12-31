@@ -10,7 +10,7 @@ const LOOPS = { //  벽 손상  시계  들뜬 널  안개   문틈 빛  붉은 
   2: { ruin: 0.50, clocks: 1,  planks: 0,  mist: 0.10, slit: 1.0, red: 0 },
   3: { ruin: 0.60, clocks: 5,  planks: 5,  mist: 0.24, slit: 1.3, red: 0 },
   4: { ruin: 0.78, clocks: 15, planks: 12, mist: 0.40, slit: 1.6, red: 0.5 },
-  5: { ruin: 0.95, clocks: 99, planks: 24, mist: 0.60, slit: 0,   red: 2.6 },
+  5: { ruin: 0.95, clocks: 99, planks: 24, mist: 0.60, slit: 0,   red: 1.0 },
 };
 
 export function createRoom(ctx) {
@@ -92,7 +92,7 @@ export function createRoom(ctx) {
     const e = ending;
     uRuin.value = e ? 0.05 : L.ruin; clocks.forEach((m) => { m.count = e ? 0 : Math.min(L.clocks, list.length); m.visible = m.count > 0; });
     planks.forEach((g, k) => { g.visible = !e && k < L.planks; }); mist.visible = !e; mist.material.uniforms.uOpacity.value = L.mist;
-    mist.material.uniforms.uColor?.value.setHex(current === 5 ? 0x7a1a14 : 0x5d6d76);
+    mist.material.uniforms.uColor?.value.setHex(current === 5 ? 0x4a2622 : 0x5d6d76);
   }
   function setLoop(n) { current = clamp(Math.round(n) || 1, 1, 5); L = LOOPS[current]; apply(); }
   function update(dt) {

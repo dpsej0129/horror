@@ -11,7 +11,7 @@ const $ = (s) => document.querySelector(s), query = new URLSearchParams(location
 export const VIEWS = {
   '01': { loop: 1, room: 'living', at: [2.27, 1.32, -0.02], yaw: 0.175, pitch: -0.110, fov: 70, img: '01.png', name: '01 거실' },
   '01a': { loop: 1, room: 'living', at: [3.004, 1.156, 0.284], yaw: 0.444, pitch: -0.052, fov: 49.6, img: '01.png', name: '01 소파 쪽' },
-  '02': { loop: 5, room: 'living', at: [2.07, 1.20, 16.0], yaw: 0, pitch: -0.0447, fov: 48, img: '02.png', name: '02 마지막' },
+  '02': { loop: 5, room: 'living', at: [3.27, 1.20, 16.0], yaw: 0, pitch: -0.0447, fov: 48, img: '02.png', name: '02 마지막' },
   '03': { loop: 1, room: 'entry', at: [3.55, 1.60, -12.25], yaw: 0.14, pitch: -0.225, fov: 60, img: '03.png', name: '03 현관' },
   '04': { loop: 1, room: 'hall', at: [3.3, 1.45, -4.85], yaw: 0, pitch: -0.085, fov: 60, img: '04.png', name: '04 복도', flash: true },
   '12': { loop: 5, room: 'entry', at: [3.3, 0.80, -12.35], yaw: 0, pitch: -0.005, fov: 52, img: '12.png', name: '12 엔딩', ending: true },
