@@ -125,7 +125,9 @@ function install(at0) {
   const body = (from, to, info, code) => { const c = C.lights_fragment_begin, i = c.indexOf(from), j = to ? c.indexOf(to, i) : c.length, part = c.slice(i, j); if (i < 0 || j < 0 || !part.includes(info) || !part.includes(call)) throw new Error('lightbake: lights_fragment_begin 에서 고칠 자리를 찾지 못했습니다'); C.lights_fragment_begin = c.slice(0, i) + part.replace(info, info + cull).replace(call, lit(code)) + c.slice(j); };
   body('#if ( NUM_POINT_LIGHTS > 0 )', '#if ( NUM_SPOT_LIGHTS > 0 )', 'getPointLightInfo( pointLight, geometryPosition, directLight );', `vec3 hbBefore = reflectedLight.directDiffuse; ${call} reflectedLight.directDiffuse = mix( hbBefore, reflectedLight.directDiffuse, ${share} );`);
   body('#if ( NUM_SPOT_LIGHTS > 0 )', '#if ( NUM_SUN_LIGHTS > 0 )', 'getSpotLightInfo( spotLight, geometryPosition, directLight );', call);
-  C.lights_fragment_begin = `#ifdef HOME_BAKED\nhomeBegin();\n#endif\n${C.lights_fragment_begin}`;
+  // 면을 모서리 끝에서 비스듬히 보면 요철 계산이 0 벡터를 정규화해 법선이 깨질 수 있다. 그대로 두면 구운 빛이 무한대가 되어 하얀 점이 반짝인다
+  if (!C.normal_fragment_begin.includes('vec3 nonPerturbedNormal')) throw new Error('lightbake: 법선 조각에서 원래 법선을 찾지 못했습니다');
+  C.lights_fragment_begin = `#ifdef HOME_BAKED\nif ( ! ( dot( normal, normal ) > 0.25 ) ) normal = nonPerturbedNormal;\nhomeBegin();\n#endif\n${C.lights_fragment_begin}`;
   for (const name of ['standard', 'physical']) Object.assign(THREE.ShaderLib[name].uniforms, U);
 }
 

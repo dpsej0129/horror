@@ -55,7 +55,7 @@ export function createRoom(ctx) {
   const foam2 = kit.aged(null, { color: 0xa3a890, roughness: 0.72, grime: 0.7, grimeColor: 0x6c5f42, spots: 0.3, side: THREE.DoubleSide });
 
   /* ------------------------------------------------------------ 벽, 바닥, 천장 */
-  const y1 = 2.396, step = sub('step'), flat = sub('mirror_wall');
+  const y1 = 2.396, step = sub('step'), flat = sub('mirror_wall'); step.userData.live = true; // 거울에 비출 때 숨기므로 합치지 않는다
   {
     const b = kit.batch(), e = 0.006, uz = (u, y) => [u - N, y + OY], ux = (u, y) => [u - W, y + OY];
     b.add(tileN, kit.wallPanel({ axis: 'z', at: N + e, n: 1, u: [W, E], y: [0, y1], uv: ux }));
@@ -209,8 +209,8 @@ edge(0, 0, w*0.17, 0, 1); edge(w, 0, w*0.88, 0, 0.75); edge(0, 0, 0, h*0.15, 1);
   }, { srgb: false });
   const MASKS = [mask([[0.613, 0.552, 1.0, 0.0, 1]]), mask([[0.613, 0.552, 1.0, 0.0, 1], [0.36, 0.62, 0.94, -0.35, 0.65]]), mask([[0.613, 0.552, 1.0, 0.0, 1], [0.24, 0.64, 0.90, -0.35, 0.6], [0.13, 0.36, 0.80, 0.4, 0.5], [0.89, 0.37, 0.74, 0.2, 0.42], [0.40, 0.84, 0.95, -0.1, 0.45], [0.86, 0.76, 0.78, 0.5, 0.42]], true)];
   const uMask = { value: MASKS[0] }, uRefl = { value: null }, uFog = { value: 0 }, uShow = { value: 1 };
-  const size = kit.low ? [256, 304] : kit.high ? [640, 768] : [416, 496];
-  const target = kit.keep(new THREE.WebGLRenderTarget(size[0], size[1], { type: THREE.HalfFloatType, samples: kit.low ? 0 : 4, depthBuffer: true })); uRefl.value = target.texture;
+  const size = kit.low ? [256, 304] : kit.high ? [512, 616] : [320, 384];
+  const target = kit.keep(new THREE.WebGLRenderTarget(size[0], size[1], { type: THREE.HalfFloatType, samples: kit.low ? 0 : kit.high ? 4 : 2, depthBuffer: true })); uRefl.value = target.texture;
   const glass = kit.patch(kit.keep(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4, envMapIntensity: 0.4 })), {
     head: 'varying vec2 vMU; uniform sampler2D uMask, uRefl; uniform float uFog, uShow; float mFog, mRot, mWet; vec3 mSee;', vhead: 'varying vec2 vMU;', vbody: 'vMU = uv;', uniforms: { uMask, uRefl, uFog, uShow }, bump: false,
     color: /* glsl */`
@@ -223,7 +223,7 @@ edge(0, 0, w*0.17, 0, 1); edge(w, 0, w*0.88, 0, 0.75); edge(0, 0, 0, h*0.15, 1);
       float lampFog = 1.0 + 2.4*smoothstep(0.80, 1.0, vMU.y)*exp(-pow((vMU.x - 0.45)/0.30, 2.0)); diffuseColor.rgb = vec3(0.118, 0.134, 0.130)*mFog*(0.48 + 0.62*smoothstep(0.30, 0.70, k2.r*0.30 + k3.g*0.35 + k4.b*0.35) + 1.0*(gn - 0.40))*lampFog*(1.0 - 0.8*mRot*(1.0 - mFog)) + vec3(0.305, 0.350, 0.328)*mWet + vec3(0.012);`,
     rough: 'roughnessFactor = max(0.12, mix(0.13, 0.95, smoothstep(0.0, 0.6, mFog)) - mWet*0.2);', emissive: 'totalEmissiveRadiance += mSee*(1.0 - mFog*0.90)*(1.0 - mRot*0.93)*(1.0 - 0.4*mWet);',
   });
-  const mirror = sub('mirror'); mirror.position.set(MIRROR.x, MIRROR.y, MIRROR.z);
+  const mirror = sub('mirror'); mirror.userData.live = duct.userData.live = true; mirror.position.set(MIRROR.x, MIRROR.y, MIRROR.z);
   const plane = new THREE.Mesh(sheet(MIRROR.w, MIRROR.h, { nx: 1, ny: 1, uvRect: [0, 0, 1, 1] }), glass); plane.name = 'mirror_glass'; plane.receiveShadow = true; mirror.add(plane);
   {
     const b = kit.batch(), edge = kit.aged(null, { color: 0x4c5450, roughness: 0.35, metalness: 0.4, grime: 0.8, grimeColor: 0x5a4430 }); b.add(edge, rbox(MIRROR.w + 0.003, MIRROR.h + 0.003, 0.0055, { r: 0.001, s: 1 }), { p: [0, 0, -0.0034], c: 0.7 });
