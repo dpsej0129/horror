@@ -20,7 +20,7 @@ export function createRoom(ctx) {
   const kit = createKit(ctx), { rbox, cushion, tube, lathe, extrude, Parts, phys, canvas, V, boxOf, tinted } = kit, common = shared(ctx);
   const group = new THREE.Group(); group.name = 'entry';
   const sub = (name, parent = group) => { const g = new THREE.Group(); g.name = name; parent.add(g); return g; };
-  const colliders = [], lights = [], normal = sub('normal'), always = sub('always'), dawn = sub('dawn'); dawn.visible = false;
+  const colliders = [], lights = [], normal = sub('normal'), always = sub('always'), dawn = sub('dawn'); dawn.visible = false; dawn.userData.live = true; dawn.userData.spill = ['hall']; // 문짝이 열리고 빛이 차오른다. 복도 벽의 새벽 벽지도 여기에 있다
 
   /* ---------------------------------------------------------------- 신발장 */
   const cabinet = sub('shoeCabinet', always), sideTone = new THREE.Vector4(0.075, 0.043, 0.025, 0.55);
@@ -57,7 +57,7 @@ export function createRoom(ctx) {
   }
 
   /* ---------------------------------------------------------------- 문턱, 타일 걸레받이, 스위치 */
-  const tile = tinted('tileEntry', 0.46, 0.50, 0.40), tileTone = tile.color.clone();
+  const tile = tinted('tileEntry', 0.46, 0.50, 0.40), tileTone = tile.color.clone(); tile.userData.live = true;
   {
     const p = new Parts(), wood = kit.ruin(tinted('woodDark', 1.6, 1.5, 1.3), { level: { value: 0 }, fade: [0.115, 0.070, 0.042, 0.5] }), h = 0.125, t = 0.022;
     p.add(wood, rbox(1.4, 0.040, 0.115, 0.008), { p: [3.3, 0.016, -14.215], c: (x, y, z) => 0.9 + 0.35*fbm(x*6, y*9, z*22, 3) });
@@ -163,7 +163,7 @@ export function createRoom(ctx) {
     const box = new THREE.Box3().setFromObject(leaf); lock.position.set(box.min.x, 0.010, box.max.z + 0.0012); lock.updateMatrixWorld(true); pivot.attach(lock); pivot.rotation.y = keep; void b; return shellDoor;
   }
 
-  const trimMat = phys({ color: 0x3f484c, roughness: 0.6, metalness: 0.1 }); trimMat.name = 'frontTrim';
+  const trimMat = phys({ color: 0x3f484c, roughness: 0.6, metalness: 0.1 }); trimMat.name = 'frontTrim'; trimMat.userData.live = true;
   const plug = kit.ruin(tinted('plaster', 0.62, 0.62, 0.62), { level: { value: 0.3 }, fade: [0.175, 0.155, 0.118, 0.6] });
   { // 골격의 넓은 문틀을 덮는다: 안쪽은 얇은 철판 틀, 바깥쪽은 벽과 같은 색
     const p = new Parts(), z = Z[0], top = 2.05, c = (a, q) => 0.72 + 0.5*fbm(a*20, q*4, 3, 4), add = (m, x0, x1, y0, y1, d) => p.add(m, rbox(x1 - x0, y1 - y0, d, 0.003), { p: [(x0 + x1)/2, (y0 + y1)/2, z + d/2], c });
@@ -317,7 +317,7 @@ export function createRoom(ctx) {
   const interactables = [{ id: 'dusty_shoes', label: '먼지 쌓인 신발', object: shoes.shoesC, type: 'clue', radius: 1.7, loops: [3] }];
   const cabinetBox = boxOf(CAB.x, 0, CAB.z1, CAB.x + CAB.w + 0.02, CAB.h, CAB.z0);
   let L = LOOPS[1], current = 1, on = 0, near = 0, hold = 0, time = 0, ending = false, open = 0, relock = false;
-  const OPENED = THREE.MathUtils.degToRad(63);
+  const OPENED = THREE.MathUtils.degToRad(63), trimLit = new THREE.Color(0x8c877b);
   function applyColliders() {
     colliders.length = 0; colliders.push(cabinetBox);
     if (ending) for (let k = 1; k <= 5; k++) { const t = k*0.15, x = DOOR[0] + 0.03 + Math.cos(OPENED)*t, z = OUT - Math.sin(OPENED)*t; colliders.push(boxOf(x - 0.025, 0, z - 0.06, x + 0.025, 2, z + 0.06)); }
@@ -329,7 +329,7 @@ export function createRoom(ctx) {
   // 새벽빛과 열린 현관문. instant 이면 움직임 없이 바로 끝 상태가 된다
   function setEnding(value = true, { instant = false } = {}) {
     value = !!value; if (value === ending) { if (value && instant) open = 1; return; }
-    ending = common.ending = value; hookDoor();
+    ending = common.ending = value; common.onEnding?.(); hookDoor();
     if (value) { buildDawn(); relock = !!state.locks.door_front; state.locks.door_front = false; open = instant ? 1 : 0; } else { state.locks.door_front = relock; open = 0; }
     dawn.visible = value; normal.visible = !value; sun.shadow.needsUpdate = true;
     if (shellDoor) { shellDoor.pivot.visible = !value; shellDoor.landing?.children.forEach((c) => { c.visible = !value; }); }
@@ -339,7 +339,7 @@ export function createRoom(ctx) {
   function drawDawn() {
     if (!ending) { trimMat.color.setHex(0x3f484c); tile.color.copy(tileTone); sideTone.set(0.075, 0.043, 0.025, 0.55); sun.intensity = skyFill.intensity = roomFill.intensity = 0; return; }
     const e = open*open*(3 - 2*open), k = smooth(0.05, 1, open); leaf.rotation.y = OPENED*e; leaf.updateMatrix(); parts.arm();
-    sun.intensity = 16.5*k; skyFill.intensity = 1.35*k; roomFill.intensity = 0.25 + 1.65*k; trimMat.color.setHex(0x3f484c).lerp(new THREE.Color(0x8c877b), k); tile.color.copy(tileTone).multiplyScalar(1 + 2.2*k); sideTone.set(0.075 + 0.15*k, 0.043 + 0.08*k, 0.025 + 0.035*k, 0.55 + 0.2*k); parts.shaft.uniforms.uK.value = 0.075*k; parts.motes.opacity = 0.8*k; parts.sheen.opacity = 0.20*k; parts.sky.color.setScalar(0.45 + 0.47*k); parts.paint.color.lerpColors(parts.paintFrom, parts.paintTo, k);
+    sun.intensity = 16.5*k; skyFill.intensity = 1.35*k; roomFill.intensity = 0.25 + 1.65*k; trimMat.color.setHex(0x3f484c).lerp(trimLit, k); tile.color.copy(tileTone).multiplyScalar(1 + 2.2*k); sideTone.set(0.075 + 0.15*k, 0.043 + 0.08*k, 0.025 + 0.035*k, 0.55 + 0.2*k); parts.shaft.uniforms.uK.value = 0.075*k; parts.motes.opacity = 0.8*k; parts.sheen.opacity = 0.20*k; parts.sky.color.setScalar(0.45 + 0.47*k); parts.paint.color.lerpColors(parts.paintFrom, parts.paintTo, k);
   }
   function update(dt) {
     time += dt; hookDoor();

@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { createEvents } from './events.js';
 import { createState } from './state.js';
-import { QUALITY, resolveQuality, createResolutionScaler } from './quality.js';
+import { QUALITY, DEVICE, isTouch, resolveQuality, createGovernor } from './quality.js';
 import { createMaterials } from './materials.js';
 import { createShell, HOUSE, roomAt } from './shell.js';
 import { createPlayer, raycastBoxes, raycastSegments } from './player.js';
@@ -130,23 +130,24 @@ class LightPool {
   // 구운 조명을 쓸 때. 그림자 자리에는 주광원(과 새벽빛처럼 굽지 않은 그림자 조명)을, 그림자 없는 자리에는 굽지 않은 작은 빛을 놓는다.
   // 굽지 않은 빛이 없으면 가장 가까운 보조 조명이 그 자리를 쓰되, 바탕색은 이미 구웠으므로 번들거림만 남는다
   updateBaked(eye, room, visible, dt) {
-    const B = this.baked, big = this.big, small = this.small, snap = !dt || !(this.eye?.distanceToSquared(eye) < 1); (this.eye ??= new THREE.Vector3()).copy(eye); big.length = small.length = 0; // 순간이동했으면 서서히 넘기지 않는다
+    const B = this.baked, big = this.big, small = this.small, snap = !dt || !(this.eye?.distanceToSquared(eye) < 1), casting = this.slots.some((s) => s.shadow); (this.eye ??= new THREE.Vector3()).copy(eye); big.length = small.length = 0; // 순간이동했으면 서서히 넘기지 않는다
     for (const s of this.sources) {
       s.light.updateWorldMatrix(true, false); s.pos.setFromMatrixPosition(s.light.matrixWorld); s.on = false;
       if (!s.light.visible || !(s.light.intensity > 0.001) || HOUSE.rooms[s.room] && !visible.has(s.room)) continue;
       let on = true; for (let p = s.light.parent; on && p; p = p.parent) on = p.visible;
       if (!on) continue;
-      s.on = true; s.kind = B.kind(s); s.light.userData.baked = !!s.kind; if (s.kind === 'baked' && s.room !== room) continue; // 번들거림은 그림자가 없어 벽을 넘으므로 지금 있는 방의 것만
+      s.on = true; s.kind = B.kind(s); s.light.userData.baked = !!s.kind; if ((s.kind === 'baked' || s.kind && !casting) && s.room !== room) continue; // 번들거림은 그림자가 없어 벽을 넘으므로 지금 있는 방의 것만
       s.score = s.pos.distanceTo(eye) - (s.light.distance || 12)*0.6 - (s.room === room ? 3 : 0) - (s.slot ? 0.8 : 0) - Math.min(3, s.light.intensity*0.3);
       if (s.light.isSpotLight) continue; // 구운 조명과 함께 쓰는 집중광 자리는 없다
-      if (s.kind === 'main' || !s.kind && s.light.castShadow) { if (s.kind) s.score -= s.room === room ? 3 : openLinked(s.room, room) ? 0 : 4.5; big.push(s); } // 열린 문 너머의 빛은 구운 자료에 없으므로 먼저, 그다음은 지금 있는 방의 주광원
+      // 그림자 자리가 없으면(모바일) 주광원도 번들거림만 맡는다. 확산광과 벽의 그림자는 구운 가림 값이 모두 낸다
+      if (casting && (s.kind === 'main' || !s.kind && s.light.castShadow)) { if (s.kind) s.score -= s.room === room ? 3 : openLinked(s.room, room) ? 0 : 4.5; big.push(s); } // 열린 문 너머의 빛은 구운 자료에 없으므로 먼저, 그다음은 지금 있는 방의 주광원
       else { s.score -= !s.kind ? 100 + 8*Math.min(3, s.light.intensity) : s.light.userData.sheen ?? 0; small.push(s); } // sheen: 마루에 비치는 번들거림이 중요한 조명
     }
     this.seat(big, true, snap, dt); this.seat(small, false, snap, dt);
     for (const slot of this.slots) {
       const L = slot.light, s = slot.source; slot.age++;
       if (!s) { L.intensity = 0; continue; }
-      const o = s.light; B.serve(s, slot.fade);
+      const o = s.light; if (slot.shadow) B.serve(s, slot.fade); // 그림자 없는 자리는 확산광을 대신하지 않는다
       L.color.copy(o.color); L.intensity = o.intensity*slot.fade; L.distance = o.distance; L.decay = o.decay; L.position.copy(s.pos);
       if (!slot.shadow) continue;
       const l = slot.last, moved = !(Math.abs(l.x - s.pos.x) + Math.abs(l.y - s.pos.y) + Math.abs(l.z - s.pos.z) < 0.005) || Math.abs(l.w - L.distance) > 1e-4;
@@ -290,13 +291,13 @@ export async function createEngine({
   const player = createPlayer(ctx, { scene, camera, container, world, floorOf: (r) => FLOOR_SOUND[shell.rooms[r]?.floor] || 'wood' });
   const dust = createDust(player); scene.add(dust.points);
   const postfx = createPostFX(renderer);
-  const scaler = createResolutionScaler();
+  const device = isTouch() ? DEVICE.mobile : DEVICE.desktop, governor = createGovernor({ fps: device.fps });
   const merger = createMerger({ onRebuild: () => { pool.dirty = true; } }); let unmerged = true; // 합칠 것이 남았는지
   for (const id of ROOM_IDS) merger.add(`shell_${id}`, shell.roomGroups[id], []);
   merger.add('shell_frames', shell.frames); merger.shadowOnly(shell.proxy);
   onProgress(++done/(used.size + 2)); await pause();
 
-  let running = false, raf = 0, last = 0, time = 0, target = null, visible = new Set(), uiDepth = 0, started = false, width = 0, height = 0, contextLost = false;
+  let running = false, raf = 0, last = 0, time = 0, target = null, visible = new Set(), uiDepth = 0, still = 0, waited = 0, started = false, width = 0, height = 0, contextLost = false;
   const stops = [], test = { shadow: true, light: true, post: true, props: true }; let perf = null;
 
   /* 크기와 품질 */
@@ -304,7 +305,7 @@ export async function createEngine({
   function setWiden(v) { if (Math.abs(v - widen) < 0.02 && v !== 0 || v === widen) return; widen = v; applySize(); }
   function applySize(force = false) {
     const w = Math.max(1, container.clientWidth), h = Math.max(1, container.clientHeight);
-    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let dpr = Math.min(window.devicePixelRatio || 1, device.maxDpr);
     dpr = Math.min(dpr, Math.sqrt(Q.maxPixels/(w*h)));
     const pw = Math.round(w*dpr), ph = Math.round(h*dpr);
     if (force || pw !== width || ph !== height) { width = pw; height = ph; renderer.setPixelRatio(1); renderer.setSize(pw, ph, false); }
@@ -313,16 +314,34 @@ export async function createEngine({
     const minH = THREE.MathUtils.degToRad(58), f = THREE.MathUtils.degToRad(state.settings.fov + widen);
     camera.fov = THREE.MathUtils.radToDeg(Math.min(THREE.MathUtils.degToRad(92), Math.max(f, 2*Math.atan(Math.tan(minH/2)/camera.aspect))));
     camera.updateProjectionMatrix();
-    postfx.setSize(pw, ph, scaler.scale);
+    postfx.setSize(pw, ph, governor.scale);
+  }
+
+  // 자동 조절이 정한 단계를 적용한다. 셰이더를 다시 만들지 않는 것만 바꾼다: 해상도, 그림자맵의 크기와 갱신 간격, 화면 공간 음영과 빛줄기
+  let lowShadow = false, odd = false;
+  function applyLevel() {
+    postfx.lite = !governor.post; postfx.setSize(width, height, governor.scale); if (lowShadow !== governor.shadow) return;
+    lowShadow = !governor.shadow; const cut = lowShadow ? 2 : 1, resize = (l, size) => { if (l.shadow.mapSize.x === size) return; l.shadow.mapSize.set(size, size); l.shadow.map?.dispose(); l.shadow.map = null; l.shadow.needsUpdate = true; };
+    for (const s of pool.slots) if (s.shadow) resize(s.light, Q.pointShadowSize/cut); resize(player.beam, Q.flashShadow/cut);
+    pool.every = Q.doorShadowEvery*cut; player.beam.shadow.autoUpdate = !lowShadow; pool.dirty = true;
   }
 
   function applyQuality(first) {
     Q = QUALITY[level];
     if (!first) materials.rebake({ textureSize: Q.textureSize, anisotropy: Q.anisotropy });
-    pool.configure(baked ? Q.bakedPool : Q.pool, Q.pointShadowSize); pool.every = Q.doorShadowEvery;
+    const lamps = baked ? { ...Q.bakedPool, pointShadow: Math.min(Q.bakedPool.pointShadow, dawn ? 1 : device.pointShadow) } : Q.pool; // 굽지 않은 판에서는 그림자가 없으면 빛이 벽을 넘으므로 그대로 둔다
+    pool.configure(lamps, Q.pointShadowSize); pool.every = Q.doorShadowEvery;
     if (player.beam.shadow.mapSize.x !== Q.flashShadow) { player.beam.shadow.mapSize.set(Q.flashShadow, Q.flashShadow); player.beam.shadow.map?.dispose(); player.beam.shadow.map = null; }
-    dust.setCount(Q.dust);
-    scaler.reset(Q.minScale); postfx.setQuality(Q); applySize(true);
+    player.beam.shadow.autoUpdate = true; lowShadow = false; dust.setCount(Q.dust);
+    governor.reset(Q.minScale); postfx.lite = false; postfx.setQuality(Q); applySize(true);
+  }
+
+  // 현관문은 엔딩에서만 열린다. 현관과 복도의 물건이 바뀌므로 다시 합친다.
+  // 새벽빛은 굽지 않아 그림자가 없으면 벽을 넘는다. 그림자 조명이 손전등 하나뿐인 기기에서는 그 자리를 새벽빛에 내준다
+  let dawn = false;
+  function setDawn(on) {
+    unmerged = true; if (on === dawn) return; dawn = on; if (!baked || device.pointShadow > 0) return;
+    player.beam.castShadow = !on; pool.configure({ ...Q.bakedPool, pointShadow: on ? 1 : 0 }, Q.pointShadowSize/(lowShadow ? 2 : 1)); pool.eye = null;
   }
 
   // 'auto' | 'low' | 'medium' | 'high'. 설정으로 저장된다.
@@ -512,8 +531,9 @@ export async function createEngine({
   stops.push(
     events.on('loop:start', ({ n }) => { baked?.use(n ?? state.loop); for (const m of [...rooms.values(), ...systems]) guard(m, 'setLoop', n ?? state.loop); rooms.forEach(adoptLights); pool.dirty = unmerged = true; pool.eye = null; queueSave(); if (warmed) warm(); }),
     events.on('clue:found', queueSave), events.on('door:toggle', queueSave),
-    events.on('ui:open', () => { uiDepth++; state.uiOpen = true; player.releaseInput(); player.ui.root.hidden = true; }),
-    events.on('ui:close', () => { uiDepth = Math.max(0, uiDepth - 1); state.uiOpen = uiDepth > 0; player.ui.root.hidden = state.uiOpen; }),
+    events.on('door:toggle', ({ id, open }) => { if (id === 'door_front') setDawn(!!open); }),
+    events.on('ui:open', (e) => { if (!e?.live) still++; uiDepth++; state.uiOpen = true; player.releaseInput(); player.ui.root.hidden = true; }),
+    events.on('ui:close', (e) => { if (!e?.live) still = Math.max(0, still - 1); uiDepth = Math.max(0, uiDepth - 1); state.uiOpen = uiDepth > 0; player.ui.root.hidden = state.uiOpen; }),
   );
   const listen = (t, type, fn) => { t.addEventListener(type, fn); stops.push(() => t.removeEventListener(type, fn)); };
   listen(window, 'pagehide', saveNow);
@@ -573,7 +593,8 @@ export async function createEngine({
     // 집 안의 행렬은 여기서 한 번만 계산한다. 거울과 귀신을 그릴 때 다시 하지 않는다
     scene.updateMatrixWorld(); watchMerged();
     pool.update(camera.position, state.player.room, visible, dt); for (const slot of pool.slots) slot.light.updateMatrixWorld();
-    dust.update(time, camera, height*0.5*scaler.scale);
+    dust.update(time, camera, height*0.5*governor.scale);
+    if (lowShadow && (odd = !odd)) player.beam.shadow.needsUpdate = true; // 그림자를 낮춘 단계에서는 손전등 그림자를 두 프레임에 한 번 그린다
     postfx.params.brightness = state.settings.brightness;
     if (!perf) renderer.info.reset();
     postfx.render(scene, camera, { flash: player.beam, dt });
@@ -588,14 +609,17 @@ export async function createEngine({
     pool.dirty = true;
   }
 
+  const BEHIND_UI = 1/12;
   function frame(now) {
     if (!running) return;
     raf = requestAnimationFrame(frame);
     if (document.hidden) return;
     const real = last ? (now - last)/1000 : 1/60; last = now;
     const dt = Math.min(real, 0.05);
+    // 메뉴나 문서가 떠 있으면 게임은 그대로 진행하되 뒤의 3D 화면은 초당 열두 번만 그린다. 화면을 다 덮는 창은 ui/stage.js 가 아예 멈춘다
+    if (still && state.uiOpen) { governor.hold(0.6); if ((waited += real) < BEHIND_UI) { step(dt); return; } waited = 0; }
     if (!perf) { step(dt); render(dt); } else { renderer.info.reset(); perf.begin(); const t0 = performance.now(); step(dt); const t1 = performance.now(); render(dt); const t2 = performance.now(); perf.end(); perf.frame({ real, stepMs: t1 - t0, renderMs: t2 - t1 }); }
-    if (scaler.update(real)) postfx.setSize(width, height, scaler.scale);
+    if (warming || state.uiOpen) governor.hold(0.6); else if (governor.update(real)) applyLevel();
   }
 
   /* 확인용: 충돌 상자, 조사 대상, 숨는 자리 표시 */
@@ -613,7 +637,7 @@ export async function createEngine({
   }
 
   const engine = {
-    ctx, THREE, scene, camera, renderer, events, state, materials, shell, player, postfx, rooms, scaler, world, house: HOUSE, baked, get lightSources() { return pool.sources; },
+    ctx, THREE, scene, camera, renderer, events, state, materials, shell, player, postfx, rooms, governor, applyLevel, world, house: HOUSE, baked, get lightSources() { return pool.sources; },
     get quality() { return level; }, get target() { return target; }, get visibleRooms() { return visible; }, get running() { return running; },
     registerRoom, unregisterRoom, registerSystem, setQuality, interact, lineOfSight, roomAt,
     startLoop: (n) => events.emit('loop:start', { n }), spawnOf, toSpawn,
@@ -622,7 +646,7 @@ export async function createEngine({
     colliders: extraBoxes,
     // 움직이는 물체가 방 조명에 그림자를 드리워야 할 때 그 프레임마다 부른다
     invalidateShadows() { pool.dirty = true; },
-    get resolution() { return { width: Math.round(width*scaler.scale), height: Math.round(height*scaler.scale), scale: scaler.scale, tier: scaler.tier ?? 0 }; },
+    get resolution() { return { width: Math.round(width*governor.scale), height: Math.round(height*governor.scale), scale: governor.scale, tier: governor.tier, target: device.fps }; },
     memory, setTest, usePerf(panel) { perf = panel; }, merger, view, warm, get warming() { return warming; },
     behaviors, setDebug, step, render, setWiden, resize: () => applySize(true),
     start() { if (running) return; running = true; last = 0; raf = requestAnimationFrame(frame); },

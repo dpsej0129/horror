@@ -198,7 +198,8 @@ export function createPostFX(renderer) {
     renderer.clear();
     renderer.render(world, camera);
 
-    if (aoA && api.enabled) {
+    const fine = aoA && api.enabled && !api.lite;
+    if (fine) {
       const u = ao.uniforms, t = Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
       u.tDepth.value = target.depthTexture; u.uTan.value.set(t*camera.aspect, t); u.uNF.value.set(camera.near, camera.far);
       u.uTexel.value.set(1/target.width, 1/target.height); u.uFrame.value = frame;
@@ -232,11 +233,12 @@ export function createPostFX(renderer) {
     f.tScene.value = target.texture; f.tBloom.value = src.texture; f.uRes.value.set(W, HH);
     f.uExposure.value = params.exposure; f.uVignette.value = params.vignette; f.uGrain.value = params.grain; f.uAberration.value = params.aberration;
     f.uSaturation.value = params.saturation; f.uContrast.value = params.contrast; f.uFade.value = params.fade; f.uBloom.value = api.enabled ? params.bloom : 0;
-    f.uAO.value = api.enabled ? params.ao : 0; if (!api.enabled) f.uHaze.value = 0; f.uBrightness.value = params.brightness; f.uTint.value.copy(params.tint);
+    f.uAO.value = fine ? params.ao : 0; if (!fine) f.uHaze.value = 0; f.uBrightness.value = params.brightness; f.uTint.value.copy(params.tint);
     draw(final, null);
   }
 
   const api = {
+    lite: false, // 자동 조절의 마지막 단계: 화면 공간 음영과 빛줄기를 쉰다. 셰이더는 그대로라 바꿀 때 멈추지 않는다
     enabled: true, // 끄면 톤 보정만 남긴다(병목을 찾을 때)
     params, render, setSize, setQuality,
     get target() { return target; },

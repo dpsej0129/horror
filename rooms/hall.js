@@ -94,9 +94,10 @@ export function createRoom(ctx) {
     planks.forEach((g, k) => { g.visible = !e && k < L.planks; }); mist.visible = !e; mist.material.uniforms.uOpacity.value = L.mist;
     mist.material.uniforms.uColor?.value.setHex(current === 5 ? 0x4a2622 : 0x5d6d76);
   }
+  common.onEnding = () => { ending = common.ending; apply(); }; // 현관이 엔딩으로 바뀔 때
   function setLoop(n) { current = clamp(Math.round(n) || 1, 1, 5); L = LOOPS[current]; apply(); }
   function update(dt) {
-    time += dt; if (ending !== common.ending) { ending = common.ending; apply(); }
+    time += dt;
     const on = !ending && L.slit > 0 && ajar(), k = L.slit*(current < 3 || state.settings?.reduceFlashing ? 1 : 0.85 + 0.15*Math.sin(time*2.1)*Math.sin(time*0.7));
     slit.visible = on; blue.intensity = on ? 1.15*k : 0; glowMat.opacity = Math.min(1, 0.42*k); red.intensity = ending ? 0 : 2.6*L.red*(1 + 0.08*Math.sin(time*0.8));
     if (group.visible && mist.visible) mist.userData.tick(dt);

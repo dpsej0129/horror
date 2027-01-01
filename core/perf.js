@@ -82,7 +82,7 @@ export function createPerfPanel(engine, { memory = null, loadMs = 0 } = {}) {
       `CPU ${(cpu[0] + cpu[1]).toFixed(1)}ms (게임 ${cpu[0].toFixed(1)} 그리기 ${cpu[1].toFixed(1)})   GPU ${timer ? (timer.ms === null ? '재는 중' : `${timer.ms.toFixed(1)}ms`) : '이 브라우저에서는 못 잼'}`,
       `드로우콜 ${int(calls)}   삼각형 ${int(triangles)}   셰이더 ${renderer.info.programs?.length ?? 0}`,
       `텍스처 ${memory ? `${mb(memory.textureBytes)} (${memory.textures}장)` : `${renderer.info.memory.textures}장`}   도형 ${memory ? mb(memory.bufferBytes) : renderer.info.memory.geometries}`,
-      `화면 ${size.width}×${size.height} (${Math.round(size.scale*100)}%)   품질 ${engine.quality}${size.tier ? `, 자동으로 ${size.tier}단계 낮춤` : ''}`,
+      `화면 ${size.width}×${size.height} (${Math.round(size.scale*100)}%)   품질 ${engine.quality}, 목표 ${size.target}fps${size.tier ? `, 자동으로 ${['', '그림자', '그림자와 후처리'][size.tier]} 낮춤` : ''}`,
       `로딩 ${(loadMs/1000).toFixed(1)}초   파일 ${(file/1024).toFixed(0)}KB`,
       `${NAME[state.player.room] || state.player.room}   ${state.loop}회차   귀신 ${engine.ghost?.state ?? '없음'}`,
     ].join('\n');

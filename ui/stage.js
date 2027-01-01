@@ -66,7 +66,7 @@ function createStage(K) {
     if (on && !worldPaused && e.running) { worldPaused = true; e.stop(); } else if (!on && worldPaused) { worldPaused = false; e.start(); }
   }
   function loop(now) {
-    raf = requestAnimationFrame(loop);
+    raf = requestAnimationFrame(loop); if (document.hidden) { last = 0; return; }
     const dt = Math.min(0.05, last ? (now - last)/1000 : 1/60); last = now; time += dt;
     if (worldPaused) K.engine.step(dt);
     const top = stack.at(-1); if (!top) return;

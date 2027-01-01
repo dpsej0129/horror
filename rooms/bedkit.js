@@ -1028,6 +1028,7 @@ export function createKit(ctx, seed = 1) {
   // 그림자 자리를 얻었으면 true, 그림자 없는 자리에 놓였으면 false, 아직 어느 자리도 아니면 앞의 판단을 그대로 돌려준다
   const lightAt = new THREE.Vector3();
   function shadowed(light, before = true) {
+    if (light.userData.baked) return true; // 구운 조명은 벽을 넘지 않는다(core/lightbake.js)
     light.getWorldPosition(lightAt); let root = light; while (root.parent) root = root.parent;
     for (const o of root.children) if (o !== light && o.isPointLight && o.intensity > 0 && o.position.distanceToSquared(lightAt) < 1e-6) return o.castShadow;
     return before;
