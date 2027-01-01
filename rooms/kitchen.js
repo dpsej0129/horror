@@ -410,7 +410,7 @@ export function createRoom(ctx) {
   }
   const POWER = [0, 2.6, 2.7, 2.5, 2.2, 2.0];
   const lamp = new THREE.PointLight(0xfff0d4, POWER[1], 9, 1.85); lamp.position.set(...LIGHT); lamp.castShadow = true; group.add(lamp); lights.push(lamp);
-  const cold = new THREE.PointLight(0xd2efe8, 0.60, 2.0, 1.7); cold.position.set(F.x1 - 0.06, 0.82, F.z1 - 0.20); group.add(cold); lights.push(cold);
+  const cold = new THREE.PointLight(0xd2efe8, 0.60, 2.0, 1.7); cold.position.set(F.x1 - 0.06, 0.82, F.z1 - 0.20); cold.name = 'fridge'; group.add(cold); lights.push(cold);
 
   /* ------------------------------------------------------------ 회차별 변화 */
   const stages = {};

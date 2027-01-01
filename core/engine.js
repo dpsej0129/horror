@@ -10,6 +10,8 @@ import { createMaterials } from './materials.js';
 import { createShell, HOUSE, roomAt } from './shell.js';
 import { createPlayer, raycastBoxes, raycastSegments } from './player.js';
 import { createPostFX } from './postfx.js';
+import { createBakedLight } from './lightbake.js';
+import { BAKE } from './bake-data.js';
 
 const HALL_AMBIENT = 0.32; // 창이 없는 복도와 현관이 받는 주변광의 비율
 const SOURCE_LAYER = 31; // 방 모듈의 조명은 직접 그리지 않고 아래 LightPool 이 대신 켠다
@@ -41,10 +43,11 @@ const FLOOR_SOUND = { woodFloor: 'wood', tileEntry: 'tile', tileGreenFloor: 'til
 }
 
 class LightPool {
-  constructor(scene) { this.scene = scene; this.slots = []; this.sources = []; this.dirty = true; }
+  // baked: 구운 조명(core/lightbake.js). 있으면 방마다 주광원 하나만 약하게 실시간으로 켠다
+  constructor(scene, baked = null) { this.scene = scene; this.baked = baked; this.slots = []; this.sources = []; this.byKey = new Map(); this.unnamed = new Map(); this.dirty = true; this.every = 1; }
 
   configure(pool, shadowSize) {
-    for (const s of this.slots) { this.scene.remove(s.light, ...(s.light.target ? [s.light.target] : [])); s.light.dispose(); }
+    for (const s of this.slots) { if (s.source) { this.baked?.serve(s.source, 0); s.source.slot = null; } this.scene.remove(s.light, ...(s.light.target ? [s.light.target] : [])); s.light.dispose(); }
     this.slots = [];
     const make = (kind, shadow, n) => {
       for (let i = 0; i < n; i++) {
@@ -55,7 +58,7 @@ class LightPool {
           light.shadow.camera.near = 0.06; light.shadow.bias = kind === 'spot' ? -0.0008 : -0.010; light.shadow.normalBias = 0.015; light.shadow.radius = 2.5;
         }
         this.scene.add(light); if (light.target) this.scene.add(light.target);
-        this.slots.push({ kind, shadow, light, source: null, last: new THREE.Vector4() });
+        this.slots.push({ kind, shadow, light, source: null, last: new THREE.Vector4(), fade: 0, age: 99 });
       }
     };
     make('point', true, pool.pointShadow); make('point', false, pool.point); make('spot', true, pool.spotShadow); make('spot', false, pool.spot);
@@ -67,14 +70,18 @@ class LightPool {
     if (this.sources.some((s) => s.light === light)) return;
     light.layers.set(SOURCE_LAYER);
     // userData.shadowOnly: 그림자 자리를 얻지 못하면 벽을 뚫고 새므로 아예 켜지 않는다
-    this.sources.push({ light, room, slot: null, pos: new THREE.Vector3(), score: 0, shadow: light.castShadow });
+    // key: 구운 자료에서 이 조명을 찾는 이름. 이름이 없는 조명은 방에 등록된 차례로 부른다
+    let name = light.name; if (!name) { const n = this.unnamed.get(room) ?? 0; name = `#${n}`; this.unnamed.set(room, n + 1); }
+    const source = { light, room, key: `${room}:${name}`, slot: null, pos: new THREE.Vector3(), score: 0, shadow: light.castShadow };
+    this.sources.push(source); this.byKey.set(source.key, source);
   }
   remove(light) {
     const k = this.sources.findIndex((s) => s.light === light);
-    if (k >= 0) { const [s] = this.sources.splice(k, 1); if (s.slot) s.slot.source = null; }
+    if (k >= 0) { const [s] = this.sources.splice(k, 1); if (s.slot) s.slot.source = null; this.byKey.delete(s.key); }
   }
 
-  update(eye, room, visible) {
+  update(eye, room, visible, dt = 0) {
+    if (this.baked) { this.updateBaked(eye, room, visible, dt); return; }
     const active = [];
     for (const s of this.sources) {
       let on = s.light.visible && s.light.intensity > 0.001 && (!HOUSE.rooms[s.room] || visible.has(s.room));
@@ -115,7 +122,49 @@ class LightPool {
     }
     this.dirty = false;
   }
+
+  // 구운 조명을 쓸 때. 그림자 자리에는 주광원(과 새벽빛처럼 굽지 않은 그림자 조명)을, 그림자 없는 자리에는 굽지 않은 작은 빛을 놓는다.
+  // 굽지 않은 빛이 없으면 가장 가까운 보조 조명이 그 자리를 쓰되, 바탕색은 이미 구웠으므로 번들거림만 남는다
+  updateBaked(eye, room, visible, dt) {
+    const B = this.baked, big = [], small = [], snap = !dt || !(this.eye?.distanceToSquared(eye) < 1); (this.eye ??= new THREE.Vector3()).copy(eye); // 순간이동했으면 서서히 넘기지 않는다
+    for (const s of this.sources) {
+      s.light.updateWorldMatrix(true, false); s.pos.setFromMatrixPosition(s.light.matrixWorld); s.on = false;
+      if (!s.light.visible || !(s.light.intensity > 0.001) || HOUSE.rooms[s.room] && !visible.has(s.room)) continue;
+      let on = true; for (let p = s.light.parent; on && p; p = p.parent) on = p.visible;
+      if (!on) continue;
+      s.on = true; s.kind = B.kind(s); s.light.userData.baked = !!s.kind; if (s.kind === 'baked' && s.room !== room) continue; // 번들거림은 그림자가 없어 벽을 넘으므로 지금 있는 방의 것만
+      s.score = s.pos.distanceTo(eye) - (s.light.distance || 12)*0.6 - (s.room === room ? 3 : 0) - (s.slot ? 0.8 : 0) - Math.min(3, s.light.intensity*0.3);
+      if (s.light.isSpotLight) continue; // 구운 조명과 함께 쓰는 집중광 자리는 없다
+      if (s.kind === 'main' || !s.kind && s.light.castShadow) { if (s.kind) s.score -= s.room === room ? 3 : openLinked(s.room, room) ? 0 : 4.5; big.push(s); } // 열린 문 너머의 빛은 구운 자료에 없으므로 먼저, 그다음은 지금 있는 방의 주광원
+      else { s.score -= !s.kind ? 100 + 8*Math.min(3, s.light.intensity) : s.light.userData.sheen ?? 0; small.push(s); } // sheen: 마루에 비치는 번들거림이 중요한 조명
+    }
+    for (const [list, shadow] of [[big, true], [small, false]]) {
+      list.sort((a, b) => a.score - b.score); const slots = this.slots.filter((s) => s.shadow === shadow), chosen = list.slice(0, slots.length);
+      for (const s of slots) if (s.source && !chosen.includes(s.source)) { s.fade = snap ? 0 : s.fade - dt/B.FADE; if (s.fade <= 0 || !s.source.on) { B.serve(s.source, 0); s.source.slot = null; s.source = null; s.fade = 0; } }
+      for (const c of chosen) {
+        if (!c.slot) { const free = slots.find((s) => !s.source); if (!free) continue; free.source = c; c.slot = free; free.fade = 0; free.last.set(NaN, 0, 0, 0); }
+        c.slot.fade = snap ? 1 : Math.min(1, c.slot.fade + dt/B.FADE);
+      }
+    }
+    for (const slot of this.slots) {
+      const L = slot.light, s = slot.source; slot.age++;
+      if (!s) { L.intensity = 0; continue; }
+      const o = s.light; B.serve(s, slot.fade);
+      L.color.copy(o.color); L.intensity = o.intensity*slot.fade; L.distance = o.distance; L.decay = o.decay; L.position.copy(s.pos);
+      if (!slot.shadow) continue;
+      const l = slot.last, moved = !(Math.abs(l.x - s.pos.x) + Math.abs(l.y - s.pos.y) + Math.abs(l.z - s.pos.z) < 0.005) || Math.abs(l.w - L.distance) > 1e-4;
+      // 멈춰 있는 조명의 그림자는 문이나 물체가 움직일 때만 다시 그린다. 스스로 흔들리는 조명은 품질에 맞춰 건너뛴다
+      if (this.dirty || o.shadow.needsUpdate || Number.isNaN(l.x) || moved && slot.age >= this.every) { L.shadow.needsUpdate = true; o.shadow.needsUpdate = false; slot.age = 0; l.set(s.pos.x, s.pos.y, s.pos.z, L.distance); }
+    }
+    this.dirty = false;
+    const tell = (s) => s.source && { key: s.source.key, room: s.source.room, baked: !!s.source.kind }, point = this.slots.find((s) => !s.shadow && s.kind === 'point'), extra = small.find((s) => !s.kind && !s.slot && s.light.intensity > 0.1);
+    B.update(this.byKey, { shadow: this.slots.filter((s) => s.shadow && s.kind === 'point').map(tell), point: point && tell(point), extra }, openLinked);
+  }
 }
+
+// 문짝 없이 이어진 방들. 구울 때 서로의 빛이 함께 들어간다
+const OPEN_ROOMS = new Set(HOUSE.openings.filter((o) => o.kind !== 'door').flatMap((o) => o.rooms));
+const openLinked = (a, b) => a === b || OPEN_ROOMS.has(a) && OPEN_ROOMS.has(b);
 
 /* ------------------------------------------------------------------ 떠다니는 먼지 */
 
@@ -179,7 +228,7 @@ function bakeEnvironment(renderer) {
 /* ------------------------------------------------------------------ 엔진 */
 
 export async function createEngine({
-  container = document.body, quality: wanted, surfaces = {}, hallFixtures = true, autosave = true, storageKey, onProgress = () => {},
+  container = document.body, quality: wanted, surfaces = {}, hallFixtures = true, autosave = true, storageKey, bake = BAKE, onProgress = () => {},
 } = {}) {
   if (getComputedStyle(container).position === 'static') container.style.position = 'relative';
   const canvas = document.createElement('canvas');
@@ -191,6 +240,7 @@ export async function createEngine({
   renderer.info.autoReset = false;
 
   const events = createEvents(), state = createState(events, { storageKey });
+  const baked = await createBakedLight(renderer, bake); // 재질을 만들기 전에 셰이더를 고쳐야 한다
   let level = resolveQuality(wanted || state.settings.quality, renderer), Q = QUALITY[level];
   const materials = createMaterials(renderer, { textureSize: Q.textureSize, anisotropy: Q.anisotropy });
   materials.boxUV = materials.boxUV.bind(null);
@@ -214,7 +264,7 @@ export async function createEngine({
 
   const shell = createShell(ctx, { surfaces, hallFixtures, detail: Q.detail });
   scene.add(shell.group);
-  const pool = new LightPool(scene);
+  const pool = new LightPool(scene, baked);
   shell.lights.forEach((l) => pool.add(l, l.name.replace(/^win_|_glow$/g, '')));
 
   const rooms = new Map(), systems = new Set(), extraBoxes = [];
@@ -249,7 +299,7 @@ export async function createEngine({
   function applyQuality(first) {
     Q = QUALITY[level];
     if (!first) materials.rebake({ textureSize: Q.textureSize, anisotropy: Q.anisotropy });
-    pool.configure(Q.pool, Q.pointShadowSize);
+    pool.configure(baked ? Q.bakedPool : Q.pool, Q.pointShadowSize); pool.every = Q.doorShadowEvery;
     if (player.beam.shadow.mapSize.x !== Q.flashShadow) { player.beam.shadow.mapSize.set(Q.flashShadow, Q.flashShadow); player.beam.shadow.map?.dispose(); player.beam.shadow.map = null; }
     dust.setCount(Q.dust);
     scaler.reset(Q.minScale); postfx.setQuality(Q); applySize(true);
@@ -416,7 +466,7 @@ export async function createEngine({
   function afterMove() { state.player.room = roomAt(state.player.position.x, state.player.position.z, 0.12) || state.player.room; refreshVisibility(true); }
 
   stops.push(
-    events.on('loop:start', ({ n }) => { for (const m of [...rooms.values(), ...systems]) guard(m, 'setLoop', n ?? state.loop); rooms.forEach(adoptLights); pool.dirty = true; queueSave(); }),
+    events.on('loop:start', ({ n }) => { baked?.use(n ?? state.loop); for (const m of [...rooms.values(), ...systems]) guard(m, 'setLoop', n ?? state.loop); rooms.forEach(adoptLights); pool.dirty = true; pool.eye = null; queueSave(); }),
     events.on('clue:found', queueSave), events.on('door:toggle', queueSave),
     events.on('ui:open', () => { uiDepth++; state.uiOpen = true; player.releaseInput(); player.ui.root.hidden = true; }),
     events.on('ui:close', () => { uiDepth = Math.max(0, uiDepth - 1); state.uiOpen = uiDepth > 0; player.ui.root.hidden = state.uiOpen; }),
@@ -427,7 +477,7 @@ export async function createEngine({
   listen(canvas, 'webglcontextlost', (e) => { e.preventDefault(); contextLost = true; });
   listen(canvas, 'webglcontextrestored', () => {
     // GPU 에서 구운 것들은 모두 사라졌으므로 다시 굽는다
-    contextLost = false; materials.rebake(); env.dispose(); env = bakeEnvironment(renderer); scene.environment = env.texture; applyQuality(true);
+    contextLost = false; materials.rebake(); baked?.restore(); env.dispose(); env = bakeEnvironment(renderer); scene.environment = env.texture; applyQuality(true);
   });
   const ro = new ResizeObserver(() => applySize()); ro.observe(container);
 
@@ -451,7 +501,7 @@ export async function createEngine({
 
   function render(dt = 0) {
     if (contextLost) return;
-    pool.update(camera.position, state.player.room, visible);
+    pool.update(camera.position, state.player.room, visible, dt);
     dust.update(time, camera, height*0.5*scaler.scale);
     postfx.params.brightness = state.settings.brightness;
     renderer.info.reset();
@@ -483,7 +533,7 @@ export async function createEngine({
   }
 
   const engine = {
-    ctx, THREE, scene, camera, renderer, events, state, materials, shell, player, postfx, rooms, scaler, world, house: HOUSE,
+    ctx, THREE, scene, camera, renderer, events, state, materials, shell, player, postfx, rooms, scaler, world, house: HOUSE, baked, get lightSources() { return pool.sources; },
     get quality() { return level; }, get target() { return target; }, get visibleRooms() { return visible; }, get running() { return running; },
     registerRoom, unregisterRoom, registerSystem, setQuality, interact, lineOfSight, roomAt,
     startLoop: (n) => events.emit('loop:start', { n }), spawnOf, toSpawn,
@@ -500,7 +550,7 @@ export async function createEngine({
       for (const id of [...rooms.keys()]) unregisterRoom(id);
       systems.forEach((s) => guard(s, 'dispose')); systems.clear();
       pool.configure({ pointShadow: 0, point: 0, spotShadow: 0, spot: 0 }, 1);
-      player.dispose(); dust.dispose(); shell.dispose(); postfx.dispose(); env.dispose(); materials.dispose(); state.dispose(); events.clear(); renderer.dispose(); canvas.remove();
+      baked?.dispose(); player.dispose(); dust.dispose(); shell.dispose(); postfx.dispose(); env.dispose(); materials.dispose(); state.dispose(); events.clear(); renderer.dispose(); canvas.remove();
     },
   };
 

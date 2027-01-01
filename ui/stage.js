@@ -49,6 +49,10 @@ function createStage(K) {
   }
   const material = (name, opt = {}, props = {}) => { const { map, normalMap } = surface(name, opt); return new THREE.MeshStandardMaterial({ map, normalMap, roughness: 0.9, ...props }); };
 
+  // 여기서 그리는 물건은 집 안에 있지 않다. 집의 구운 빛(core/lightbake.js)이 섞이지 않게 재질마다 표시한다
+  const apart = (m) => { if (m.isMeshStandardMaterial && !('HOME_OFF' in m.defines)) { m.defines = { ...m.defines, HOME_OFF: '' }; m.needsUpdate = true; } };
+  const draw = (scene, camera) => { scene.traverse(({ material: m }) => { if (Array.isArray(m)) m.forEach(apart); else if (m) apart(m); }); renderer.render(scene, camera); };
+
   /* 화면에 붙이기. view = { scene, camera, resize(w, h), frame(dt, time) → 다시 그릴지, opaque } */
   function fit(force) {
     const top = stack.at(-1); if (!top || !renderer) return;
@@ -68,7 +72,7 @@ function createStage(K) {
     const top = stack.at(-1); if (!top) return;
     fit();
     if (top.view.frame?.(dt, time)) dirty = true;
-    if (dirty && renderer) { dirty = false; renderer.render(top.view.scene, top.view.camera); }
+    if (dirty && renderer) { dirty = false; draw(top.view.scene, top.view.camera); }
   }
   const ro = new ResizeObserver(() => { dirty = true; });
 
@@ -95,7 +99,7 @@ function createStage(K) {
       if (!renderer) { g.fillStyle = '#2a2015'; g.fillRect(0, 0, w, h); return out; }
       camera.aspect = w/h; camera.updateProjectionMatrix();
       const e = renderer.toneMappingExposure; renderer.toneMappingExposure = exposure;
-      renderer.setPixelRatio(1); renderer.setSize(w, h, false); renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera);
+      renderer.setPixelRatio(1); renderer.setSize(w, h, false); renderer.shadowMap.needsUpdate = true; draw(scene, camera);
       if (blur > 1) { const s = document.createElement('canvas'); s.width = Math.max(2, Math.round(w/blur)); s.height = Math.max(2, Math.round(h/blur)); const q = s.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(renderer.domElement, 0, 0, s.width, s.height); g.imageSmoothingQuality = 'high'; g.drawImage(s, 0, 0, w, h); } else g.drawImage(renderer.domElement, 0, 0, w, h);
       renderer.toneMappingExposure = e; width = height = 0; fit(true); renderer.shadowMap.needsUpdate = true;
       return out;

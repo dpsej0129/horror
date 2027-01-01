@@ -1012,12 +1012,13 @@ export function createKit(ctx, seed = 1) {
   const owned = (id, min, max) => Object.assign(box(min, max), { hideSpot: id });
 
   // 엔진의 환경광은 닫힌 방의 그림자까지 고르게 밝힌다. 이 묶음의 재질만 환경광을 k 배로 줄인다. 금속의 비침은 남긴다. 처음 그리기 전에 한 번 부른다
+  // 구운 조명을 쓸 때는 바탕색의 환경광이 이미 구워져 있으므로(tools/bake-page.js 의 AMBIENT) 비침만 줄인다
   function ambient(root, k) {
     const seen = new Set(), dimmed = { value: k };
     root.traverse((o) => { for (const m of o.isMesh ? [o.material].flat() : []) {
       if (!m.isMeshStandardMaterial || seen.has(m)) continue; seen.add(m);
       const before = m.onBeforeCompile, key = m.customProgramCacheKey();
-      m.onBeforeCompile = (sh, r) => { before.call(m, sh, r); sh.uniforms.uAmbientK = dimmed; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uAmbientK;').replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n#if defined( RE_IndirectDiffuse )\nirradiance *= uAmbientK;\n#endif\n#if defined( RE_IndirectSpecular )\nradiance *= mix(uAmbientK, 1.0, metalnessFactor);\n#endif'); };
+      m.onBeforeCompile = (sh, r) => { before.call(m, sh, r); sh.uniforms.uAmbientK = dimmed; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uAmbientK;').replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n#if defined( RE_IndirectDiffuse ) && !defined( HOME_BAKED )\nirradiance *= uAmbientK;\n#endif\n#if defined( RE_IndirectSpecular )\nradiance *= mix(uAmbientK, 1.0, metalnessFactor);\n#endif'); };
       m.customProgramCacheKey = () => `${key}|ambient`;
     } });
     return dimmed;
