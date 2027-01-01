@@ -34,7 +34,7 @@ export function createRoom(ctx) {
   const deg = Math.PI/180, sub = (name, parent = group) => { const g = new THREE.Group(); g.name = name; parent.add(g); return g; };
 
   /* ------------------------------------------------------------ 그림판 한 장에 사진과 종이를 모두 그린다 */
-  const CELLS = 8, atlasSize = kit.low ? 1024 : 2048, cell = (k) => [k % CELLS, Math.floor(k/CELLS)];
+  const CELLS = 8, atlasSize = kit.low ? 1024 : ctx.quality === 'high' ? 2048 : 1536, cell = (k) => [k % CELLS, Math.floor(k/CELLS)];
   const uvOf = (k) => { const [i, j] = cell(k), e = 0.004; return [i/CELLS + e/8, 1 - (j + 1)/CELLS + e/8, (i + 1)/CELLS - e/8, 1 - j/CELLS - e/8]; };
   const KIND = { white: [34, 35, 36], cream: [37, 38, 39, 40], lined: [41, 42], card: [43, 44], sticky: [45, 47], time: [46], scrap: [48], tape: [49, 50], sheet: [51, 52], cover: [53], memo: [54], news: [55, 56], me: [57], mark: [58] };
   const atlas = kit.canvas(atlasSize, atlasSize, (g) => {

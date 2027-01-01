@@ -849,7 +849,7 @@ export function createKit(ctx, seed = 1) {
 
   // 거미줄: 모서리에 걸린 가는 실. 원점에서 a, b 방향으로 벌어진 삼각형
   function webTexture() {
-    return (common.web ??= canvasTexture(detail ? 1024 : 512, detail ? 1024 : 512, (g, W) => {
+    return (common.web ??= canvasTexture(detail > 1 ? 1024 : 512, detail > 1 ? 1024 : 512, (g, W) => {
       const r = randomOf(31); g.clearRect(0, 0, W, W); g.lineCap = 'round';
       const n = 11, ray = []; for (let i = 0; i <= n; i++) ray.push([(i + (i && i < n ? r.in(-0.32, 0.32) : 0))/n*Math.PI/2, r.in(0.72, 1.0)*W]);
       const P = (i, k) => [Math.cos(ray[i][0])*ray[i][1]*k, Math.sin(ray[i][0])*ray[i][1]*k], line = (a, w) => { g.strokeStyle = `rgba(255,255,255,${a})`; g.lineWidth = w*W/1024; };
