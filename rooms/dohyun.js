@@ -115,7 +115,7 @@ export function createRoom(ctx) {
     const s1 = lay({ w: 0.98, h: 1.20, c: [0.06, -10.80], yaw: 0.16, sd: 3, mound: 0.085, sq: 0.80, f: 2.6 }), h1 = heightOf(s1);
     const s2 = lay({ w: 0.92, h: 0.80, c: [-0.20, -10.62], yaw: 0.55, sd: 21, mound: 0.15, sq: 0.62, f: 2.4, under: h1, lift: 0.06, gap: 0.016 }), h2 = heightOf(s2, h1);
     const s3 = lay({ w: 1.12, h: 1.40, c: [0.34, -10.76], yaw: -0.10, sd: 11, mound: 0.080, sq: 0.84, f: 2.2, under: h2, lift: 0.10, out: 0.020, gap: 0.022 });
-    const K = detail ? 5 : 3, cr = kit.crumple(11, { amp: 0.040, yaw: 0.95, f: 1.15, shade: 0.45 }); b.add(kit.clothGeometry(s1, { k: K, ...cr }), 'sheet', { color: 0xc0b9a8 }); b.add(kit.clothGeometry(s2, { k: K, ...cr }), 'sheet', { color: 0xb2ab9d }); b.add(kit.clothGeometry(s3, { k: K, ...cr }), 'cloth', { color: 0x9b8d82 });
+    const K = detail > 1 ? 5 : detail ? 4 : 3, cr = kit.crumple(11, { amp: 0.040, yaw: 0.95, f: 1.15, shade: 0.45 }); b.add(kit.clothGeometry(s1, { k: K, ...cr }), 'sheet', { color: 0xc0b9a8 }); b.add(kit.clothGeometry(s2, { k: K, ...cr }), 'sheet', { color: 0xb2ab9d }); b.add(kit.clothGeometry(s3, { k: K, ...cr }), 'cloth', { color: 0x9b8d82 });
     put(b, 'bed'); colliders.push(box([x0, 0, z0], [x1, 0.70, z1]));
   }
 

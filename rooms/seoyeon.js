@@ -49,7 +49,7 @@ export function createRoom(ctx) {
       const t = a < c ? v*CV : u*CU, w = util.ridge3(t*5.5, Math.floor(u*CU)*3.1 + Math.floor(v*CV)*7.7, Math.min(a, c)*1.4) - 0.5;
       return e*(0.0125*h**0.6 + 0.0105*near*w + 0.006*noise3(u*19, v*17, 5)*h + 0.010*(util.ridge3(u*9 + v*5, v*8 - u*4, 12) - 0.5)*h); };
     const seam = (u, v) => { const a = 1 - cell(u, CU), c = 1 - cell(v, CV); return detail ? 0.50 + 0.50*util.smooth(0.01, 0.05, Math.min(a, c)) : 0.40 + 0.60*util.smooth(0.04, 0.26, Math.min(a, c)); }; // 낮은 품질은 꼭짓점이 성겨서 선을 넓게 잡는다
-    const b = kit.batch(); b.add(kit.clothGeometry(cloth, { k: detail ? 5 : 4, puff, color: seam }), 'quilt', { color: 0x8e8f8c });
+    const b = kit.batch(); b.add(kit.clothGeometry(cloth, { k: detail > 1 ? 5 : 4, puff, color: seam }), 'quilt', { color: 0x8e8f8c });
     // 머리맡에서 접어 젖힌 자락
     const fold = new Cloth({ nu: kit.cells(16), nv, w: 0.42, h: W*0.93, solids: [...solids.slice(0, 4), SOLID.terrain((x, z) => (z > z0 + 0.05 && z < z1 - 0.07 && x > x0 ? top + 0.052 : -1))], friction: 0.8, bend: 0.30, gap: 0.016, place: (u, v) => [6.94 + u*0.40 + 0.05*v, top + 0.13 + 0.03*noise3(u*3, v*5, 4), z0 + 0.04 + v*W*0.91] });
     fold.run(detail ? 70 : 44, 6); b.add(kit.clothGeometry(fold, { k: 3, puff: (u, v) => 0.018*Math.min(1, 12*Math.min(u, 1 - u))**0.5 + 0.010*(util.ridge3(v*13, u*3, 6) - 0.5) }), 'quilt', { color: 0x8d8e8c });

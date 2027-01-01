@@ -1,17 +1,18 @@
 // 움직이지 않는 물체를 방마다 재질별로 한 덩어리로 합쳐 드로우콜을 줄인다.
 //   그리기: 무늬와 셰이더가 같은 물체를 도형 하나로 합친다. 색, 거칠기, 금속만 다르면 그 값을 정점에 담아 함께 합친다.
 //           원본은 장면에 그대로 있고 그리지만 않으므로 방 모듈은 달라질 것이 없다
-//   그림자: 그림자에는 재질이 필요 없으므로 방의 모든 물체를 1.6m 칸으로 나눈 덩어리 몇 개로 합치고, 그림자를 그릴 때만 켠다
+//   그림자: 그림자에는 재질이 필요 없으므로 방의 모든 물체를 2.4m 칸으로 나눈 덩어리 몇 개로 합치고, 그림자를 그릴 때만 켠다.
+//           4mm 안의 점은 하나로 모아 촘촘한 천과 작은 물건의 삼각형을 줄인다
 // 합치지 않는 것: 조사하는 물체, 움직이는 물체와 빛나는 정도가 바뀌는 재질(userData.live), 벽에 붙은 자국이 아닌 투명한 것, 여러 개를 한꺼번에 그리는 것.
 // 회차가 바뀌면 물체의 자리가 달라지므로 달라진 방만 다시 합친다. 합친 물체가 그 사이에 움직이거나 사라지면 알아채고 그 물체만 도로 꺼낸다.
 import * as THREE from 'three';
 
-const CELL = 1.6, untouched = THREE.Object3D.prototype.onBeforeRender, v = new THREE.Vector3(), nm = new THREE.Matrix3(), ONE = new THREE.Color(1, 1, 1);
+const CELL = 2.4, GRID = 0.004, untouched = THREE.Object3D.prototype.onBeforeRender, v = new THREE.Vector3(), nm = new THREE.Matrix3(), ONE = new THREE.Color(1, 1, 1);
 const same = (a, b) => { for (let i = 0; i < 16; i++) if (Math.abs(a[i] - b[i]) > 1e-5) return false; return true; };
 // 그림자에 그릴 면. three 의 WebGLShadowMap 과 같은 규칙
 const shadowSide = (m) => m.shadowSide ?? (m.side === THREE.DoubleSide ? THREE.DoubleSide : m.side === THREE.BackSide ? THREE.FrontSide : THREE.BackSide);
 const plainShadow = (m) => !(m.alphaTest > 0) && !m.alphaMap && !m.displacementMap;
-const decal = (m) => m.transparent && !m.depthWrite && m.polygonOffset && m.blending === THREE.NormalBlending; // 벽과 바닥에 붙은 자국
+const decal = (m) => m.transparent && !m.depthWrite && (m.polygonOffset || m.userData.decal) && m.blending === THREE.NormalBlending; // 벽과 바닥에 붙은 자국
 const LIVE = ['roughness', 'metalness', 'opacity', 'emissiveIntensity', 'envMapIntensity', 'version'], liveOf = (m) => [m.color.r, m.color.g, m.color.b, ...LIVE.map((k) => m[k])];
 
 /* ------------------------------------------------------------------ 재질 견주기 */
@@ -84,6 +85,20 @@ function join(list, { paint = true, base = null } = {}) {
   return geo;
 }
 
+// 그림자용: GRID 안에 모인 점을 하나로 합치고, 납작해진 삼각형과 겹친 삼각형을 버린다
+function weld(geo) {
+  const p = geo.attributes.position.array, I = geo.index.array, seen = new Map(), to = new Uint32Array(p.length/3), at = [], out = [], had = new Set(); let n = 0;
+  for (let i = 0; i < to.length; i++) {
+    const x = Math.round(p[i*3]/GRID) + 32768, y = Math.round(p[i*3 + 1]/GRID) + 32768, z = Math.round(p[i*3 + 2]/GRID) + 32768, k = (x*65536 + y)*65536 + z; let j = seen.get(k);
+    if (j === undefined) { seen.set(k, j = n++); at.push(p[i*3], p[i*3 + 1], p[i*3 + 2]); } to[i] = j;
+  }
+  for (let i = 0; i < I.length; i += 3) {
+    const a = to[I[i]], b = to[I[i + 1]], c = to[I[i + 2]]; if (a === b || b === c || a === c) continue;
+    const m = Math.min(a, b, c), [q, r, s] = a === m ? [a, b, c] : b === m ? [b, c, a] : [c, a, b]; if (n < 2e5) { const k = (q*n + r)*n + s; if (had.has(k)) continue; had.add(k); } out.push(a, b, c);
+  }
+  return [new THREE.BufferAttribute(new Float32Array(at), 3), out];
+}
+
 function able(o) {
   const g = o.geometry, m = o.material;
   return o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && !g.isInstancedBufferGeometry && g.attributes.position && g.attributes.normal && !g.attributes.tangent && !Object.keys(g.morphAttributes).length && g.drawRange.count === Infinity && g.drawRange.start === 0
@@ -120,7 +135,7 @@ export function createMerger({ onRebuild = () => {} } = {}) {
 
   // 그림자 덩어리: 위치만 담은 도형 하나를 칸으로 나눠 그린다. 점 조명은 여섯 방향을 따로 그리므로 칸마다 걸러진다
   function buildCasters(room, side, list) {
-    const whole = join(list, { paint: false }), P = whole.attributes.position, I = whole.index.array, bins = new Map();
+    const [P, I] = weld(join(list, { paint: false })), bins = new Map();
     for (let i = 0; i < I.length; i += 3) {
       const x = (P.getX(I[i]) + P.getX(I[i + 1]) + P.getX(I[i + 2]))/3, z = (P.getZ(I[i]) + P.getZ(I[i + 1]) + P.getZ(I[i + 2]))/3, k = Math.round(x/CELL)*1000 + Math.round(z/CELL);
       let b = bins.get(k); if (!b) bins.set(k, b = []); b.push(I[i], I[i + 1], I[i + 2]);
@@ -183,6 +198,8 @@ export function createMerger({ onRebuild = () => {} } = {}) {
     },
     // 그림자를 그리는 동안에만 덩어리를 켠다
     casting(on) { for (const m of casters) m.visible = on; },
+    // 그림자만 드리우는 물체(벽 속, 블라인드)를 맡긴다. 본 화면에서는 그릴 것이 없다
+    shadowOnly(o) { o.visible = false; casters.push(o); },
     dispose() { for (const id of [...rooms.keys()]) this.remove(id); for (const m of painted.values()) m.dispose(); painted.clear(); for (const k in owned) owned[k].dispose(); },
   };
 }

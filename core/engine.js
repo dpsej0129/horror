@@ -280,6 +280,7 @@ export async function createEngine({
   const scaler = createResolutionScaler();
   const merger = createMerger({ onRebuild: () => { pool.dirty = true; } }); let unmerged = true; // 합칠 것이 남았는지
   for (const id of ROOM_IDS) merger.add(`shell_${id}`, shell.roomGroups[id], []);
+  merger.add('shell_frames', shell.frames); merger.shadowOnly(shell.proxy);
   onProgress(++done/(used.size + 2)); await pause();
 
   let running = false, raf = 0, last = 0, time = 0, target = null, visible = new Set(), uiDepth = 0, started = false, width = 0, height = 0, contextLost = false;

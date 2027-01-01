@@ -860,7 +860,7 @@ export function createKit(ctx, seed = 1) {
     }, { srgb: false }));
   }
   function cobweb(o, a, b, { sag = 0.10, opacity = 1.0, color = 0xc6cdd2 } = {}) {
-    mats.web ??= keep(new THREE.MeshStandardMaterial({ color: 0xffffff, alphaMap: null, map: webTexture(), transparent: true, depthWrite: false, side: D, roughness: 1, vertexColors: true }));
+    mats.web ??= keep(new THREE.MeshStandardMaterial({ color: 0xffffff, alphaMap: null, map: webTexture(), transparent: true, depthWrite: false, side: D, roughness: 1, vertexColors: true, forceSinglePass: true, userData: { decal: true } }));
     const A = V3(...a), B = V3(...b), N = A.clone().cross(B).normalize(), n = 10;
     const g = surface(n, n, (u, v) => { const s = sag*u*v*(2.2 - u - v), y = -sag*0.9*(u*v)*1.6; return [o[0] + A.x*u + B.x*v + N.x*s, o[1] + A.y*u + B.y*v + N.y*s + y, o[2] + A.z*u + B.z*v + N.z*s]; }, { uv: (u, v) => [u, 1 - v] });
     const m = new THREE.Mesh(g, mats.web); const c = tone(color).multiplyScalar(opacity*1.6), k = new Float32Array(g.attributes.position.count*3); for (let i = 0; i < k.length; i += 3) { k[i] = c.r; k[i + 1] = c.g; k[i + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(k, 3));

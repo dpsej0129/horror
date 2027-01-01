@@ -37,7 +37,7 @@ export function createRoom(ctx) {
     // 매트리스: 헐렁한 홑청의 주름과 땟자국
     const loose = kit.crumple(5, { yaw: 1.15, f: 2.0, shade: 0.80 });
     const wr = (p, o) => 0.007*noise3(p[0]*2.4, p[2]*2.7, 3) + 0.046*loose.field(p[0], o[1] > 0.5 ? 0 : p[1]*1.4, p[2]) - 0.012;
-    const mat = kit.softBox(L - 0.13, 0.235, W - 0.10, 0.060, detail ? 0.016 : 0.06, wr); { const p = mat.attributes.position, c = new Float32Array(p.count*3); for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = loose.shade(x, y > 0.09 ? 0 : y*1.4, z)*(1 - 0.30*util.smooth(0.0, 0.5, noise3(x*2.6, z*2.6 + y, 14))); c[i*3] = k; c[i*3 + 1] = k*(0.94 + 0.06*k); c[i*3 + 2] = k*(0.86 + 0.14*k); } mat.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
+    const mat = kit.softBox(L - 0.13, 0.235, W - 0.10, 0.060, detail > 1 ? 0.016 : detail ? 0.022 : 0.06, wr); { const p = mat.attributes.position, c = new Float32Array(p.count*3); for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = loose.shade(x, y > 0.09 ? 0 : y*1.4, z)*(1 - 0.30*util.smooth(0.0, 0.5, noise3(x*2.6, z*2.6 + y, 14))); c[i*3] = k; c[i*3 + 1] = k*(0.94 + 0.06*k); c[i*3 + 2] = k*(0.86 + 0.14*k); } mat.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
     b.add(mat, 'sheet', { at: [L/2 + 0.005, BED.top - 0.1175, 0], color: 0x9b8f7d });
     b.add(kit.pillow(0.70, 0.46, 0.20, 4), 'sheet', { at: [0.30, BED.top + 0.012, 0.03], rot: [0, 0.10, -0.26], color: 0x8d8272 });
     put(all, 'bed');
@@ -67,7 +67,7 @@ export function createRoom(ctx) {
       return [mid[0] + x*c + z*s + 0.05*noise3(u*4, v*4, 2), 0.84 + 0.10*noise3(u*7, v*3.4, 6) + 0.04*noise3(u*13, v*9, 1), mid[2] - x*s + z*c + 0.05*noise3(u*5, v*5, 9)];
     } });
     cloth.run(detail ? 110 : 60, 6);
-    const b = kit.batch(); b.add(kit.clothGeometry(cloth, { k: detail ? 4 : 2, ...kit.crumple(23, { amp: 0.058, yaw: 0.7, f: 1.2, shade: 0.50 }) }), 'plaid');
+    const b = kit.batch(); b.add(kit.clothGeometry(cloth, { k: detail > 1 ? 4 : detail ? 3 : 2, ...kit.crumple(23, { amp: 0.058, yaw: 0.7, f: 1.2, shade: 0.50 }) }), 'plaid');
     b.add(kit.heap({ w: 0.50, h: 0.42, at: onBed(0.66, BED.top + 0.005, -0.12), yaw: 0.6, squeeze: 0.60, lift: 0.05, mound: 0.07, solids: bedSolids, n: 20, seedNo: 12, amp: 0.028 }), 'cloth', { color: 0xa09076 });
     put(b, 'blanket');
   }
