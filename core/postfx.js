@@ -198,7 +198,7 @@ export function createPostFX(renderer) {
     renderer.clear();
     renderer.render(world, camera);
 
-    if (aoA) {
+    if (aoA && api.enabled) {
       const u = ao.uniforms, t = Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
       u.tDepth.value = target.depthTexture; u.uTan.value.set(t*camera.aspect, t); u.uNF.value.set(camera.near, camera.far);
       u.uTexel.value.set(1/target.width, 1/target.height); u.uFrame.value = frame;
@@ -218,7 +218,7 @@ export function createPostFX(renderer) {
       final.uniforms.tAO.value = aoA.texture; final.uniforms.uHaze.value = on ? params.haze : 0;
     }
 
-    const n = q.bloomLevels; let src = target;
+    const n = api.enabled ? q.bloomLevels : 0; let src = target;
     for (let i = 0; i < n; i++) {
       down.uniforms.tA.value = src.texture; down.uniforms.uTexel.value.set(1/src.width, 1/src.height); down.uniforms.uFirst.value = i === 0 ? 1 : 0;
       draw(down, mips[i]); src = mips[i];
@@ -231,14 +231,16 @@ export function createPostFX(renderer) {
     const f = final.uniforms;
     f.tScene.value = target.texture; f.tBloom.value = src.texture; f.uRes.value.set(W, HH);
     f.uExposure.value = params.exposure; f.uVignette.value = params.vignette; f.uGrain.value = params.grain; f.uAberration.value = params.aberration;
-    f.uSaturation.value = params.saturation; f.uContrast.value = params.contrast; f.uFade.value = params.fade; f.uBloom.value = params.bloom;
-    f.uAO.value = params.ao; f.uBrightness.value = params.brightness; f.uTint.value.copy(params.tint);
+    f.uSaturation.value = params.saturation; f.uContrast.value = params.contrast; f.uFade.value = params.fade; f.uBloom.value = api.enabled ? params.bloom : 0;
+    f.uAO.value = api.enabled ? params.ao : 0; if (!api.enabled) f.uHaze.value = 0; f.uBrightness.value = params.brightness; f.uTint.value.copy(params.tint);
     draw(final, null);
   }
 
-  return {
+  const api = {
+    enabled: true, // 끄면 톤 보정만 남긴다(병목을 찾을 때)
     params, render, setSize, setQuality,
     get target() { return target; },
     dispose() { free(); for (const m of [ao, blur, down, up, final]) m.dispose(); tri.dispose(); },
   };
+  return api;
 }

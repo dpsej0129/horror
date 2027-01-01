@@ -12,6 +12,7 @@ import { createPlayer, raycastBoxes, raycastSegments } from './player.js';
 import { createPostFX } from './postfx.js';
 import { createBakedLight } from './lightbake.js';
 import { BAKE } from './bake-data.js';
+import { createMemoryMeter } from './perf.js';
 
 const HALL_AMBIENT = 0.32; // 창이 없는 복도와 현관이 받는 주변광의 비율
 const SOURCE_LAYER = 31; // 방 모듈의 조명은 직접 그리지 않고 아래 LightPool 이 대신 켠다
@@ -228,13 +229,14 @@ function bakeEnvironment(renderer) {
 /* ------------------------------------------------------------------ 엔진 */
 
 export async function createEngine({
-  container = document.body, quality: wanted, surfaces = {}, hallFixtures = true, autosave = true, storageKey, bake = BAKE, onProgress = () => {},
+  container = document.body, quality: wanted, surfaces = {}, hallFixtures = true, autosave = true, storageKey, bake = BAKE, measure = false, onProgress = () => {},
 } = {}) {
   if (getComputedStyle(container).position === 'static') container.style.position = 'relative';
   const canvas = document.createElement('canvas');
   Object.assign(canvas.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', display: 'block', touchAction: 'none', outline: 'none' });
   container.append(canvas);
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, depth: false, stencil: false, alpha: false, powerPreference: 'high-performance' });
+  const options = { antialias: false, depth: false, stencil: false, alpha: false, powerPreference: 'high-performance' }, context = measure ? canvas.getContext('webgl2', options) : null, memory = context && createMemoryMeter(context);
+  const renderer = new THREE.WebGLRenderer({ canvas, ...options, ...(context && { context }) });
   renderer.toneMapping = THREE.NoToneMapping; renderer.autoClear = false; renderer.setClearColor(0x000000, 1);
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.info.autoReset = false;
@@ -277,7 +279,7 @@ export async function createEngine({
   onProgress(++done/(used.size + 2)); await pause();
 
   let running = false, raf = 0, last = 0, time = 0, target = null, visible = new Set(), uiDepth = 0, started = false, width = 0, height = 0, contextLost = false;
-  const stops = [];
+  const stops = [], test = { shadow: true, light: true, post: true, props: true }; let perf = null;
 
   /* 크기와 품질 */
   let widen = 0; // 옷장처럼 좁은 곳에서 더하는 화각(도)
@@ -368,7 +370,7 @@ export async function createEngine({
     const next = shell.connectedRooms(state.player.room);
     if (!force && lastRoom === state.player.room && next.size === visible.size && [...next].every((r) => visible.has(r))) return;
     lastRoom = state.player.room; visible = next; shell.setVisibleRooms(visible);
-    for (const [id, room] of rooms) room.group.visible = !HOUSE.rooms[id] || visible.has(id);
+    for (const [id, room] of rooms) room.group.visible = test.props && (!HOUSE.rooms[id] || visible.has(id));
     pool.dirty = true;
   }
 
@@ -504,8 +506,17 @@ export async function createEngine({
     pool.update(camera.position, state.player.room, visible, dt);
     dust.update(time, camera, height*0.5*scaler.scale);
     postfx.params.brightness = state.settings.brightness;
-    renderer.info.reset();
+    if (!perf) renderer.info.reset();
     postfx.render(scene, camera, { flash: player.beam, dt });
+  }
+
+  // 병목을 찾을 때 하나씩 꺼 본다(?perf=1): shadow, light, post, props
+  function setTest(key, on) {
+    test[key] = on; const lamps = [...pool.slots.map((s) => s.light), player.beam, player.bounce].filter(Boolean);
+    if (key === 'shadow') for (const l of lamps) { l.userData.casts ??= l.castShadow; l.castShadow = on && l.userData.casts; }
+    if (key === 'light') for (const l of lamps) l.visible = on;
+    if (key === 'post') postfx.enabled = on;
+    refreshVisibility(true);
   }
 
   function frame(now) {
@@ -514,7 +525,7 @@ export async function createEngine({
     if (document.hidden) return;
     const real = last ? (now - last)/1000 : 1/60; last = now;
     const dt = Math.min(real, 0.05);
-    step(dt); render(dt);
+    if (!perf) { step(dt); render(dt); } else { renderer.info.reset(); perf.begin(); const t0 = performance.now(); step(dt); const t1 = performance.now(); render(dt); const t2 = performance.now(); perf.end(); perf.frame({ real, stepMs: t1 - t0, renderMs: t2 - t1 }); }
     if (scaler.update(real)) postfx.setSize(width, height, scaler.scale);
   }
 
@@ -542,6 +553,8 @@ export async function createEngine({
     colliders: extraBoxes,
     // 움직이는 물체가 방 조명에 그림자를 드리워야 할 때 그 프레임마다 부른다
     invalidateShadows() { pool.dirty = true; },
+    get resolution() { return { width: Math.round(width*scaler.scale), height: Math.round(height*scaler.scale), scale: scaler.scale, tier: scaler.tier ?? 0 }; },
+    memory, setTest, usePerf(panel) { perf = panel; },
     behaviors, setDebug, step, render, setWiden, resize: () => applySize(true),
     start() { if (running) return; running = true; last = 0; raf = requestAnimationFrame(frame); },
     stop() { running = false; cancelAnimationFrame(raf); player.releaseInput(); },
