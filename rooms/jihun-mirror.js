@@ -46,7 +46,7 @@ export function createMirror(ctx, kit, { at, group }) {
   }));
   const glass = place(new THREE.Mesh(glassGeo, mirrorMat)); glass.name = 'mirror_glass'; glass.visible = false;
 
-  const vcam = new THREE.PerspectiveCamera(), plane = new THREE.Plane(), v4 = new THREE.Vector4(), q4 = new THREE.Vector4();
+  const vcam = Object.assign(new THREE.PerspectiveCamera(), { userData: { room: 'jihun' } }), plane = new THREE.Plane(), v4 = new THREE.Vector4(), q4 = new THREE.Vector4();
   const nrm = new THREE.Vector3(), pos = new THREE.Vector3(), cpos = new THREE.Vector3(), view = new THREE.Vector3(), look = new THREE.Vector3(), tgt = new THREE.Vector3(), rotM = new THREE.Matrix4();
   let person = null, busy = false;
   glass.onBeforeRender = (renderer, scene, camera) => {
@@ -73,7 +73,7 @@ export function createMirror(ctx, kit, { at, group }) {
   };
   function posePerson() {
     const P = state.player; person.root.position.set(P.position.x, P.crouching ? -0.42 : 0, P.position.z); person.root.rotation.y = P.yaw + Math.PI; // 모형은 +z 를 본다
-    person.head.rotation.x = -util.clamp(P.pitch, -0.5, 0.5)*0.7; person.up.visible = !!P.flashlight; person.down.visible = !P.flashlight; person.glow.visible = !!P.flashlight;
+    person.head.rotation.x = -util.clamp(P.pitch, -0.5, 0.5)*0.7; person.up.visible = !!P.flashlight; person.down.visible = !P.flashlight; person.glow.visible = !!P.flashlight; person.root.updateMatrixWorld(true);
   }
 
   /* ---------------- 거울을 덮은 천 */

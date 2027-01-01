@@ -12,6 +12,7 @@ import { createPlayer, raycastBoxes, raycastSegments } from './player.js';
 import { createPostFX } from './postfx.js';
 import { createBakedLight } from './lightbake.js';
 import { BAKE } from './bake-data.js';
+import { createRoomView, hasRoom, maskOf, ROOM_IDS } from './view.js';
 import { createMemoryMeter } from './perf.js';
 
 const HALL_AMBIENT = 0.32; // 창이 없는 복도와 현관이 받는 주변광의 비율
@@ -257,7 +258,7 @@ export async function createEngine({
   const pause = () => new Promise((r) => setTimeout(r));
   for (const name of used) { materials.preload([name]); onProgress(++done/(used.size + 2)); await pause(); }
 
-  const scene = new THREE.Scene();
+  const scene = new THREE.Scene(); scene.matrixWorldAutoUpdate = false;
   scene.background = new THREE.Color(0x020202);
   scene.fog = new THREE.FogExp2(0x070a0c, 0.088);
   let env = bakeEnvironment(renderer);
@@ -276,6 +277,7 @@ export async function createEngine({
   const dust = createDust(player); scene.add(dust.points);
   const postfx = createPostFX(renderer);
   const scaler = createResolutionScaler();
+  let unmerged = true; // 방을 넘는 물체를 아직 나누지 않았는지
   onProgress(++done/(used.size + 2)); await pause();
 
   let running = false, raf = 0, last = 0, time = 0, target = null, visible = new Set(), uiDepth = 0, started = false, width = 0, height = 0, contextLost = false;
@@ -326,7 +328,7 @@ export async function createEngine({
     room.colliders.forEach((c, i) => { if (!c?.isBox3) console.warn(`[engine] ${room.id}: colliders[${i}] 가 THREE.Box3 가 아닙니다`); });
     room.interactables.forEach((t) => { if (!t.id || !t.object) console.warn(`[engine] ${room.id}: interactable 에 id 와 object 가 필요합니다`, t); });
     scene.add(room.group);
-    rooms.set(room.id, room); boxLists.push(room.colliders); guard(room, 'attach', engine);
+    rooms.set(room.id, room); boxLists.push(room.colliders); guard(room, 'attach', engine); unmerged = true;
     guard(room, 'setLoop', state.loop); adoptLights(room);
     refreshVisibility(true);
     return room;
@@ -337,7 +339,7 @@ export async function createEngine({
     const lights = new Set(room.lights); room.group.traverse((o) => { if (o.isLight) lights.add(o); });
     lights.forEach((l) => pool.remove(l));
     boxLists.splice(boxLists.indexOf(room.colliders), 1);
-    scene.remove(room.group); guard(room, 'dispose'); rooms.delete(id); refreshVisibility(true);
+    returnSpills(id); scene.remove(room.group); guard(room, 'dispose'); rooms.delete(id); refreshVisibility(true);
   }
 
   // 방이 아닌 기능(귀신, 소리, UI, 이야기). factory(ctx, engine) => { update(dt)?, setLoop(n)?, dispose()? }
@@ -365,14 +367,37 @@ export async function createEngine({
   }
 
   /* 보이는 방: 지금 있는 방에서 열린 문으로 이어진 곳만 그린다 */
-  let lastRoom = null, swung = 0;
+  // visible(이어진 방)은 조명, 그림자, 방의 움직임, 조사에 쓰고, 그릴 때는 그 가운데 화면에 들어오는 방만 켠다(core/view.js)
+  const view = createRoomView(shell); const spills = []; let linked = 0, shown = 0, lastRoom = null, swung = 0;
   function refreshVisibility(force = false) {
-    const next = shell.connectedRooms(state.player.room);
-    if (!force && lastRoom === state.player.room && next.size === visible.size && [...next].every((r) => visible.has(r))) return;
-    lastRoom = state.player.room; visible = next; shell.setVisibleRooms(visible);
-    for (const [id, room] of rooms) room.group.visible = test.props && (!HOUSE.rooms[id] || visible.has(id));
-    pool.dirty = true;
+    const next = view.connected(state.player.room); if (!force && lastRoom === state.player.room && next === linked) return;
+    lastRoom = state.player.room; linked = next; visible = new Set(ROOM_IDS.filter((id) => hasRoom(next, id))); show(linked); pool.dirty = true;
   }
+  const drawn = (id) => hasRoom(shown, id);
+  function show(mask) { shown = mask; shell.showRooms(drawn); for (const [id, room] of rooms) if (HOUSE.rooms[id]) room.group.visible = test.props && hasRoom(mask, id);
+    for (const e of spills) e.holder.visible = test.props && (mask & e.seen) !== 0 && inUse(e);
+  }
+  // 옆방까지 걸쳐 있는 물체(문밖으로 늘어진 테이프, 복도에 찬 붉은 안개)는 userData.spill = ['hall'] 로 표시한다.
+  // 제 방이 화면에 없어도 걸친 방이 보이면 그려야 하므로 방의 묶음에서 떼어 따로 켜고 끈다
+  function inUse(e) { for (let p = e.parent; p && p !== e.root; p = p.parent) if (!p.visible) return false; return true; }
+  function collectSpills(room) {
+    const found = []; room.group.traverse((o) => { if (o.userData.spill) found.push(o); });
+    for (const o of found) { const holder = new THREE.Group(); holder.name = `spill_${room.id}`; o.parent.updateWorldMatrix(true, false); holder.matrixAutoUpdate = false; holder.matrix.copy(o.parent.matrixWorld); spills.push({ object: o, parent: o.parent, root: room.group, room: room.id, seen: maskOf([room.id, ...o.userData.spill]), holder }); holder.add(o); scene.add(holder); }
+  }
+  function returnSpills(id) { for (let i = spills.length - 1; i >= 0; i--) if (spills[i].room === id) { const [e] = spills.splice(i, 1); e.parent.add(e.object); e.holder.removeFromParent(); } }
+  // 장면을 그릴 때마다(본 화면, 거울, 귀신) 그 카메라에 보이는 방만 켜고, 그리고 나면 되돌린다
+  const stack = [];
+  scene.onBeforeRender = (_r, _s, cam) => {
+    stack.push(shown); const from = cam === camera ? state.player.room : cam.userData.room;
+    show(cam.layers.isEnabled(0) ? from ? linked & view.look(cam, from) : linked : 0);
+  };
+  scene.onAfterRender = () => show(stack.pop() ?? linked);
+  // 그림자는 화면 밖의 물체도 드리우므로 이어진 방을 모두 켜고 그린다
+  const castShadows = renderer.shadowMap.render;
+  renderer.shadowMap.render = (lights, s, cam) => {
+    if (!lights.length || renderer.shadowMap.autoUpdate === false && renderer.shadowMap.needsUpdate === false) return;
+    const was = shown; show(linked); castShadows.call(renderer.shadowMap, lights, s, cam); show(was);
+  };
 
   /* 조사 */
   const box = new THREE.Box3(), center = new THREE.Vector3(), near = new THREE.Vector3(), ray = new THREE.Ray(), dir = new THREE.Vector3();
@@ -468,7 +493,7 @@ export async function createEngine({
   function afterMove() { state.player.room = roomAt(state.player.position.x, state.player.position.z, 0.12) || state.player.room; refreshVisibility(true); }
 
   stops.push(
-    events.on('loop:start', ({ n }) => { baked?.use(n ?? state.loop); for (const m of [...rooms.values(), ...systems]) guard(m, 'setLoop', n ?? state.loop); rooms.forEach(adoptLights); pool.dirty = true; pool.eye = null; queueSave(); }),
+    events.on('loop:start', ({ n }) => { baked?.use(n ?? state.loop); for (const m of [...rooms.values(), ...systems]) guard(m, 'setLoop', n ?? state.loop); rooms.forEach(adoptLights); pool.dirty = unmerged = true; pool.eye = null; queueSave(); }),
     events.on('clue:found', queueSave), events.on('door:toggle', queueSave),
     events.on('ui:open', () => { uiDepth++; state.uiOpen = true; player.releaseInput(); player.ui.root.hidden = true; }),
     events.on('ui:close', () => { uiDepth = Math.max(0, uiDepth - 1); state.uiOpen = uiDepth > 0; player.ui.root.hidden = state.uiOpen; }),
@@ -503,7 +528,10 @@ export async function createEngine({
 
   function render(dt = 0) {
     if (contextLost) return;
-    pool.update(camera.position, state.player.room, visible, dt);
+    if (unmerged) { unmerged = false; for (const [id, room] of rooms) if (HOUSE.rooms[id]) collectSpills(room); show(linked); }
+    // 집 안의 행렬은 여기서 한 번만 계산한다. 거울과 귀신을 그릴 때 다시 하지 않는다
+    scene.updateMatrixWorld();
+    pool.update(camera.position, state.player.room, visible, dt); for (const slot of pool.slots) slot.light.updateMatrixWorld();
     dust.update(time, camera, height*0.5*scaler.scale);
     postfx.params.brightness = state.settings.brightness;
     if (!perf) renderer.info.reset();
@@ -516,7 +544,7 @@ export async function createEngine({
     if (key === 'shadow') for (const l of lamps) { l.userData.casts ??= l.castShadow; l.castShadow = on && l.userData.casts; }
     if (key === 'light') for (const l of lamps) l.visible = on;
     if (key === 'post') postfx.enabled = on;
-    refreshVisibility(true);
+    pool.dirty = true;
   }
 
   function frame(now) {
@@ -554,7 +582,7 @@ export async function createEngine({
     // 움직이는 물체가 방 조명에 그림자를 드리워야 할 때 그 프레임마다 부른다
     invalidateShadows() { pool.dirty = true; },
     get resolution() { return { width: Math.round(width*scaler.scale), height: Math.round(height*scaler.scale), scale: scaler.scale, tier: scaler.tier ?? 0 }; },
-    memory, setTest, usePerf(panel) { perf = panel; },
+    memory, setTest, usePerf(panel) { perf = panel; }, view,
     behaviors, setDebug, step, render, setWiden, resize: () => applySize(true),
     start() { if (running) return; running = true; last = 0; raf = requestAnimationFrame(frame); },
     stop() { running = false; cancelAnimationFrame(raf); player.releaseInput(); },

@@ -230,7 +230,7 @@ export function createStretch(ctx, kit) {
   const mist = kit.mist(cards, { color: 0x647882, opacity: 0.29 }); group.add(mist);
   // 복도 입구를 메우는 붉은 기운
   const redGlow = kit.glow(0xff3020, 3.0, 0.075); redGlow.position.set(2.1, 1.35, -5.2); group.add(redGlow);
-  const deepGlow = kit.glow(0xff2a20, 3.0, 0.16); deepGlow.position.set(2.1, 1.2, -9.5); group.add(deepGlow); // 문 너머까지 붉은 안개가 차 있다
+  const deepGlow = kit.glow(0xff2a20, 3.0, 0.16); deepGlow.position.set(2.1, 1.2, -9.5); deepGlow.userData.spill = ['hall', 'entry']; group.add(deepGlow); // 문 너머까지 붉은 안개가 차 있다
 
   /* 조명 */
   const add = (color, power, dist, decay, at, name, shadow = false) => { const l = new THREE.PointLight(color, power, dist, decay); l.position.set(...at); l.castShadow = shadow; l.name = name; group.add(l); lights.push(l); return l; };

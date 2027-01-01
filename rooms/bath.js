@@ -240,7 +240,7 @@ edge(0, 0, w*0.17, 0, 1); edge(w, 0, w*0.88, 0, 0.75); edge(0, 0, 0, h*0.15, 1);
 
   let loop = 1;
   { // 거울 면을 창으로 보고, 거울 너머에서 방을 되비추는 시점으로 한 번 더 그린다. 해상도를 거울에만 쓰도록 절두체를 거울 크기에 맞춘다.
-    const cam = new THREE.PerspectiveCamera(); cam.matrixAutoUpdate = false; cam.matrixWorldAutoUpdate = false;
+    const cam = new THREE.PerspectiveCamera(); cam.userData.room = 'bath'; cam.matrixAutoUpdate = false; cam.matrixWorldAutoUpdate = false;
     const eye = new THREE.Vector3(), pose = new THREE.Matrix4(), turn = new THREE.Matrix4().makeRotationY(Math.PI), at = new THREE.Vector3(), hidden = []; let busy = false, tick = 0, refs = null, fresh = false;
     plane.onBeforeRender = (renderer, scene, camera) => {
       if (busy || !camera.isPerspectiveCamera) return; tick++; if (kit.low && fresh && tick % 2) return;
@@ -250,7 +250,7 @@ edge(0, 0, w*0.17, 0, 1); edge(w, 0, w*0.88, 0, 0.75); edge(0, 0, 0, h*0.15, 1);
       cam.projectionMatrix.makePerspective((-w + eye.x)*k, (w + eye.x)*k, (h - eye.y)*k, (-h - eye.y)*k, near, near + 9); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
       pose.makeTranslation(eye.x, eye.y, -eye.z).multiply(turn); cam.matrixWorld.multiplyMatrices(plane.matrixWorld, pose); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); cam.layers.mask = camera.layers.mask;
       busy = true; hidden.length = 0; for (const o of [...refs, mirror, step, duct]) if (o.visible) { o.visible = false; hidden.push(o); } flat.visible = true;
-      if (loop === 5) { figure.visible = true; figure.position.set(at.x, at.y - 1.88, at.z); figure.rotation.y = Math.atan2(MIRROR.x - at.x, MIRROR.z - at.z); }
+      if (loop === 5) { figure.visible = true; figure.position.set(at.x, at.y - 1.88, at.z); figure.rotation.y = Math.atan2(MIRROR.x - at.x, MIRROR.z - at.z); figure.updateMatrixWorld(true); }
       const keepTarget = renderer.getRenderTarget(), auto = renderer.shadowMap.autoUpdate, need = renderer.shadowMap.needsUpdate, clear = renderer.autoClear;
       renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = false;
       try { renderer.setRenderTarget(target); renderer.autoClear = false; renderer.clear(); renderer.render(scene, cam); fresh = true; } finally {

@@ -197,11 +197,12 @@ page(-0.38, -13.16, 1.2, 1); page(-0.20, -13.24, 1.9, 5); page(-0.06, -13.12, 1.
     const X = 2.622, zA = -12.130, zB = -13.070, b = kit.batch(), YELLOW = 0x7d7403;
     const strip = (bb, y0, y1, x, w, sag, tw, a = zA, c = zB) => bb.add(kit.facing(kit.surface(detail ? 48 : 20, 4, (u, v) => { const t = u, q = (v - 0.5)*w, k = tw*Math.sin(t*3.0 + y0*5) + 0.05*noise3(t*7, y0*3, 2), wr = 0.0035*util.ridge3(t*9 + v*2.0, v*1.5, y0*7); return [x + Math.sin(k)*q + wr + 0.004*Math.sin(t*6.28 + y0), y0 + (y1 - y0)*t - sag*4*t*(1 - t) - Math.cos(k)*q, a + (c - a)*t]; }), 1, 0, 0), 'tapeY', { color: YELLOW });
     strip(b, 1.510, 1.575, X, 0.050, 0.010, 0.22); strip(b, 1.365, 1.175, X + 0.006, 0.048, 0.006, 0.30); strip(b, 0.950, 1.075, X + 0.002, 0.048, 0.008, 0.25);
-    tape.add(b.build({ name: 'tape' })); only.push([tape, [1]]);
+    { const o = b.build({ name: 'tape' }); o.userData.spill = ['hall']; tape.add(o); } // 문 바깥쪽에 붙어 있어 복도에서도 보인다
+    only.push([tape, [1]]);
     // 2회차부터: 뜯겨서 문틀에 매달린 조각
     const t2 = kit.batch(), hang = (z, y, l, s, sd) => t2.add(kit.facing(kit.surface(4, detail ? 26 : 12, (u, v) => { const q = (u - 0.5)*0.048, k = 0.9*noise3(v*2.4, sd, 1) + v*0.9*s; return [X + 0.004 + Math.sin(k)*q + 0.020*v*Math.sin(v*5 + sd), y - v*l + (u - 0.5)*0.03*v, z + s*0.045*(1 - v)**2 + Math.cos(k)*q + 0.02*noise3(v*3, sd, 5)]; }), 1, 0, 0), 'tapeY', { color: YELLOW });
     hang(zA, 1.535, 0.62, -1, 2); hang(zB, 1.60, 0.40, 1, 6); hang(zB, 1.10, 0.52, 1, 11); t2.add(kit.heap({ w: 0.05, h: 0.85, at: [2.86, 0.012, -13.02], yaw: 0.9, squeeze: 0.7, mound: 0.02, n: 10, seedNo: 8 }), 'tapeY', { color: YELLOW });
-    put(t2, 'tape_torn', [2, 3, 4, 5]);
+    put(t2, 'tape_torn', [2, 3, 4, 5]).userData.spill = ['hall'];
   }
   const block = box([2.50, 0, -13.05], [2.66, 0.45, -12.15]); // 무릎 높이까지만: 더 높으면 엔진이 눈앞의 벽으로 보고 손전등을 줄인다
 

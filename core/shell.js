@@ -888,30 +888,17 @@ export function createShell(ctx, { surfaces = {}, hallFixtures = true, detail = 
     state.doors[id] = !!open;
   }
 
-  // from 방에서 열린 문을 통해 이어진 방들
-  function connectedRooms(from) {
-    const seen = new Set([from]), queue = [from];
-    while (queue.length) {
-      const r = queue.shift();
-      for (const o of HOUSE.openings) {
-        if (!o.rooms.includes(r) || (o.kind === 'door' && doorById[o.id].angle < 0.002)) continue;
-        const to = o.rooms[0] === r ? o.rooms[1] : o.rooms[0];
-        if (rooms[to] && !seen.has(to)) { seen.add(to); queue.push(to); }
-      }
-    }
-    return seen;
-  }
-
-  function setVisibleRooms(set) {
-    for (const id of Object.keys(roomGroups)) roomGroups[id].visible = set.has(id);
-    for (const o of HOUSE.openings) openingGroups[o.id].visible = o.rooms.some((r) => set.has(r));
+  // 그릴 방을 고른다(core/view.js). has: 방 이름을 받아 그릴지 알려 주는 함수. 통로와 문은 양쪽 가운데 하나라도 보이면 그린다
+  function showRooms(has) {
+    for (const id in roomGroups) roomGroups[id].visible = has(id);
+    for (const o of HOUSE.openings) openingGroups[o.id].visible = has(o.rooms[0]) || has(o.rooms[1]);
   }
 
   group.traverse((o) => { if (!o.matrixAutoUpdate) o.updateMatrix(); });
 
   return {
     id: 'shell', group, colliders, solids, interactables, lights, hideSpots: [], doors, doorById, fixtures, rooms, roomGroups,
-    setLoop() {}, update, setDoor, connectedRooms, setVisibleRooms,
+    setLoop() {}, update, setDoor, showRooms,
     dispose() {
       stops.forEach((s) => s());
       group.traverse((o) => o.geometry?.dispose());
