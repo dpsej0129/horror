@@ -76,6 +76,11 @@ export function kit(ctx, engine) {
     wait: (sec) => new Promise((done) => { const t = setTimeout(() => { timers.delete(t); if (!disposed) done(); }, sec*1000/K.speed); timers.add(t); }),
 
     // 화면 전체를 한 색으로 덮거나(1) 걷는다(0)
+    // 화면이 검은 동안 기다린다: 적어도 sec 초, 그리고 엔진이 새 회차를 다 준비할 때까지. 그동안 플레이어와 귀신은 멈춰 있다
+    async hold(sec) {
+      const player = K.engine?.player, was = player?.frozen; if (player) player.frozen = true;
+      try { await Promise.all([K.wait(sec), K.engine?.warming]); } finally { if (player && !was) player.frozen = false; }
+    },
     async fade(to, sec = 0.8, color = '#000') {
       sec /= K.speed;
       if (to > 0) fadeEl.style.background = color;
@@ -89,7 +94,7 @@ export function kit(ctx, engine) {
     progressChanged() { engine?.saveGame?.(); },
 
     /* 창. 열 때 ui:open, 닫을 때 ui:close 를 한 번씩 짝지어 보낸다.
-     * hooks: { label, esc: 닫힘 여부 또는 함수, tab: 'close' | 'trap', onKey(e) → true 면 처리한 것, onClose() } */
+     * hooks: { label, live: 뒤의 3D 화면을 평소처럼 그릴지(엔딩의 대화), esc: 닫힘 여부 또는 함수, tab: 'close' | 'trap', onKey(e) → true 면 처리한 것, onClose() } */
     layer(cls, hooks = {}) {
       const node = K.el('section', `s5-layer ${cls}`, null, { role: 'dialog', 'aria-modal': 'true', 'aria-label': hooks.label || '', tabindex: '-1', hidden: true });
       root.append(node);
@@ -103,7 +108,7 @@ export function kit(ctx, engine) {
           layers.at(-1)?.node.setAttribute('inert', '');
           layers.push(L); node.style.zIndex = 10 + layers.length; node.hidden = false; node.removeAttribute('inert');
           void node.offsetWidth; node.classList.add('on');
-          events.emit('ui:open', { id: hooks.id });
+          events.emit('ui:open', { id: hooks.id, live: !!hooks.live });
           (focus || node.querySelector('[data-focus]') || node).focus({ preventScroll: true });
           K.parts.hud?.refresh();
         },
@@ -114,7 +119,7 @@ export function kit(ctx, engine) {
           node.classList.remove('on'); node.setAttribute('inert', '');
           hideTimer = setTimeout(() => { node.hidden = true; }, 300);
           if (before?.isConnected && root.contains(before)) before.focus?.({ preventScroll: true }); else if (node.contains(document.activeElement)) document.activeElement.blur();
-          events.emit('ui:close', { id: hooks.id });
+          events.emit('ui:close', { id: hooks.id, live: !!hooks.live });
           hooks.onClose?.();
           K.parts.hud?.refresh();
           if (look && !layers.length) K.resumeLook();

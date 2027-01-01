@@ -34,7 +34,7 @@ export function createRoom(ctx) {
   const deg = Math.PI/180, sub = (name, parent = group) => { const g = new THREE.Group(); g.name = name; parent.add(g); return g; };
 
   /* ------------------------------------------------------------ 그림판 한 장에 사진과 종이를 모두 그린다 */
-  const CELLS = 8, atlasSize = kit.low ? 1024 : 2048, cell = (k) => [k % CELLS, Math.floor(k/CELLS)];
+  const CELLS = 8, atlasSize = kit.low ? 1024 : ctx.quality === 'high' ? 2048 : 1536, cell = (k) => [k % CELLS, Math.floor(k/CELLS)];
   const uvOf = (k) => { const [i, j] = cell(k), e = 0.004; return [i/CELLS + e/8, 1 - (j + 1)/CELLS + e/8, (i + 1)/CELLS - e/8, 1 - j/CELLS - e/8]; };
   const KIND = { white: [34, 35, 36], cream: [37, 38, 39, 40], lined: [41, 42], card: [43, 44], sticky: [45, 47], time: [46], scrap: [48], tape: [49, 50], sheet: [51, 52], cover: [53], memo: [54], news: [55, 56], me: [57], mark: [58] };
   const atlas = kit.canvas(atlasSize, atlasSize, (g) => {
@@ -284,7 +284,7 @@ export function createRoom(ctx) {
   { const b = kit.batch(); b.add(paperMat, sheet(0.165, 0.225, { nx: 5, ny: 6, shape: curl(0.004, 0.020, 0.003, 0.012), uvRect: uvOf(KIND.memo[0]) }), { p: [DX + 0.055, top + 0.0085, DZ + 0.105], r: [-Math.PI/2, 0, 0.12], order: 'YXZ', c: 1.12 }); b.add(steel, pipe(bend([[0, 0, 0], [0.034, 0, 0], [0.034, 0, 0.008], [0.004, 0, 0.008], [0.004, 0, 0.003], [0.028, 0, 0.003]], 0.003), 0.0010, { rad: 5 }), { p: [DX - 0.012, top + 0.0125, DZ - 0.002] }); b.build(memo, { name: 'police_memo' }); }
 
   /* ------------------------------------------------------------ 알전구 */
-  const lampPivot = sub('lamp'); lampPivot.position.set(5.605, 2.4, -9.45);
+  const lampPivot = sub('lamp'); lampPivot.userData.live = true; lampPivot.position.set(5.605, 2.4, -9.45);
   const glassMat = kit.keep(new THREE.MeshStandardMaterial({ color: 0xffe6bd, emissive: 0xffc987, emissiveIntensity: 0.6, roughness: 0.15, transparent: true, opacity: 0.62, depthWrite: false }));
   kit.patch(glassMat, { color: '', emissive: 'float gl = clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0); totalEmissiveRadiance *= 0.45 + 5.0*pow(gl, 3.5) + 1.3*pow(1.0 - gl, 2.0); diffuseColor.a = mix(0.80, 0.34, pow(gl, 0.7));', bump: false });
   const halo = new THREE.Sprite(kit.keep(new THREE.SpriteMaterial({ map: kit.canvas(128, 128, (g) => { const q = g.createRadialGradient(64, 64, 2, 64, 64, 64); q.addColorStop(0, 'rgba(255,232,196,.95)'); q.addColorStop(0.12, 'rgba(255,220,176,.42)'); q.addColorStop(0.35, 'rgba(255,206,150,.12)'); q.addColorStop(1, 'rgba(255,200,140,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); }), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, opacity: 0.55 })));

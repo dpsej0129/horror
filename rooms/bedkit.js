@@ -849,7 +849,7 @@ export function createKit(ctx, seed = 1) {
 
   // 거미줄: 모서리에 걸린 가는 실. 원점에서 a, b 방향으로 벌어진 삼각형
   function webTexture() {
-    return (common.web ??= canvasTexture(detail ? 1024 : 512, detail ? 1024 : 512, (g, W) => {
+    return (common.web ??= canvasTexture(detail > 1 ? 1024 : 512, detail > 1 ? 1024 : 512, (g, W) => {
       const r = randomOf(31); g.clearRect(0, 0, W, W); g.lineCap = 'round';
       const n = 11, ray = []; for (let i = 0; i <= n; i++) ray.push([(i + (i && i < n ? r.in(-0.32, 0.32) : 0))/n*Math.PI/2, r.in(0.72, 1.0)*W]);
       const P = (i, k) => [Math.cos(ray[i][0])*ray[i][1]*k, Math.sin(ray[i][0])*ray[i][1]*k], line = (a, w) => { g.strokeStyle = `rgba(255,255,255,${a})`; g.lineWidth = w*W/1024; };
@@ -860,7 +860,7 @@ export function createKit(ctx, seed = 1) {
     }, { srgb: false }));
   }
   function cobweb(o, a, b, { sag = 0.10, opacity = 1.0, color = 0xc6cdd2 } = {}) {
-    mats.web ??= keep(new THREE.MeshStandardMaterial({ color: 0xffffff, alphaMap: null, map: webTexture(), transparent: true, depthWrite: false, side: D, roughness: 1, vertexColors: true }));
+    mats.web ??= keep(new THREE.MeshStandardMaterial({ color: 0xffffff, alphaMap: null, map: webTexture(), transparent: true, depthWrite: false, side: D, roughness: 1, vertexColors: true, forceSinglePass: true, userData: { decal: true } }));
     const A = V3(...a), B = V3(...b), N = A.clone().cross(B).normalize(), n = 10;
     const g = surface(n, n, (u, v) => { const s = sag*u*v*(2.2 - u - v), y = -sag*0.9*(u*v)*1.6; return [o[0] + A.x*u + B.x*v + N.x*s, o[1] + A.y*u + B.y*v + N.y*s + y, o[2] + A.z*u + B.z*v + N.z*s]; }, { uv: (u, v) => [u, 1 - v] });
     const m = new THREE.Mesh(g, mats.web); const c = tone(color).multiplyScalar(opacity*1.6), k = new Float32Array(g.attributes.position.count*3); for (let i = 0; i < k.length; i += 3) { k[i] = c.r; k[i + 1] = c.g; k[i + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(k, 3));
@@ -1012,12 +1012,13 @@ export function createKit(ctx, seed = 1) {
   const owned = (id, min, max) => Object.assign(box(min, max), { hideSpot: id });
 
   // 엔진의 환경광은 닫힌 방의 그림자까지 고르게 밝힌다. 이 묶음의 재질만 환경광을 k 배로 줄인다. 금속의 비침은 남긴다. 처음 그리기 전에 한 번 부른다
+  // 구운 조명을 쓸 때는 바탕색의 환경광이 이미 구워져 있으므로(tools/bake-page.js 의 AMBIENT) 비침만 줄인다
   function ambient(root, k) {
     const seen = new Set(), dimmed = { value: k };
     root.traverse((o) => { for (const m of o.isMesh ? [o.material].flat() : []) {
       if (!m.isMeshStandardMaterial || seen.has(m)) continue; seen.add(m);
       const before = m.onBeforeCompile, key = m.customProgramCacheKey();
-      m.onBeforeCompile = (sh, r) => { before.call(m, sh, r); sh.uniforms.uAmbientK = dimmed; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uAmbientK;').replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n#if defined( RE_IndirectDiffuse )\nirradiance *= uAmbientK;\n#endif\n#if defined( RE_IndirectSpecular )\nradiance *= mix(uAmbientK, 1.0, metalnessFactor);\n#endif'); };
+      m.onBeforeCompile = (sh, r) => { before.call(m, sh, r); sh.uniforms.uAmbientK = dimmed; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uAmbientK;').replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n#if defined( RE_IndirectDiffuse ) && !defined( HOME_BAKED )\nirradiance *= uAmbientK;\n#endif\n#if defined( RE_IndirectSpecular )\nradiance *= mix(uAmbientK, 1.0, metalnessFactor);\n#endif'); };
       m.customProgramCacheKey = () => `${key}|ambient`;
     } });
     return dimmed;
@@ -1027,6 +1028,7 @@ export function createKit(ctx, seed = 1) {
   // 그림자 자리를 얻었으면 true, 그림자 없는 자리에 놓였으면 false, 아직 어느 자리도 아니면 앞의 판단을 그대로 돌려준다
   const lightAt = new THREE.Vector3();
   function shadowed(light, before = true) {
+    if (light.userData.baked) return true; // 구운 조명은 벽을 넘지 않는다(core/lightbake.js)
     light.getWorldPosition(lightAt); let root = light; while (root.parent) root = root.parent;
     for (const o of root.children) if (o !== light && o.isPointLight && o.intensity > 0 && o.position.distanceToSquared(lightAt) < 1e-6) return o.castShadow;
     return before;

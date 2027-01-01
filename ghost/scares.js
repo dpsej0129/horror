@@ -31,7 +31,7 @@ export function screenFx(engine) {
 /* ------------------------------------------------------------------ 불빛 */
 
 function createFlicker(ctx, engine) {
-  const { state } = ctx, flash = engine.player.flash, flashBase = { intensity: flash.intensity, bounce: flash.bounce }, book = new Map();
+  const { state } = ctx, flash = engine.player.flash, flashBase = { intensity: flash.intensity, bounce: flash.bounce }, book = new Map(), sets = new WeakMap();
   let dimTo = 1, dimmed = 1, level = 0, dark = 0, value = 1, target = 1, wait = 0, soft = 0, clock = 0;
   return {
     get value() { return value; },
@@ -49,7 +49,7 @@ function createFlicker(ctx, engine) {
         const goal = dark > 0 ? 0.02 : target*(1 - level*0.12); value += (goal - value)*(1 - Math.exp(-dt*(goal < value ? 45 : 18))); dark = Math.max(0, dark - dt);
       }
       level = 0; if (value > 0.995) value = 1;
-      for (const r of engine.rooms.values()) { if (r.id.endsWith('_fx')) continue; const set = new Set(r.lights); for (const l of set) { const b = book.get(l); if (!b) { if (value < 1) book.set(l, { base: l.intensity, wrote: l.intensity }); else continue; } const q = book.get(l); if (l.intensity !== q.wrote) q.base = l.intensity; l.intensity = q.wrote = q.base*value; if (value === 1) book.delete(l); } }
+      for (const r of engine.rooms.values()) { if (r.id.endsWith('_fx')) continue; let set = sets.get(r); if (set?.count !== r.lights.length) { set = Object.assign(new Set(r.lights), { count: r.lights.length }); sets.set(r, set); } for (const l of set) { const b = book.get(l); if (!b) { if (value < 1) book.set(l, { base: l.intensity, wrote: l.intensity }); else continue; } const q = book.get(l); if (l.intensity !== q.wrote) q.base = l.intensity; l.intensity = q.wrote = q.base*value; if (value === 1) book.delete(l); } }
       dimmed += (dimTo - dimmed)*(1 - Math.exp(-dt*(dimTo < dimmed ? 26 : 3))); dimTo = 1; const f = (dark > 0 || soft > 0 ? value : 0.35 + 0.65*value)*dimmed; flash.intensity = flashBase.intensity*f; flash.bounce = flashBase.bounce*f;
     },
     dispose() { Object.assign(flash, flashBase); for (const [l, q] of book) if (l.intensity === q.wrote) l.intensity = q.base; },
@@ -84,7 +84,7 @@ function createHallScene(ctx, engine) {
       gl_FragColor = vec4(vec3(0.62, 0.74, 0.88)*(f*f*1.8)*(side*body*hole + low)*${(0.0060 + 0.0008*k).toFixed(4)}*uLevel, 1.0);`), 2); m.position.set(3.3, 1.2, z - 0.55 - k*0.42); mist.push(m);
   }
   const front = add(new THREE.PlaneGeometry(1.42, 1.0), glow('float f = n(vec3(vW.x*2.2 + uTime*0.10, vW.y*3.0, uTime*0.07)); gl_FragColor = vec4(vec3(0.55, 0.66, 0.80)*f*f*exp(-vUv.y*3.5)*0.016*uLevel, 1.0);'), 6); front.position.set(3.3, 0.5, z + 0.9);
-  const light = new THREE.PointLight(0x9cc0ee, 0, 5.5, 1.7); light.position.set(2.78, 1.75, z + 0.30); group.add(light);
+  const light = new THREE.PointLight(0x9cc0ee, 0, 5.5, 1.7); light.position.set(3.12, 1.45, z + 0.62); group.add(light);
   void materials; let want = 0, fade = 1;
   return {
     group, light, show(k, seconds = 1.2) { want = k; fade = seconds; }, get level() { return level.value; }, get door() { return door; },

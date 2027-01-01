@@ -142,8 +142,9 @@ export function createSynth(ac, { spatial = 'HRTF', reverbs = true } = {}) {
   const FLAT = new Set([...PAGE].filter((id) => !/^(paper|paper_put|tape_on|tape_off|tape_rewind|dawn|seoyeon_appear)$/.test(id)).concat(['heart', 'breath', 'breath_held', 'omen', 'caught_dark', 'clue', 'ui_move', 'ui_ok', 'ui_bad', 'ui_connect', 'ui_start', 'ui_click'])); // 자리가 없는 소리
   const wetOf = (id) => WET[id] ?? WET[id.replace(/_(run|soft)$/, '')] ?? 0.35;
 
+  const idle = []; // 다 쓴 방향 노드. 만들기 무거운 것이라 다음 소리가 다시 쓴다
   function panner(pos, { ref = 1.1, roll = 1.25 } = {}) {
-    const n = ac.createPanner(); n.panningModel = spatial; n.distanceModel = 'inverse'; n.refDistance = ref; n.rolloffFactor = roll; n.maxDistance = 40; move(n, pos); return n;
+    const n = idle.pop() || ac.createPanner(); n.panningModel = spatial; n.distanceModel = 'inverse'; n.refDistance = ref; n.rolloffFactor = roll; n.maxDistance = 40; move(n, pos); return n;
   }
   function move(n, p, smooth = 0) { if (n.positionX) { const t = at(); for (const [k, v] of [['positionX', p.x], ['positionY', p.y], ['positionZ', p.z]]) if (smooth) n[k].setTargetAtTime(v, t, smooth); else n[k].value = v; } else n.setPosition(p.x, p.y, p.z); }
 
@@ -155,7 +156,7 @@ export function createSynth(ac, { spatial = 'HRTF', reverbs = true } = {}) {
     const wet = wetOf(id); let w = null; if (wet) { w = gain(wet*(pan ? clamp(1.5/(1 + (o.distance ?? 1)*0.35), 0.25, 1.2) : 1), send); tail.connect(w); }
     const p = brush(out, t0); make(p, o); alive++;
     // 끝나면 이어 둔 것을 푼다
-    const clock = ac.createConstantSource(), mute = gain(0, master); clock.connect(mute); clock.start(t0); clock.stop(t0 + p.end + 0.05); clock.onended = () => { alive--; for (const n of [out, low, pan, w, clock, mute]) n?.disconnect(); };
+    const clock = ac.createConstantSource(), mute = gain(0, master); clock.connect(mute); clock.start(t0); clock.stop(t0 + p.end + 0.05); clock.onended = () => { alive--; for (const n of [out, low, pan, w, clock, mute]) n?.disconnect(); if (pan && idle.length < 24) idle.push(pan); };
     return { end: p.end, stop(fade = 0.1) { const t = at(); out.gain.cancelScheduledValues(t); out.gain.setTargetAtTime(0, t, fade/3); } };
   }
 

@@ -155,7 +155,7 @@ export function createStretch(ctx, kit) {
       if (heavy === 1) for (let i = 0; i < 5; i++) { const a = x0 + (r() - 0.5)*90, b2 = a + (r() - 0.5)*160; g.strokeStyle = 'rgba(170,186,196,.20)'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(a, 0); g.quadraticCurveTo((a + b2)/2, reach*(0.5 + r()*0.7), b2, 0); g.stroke(); }
     }
   });
-  const dripMat = kit.track(new THREE.MeshBasicMaterial({ map: drip, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, color: 0xb4c8d2 }));
+  const dripMat = kit.track(new THREE.MeshBasicMaterial({ map: drip, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, fog: false, color: 0xb4c8d2 }));
   const glass = materials.variant('glass', { opacity: 0.35 }), rail = phys({ color: 0x2f3940, roughness: 0.8, emissive: 0x0b1013 }), slabMap = kit.canvas(512, 1024, (g, w, h) => { // 젖은 콘크리트: 널빤지처럼 길게 고인 물과 부스러기
     const r = random(31); g.fillStyle = '#5b666d'; g.fillRect(0, 0, w, h); kit.blots(g, w, h, r, 80, 'rgba(20,26,30,.40)', 70); kit.blots(g, w, h, r, 60, 'rgba(178,196,206,.26)', 46);
     for (let k = 0; k < 240; k++) { const x = r()*w, y = r()*h, l = 12 + r()*90, t = 1 + r()*5; g.fillStyle = r() < 0.55 ? `rgba(16,20,24,${0.2 + r()*0.4})` : `rgba(196,212,220,${0.12 + r()*0.3})`; g.beginPath(); g.ellipse(x, y, l, t, (r() - 0.5)*0.25, 0, 7); g.fill(); }
@@ -171,7 +171,8 @@ export function createStretch(ctx, kit) {
     }
     // 베란다: 젖은 콘크리트 바닥, 낮은 벽과 난간, 밝은 기둥
     const X = x + 0.16, zr = a - 1.7; W.add(slab, new THREE.PlaneGeometry(1.4, b - a + 7).rotateX(-Math.PI/2), { p: [X + 0.70, -0.02, mid - 2.2], c: 1 });
-    W.add(stone, rbox(0.12, 0.95, 5.0, 0.008), { p: [x + 1.46, 0.455, zr - 2.5], c: (q, w, z) => 0.62 + 0.55*fbm(z*2.1, w*3, 2, 4) }); W.add(stone, rbox(0.17, 0.05, 5.0, 0.008), { p: [x + 1.46, 0.955, zr - 2.5], c: 1.15 });
+    const far = Math.min(5.0, zr + 7.85); // 난간벽이 보드방(z -7.9 부터) 안까지 들어가지 않게 한다
+    W.add(stone, rbox(0.12, 0.95, far, 0.008), { p: [x + 1.46, 0.455, zr - far/2], c: (q, w, z) => 0.62 + 0.55*fbm(z*2.1, w*3, 2, 4) }); W.add(stone, rbox(0.17, 0.05, far, 0.008), { p: [x + 1.46, 0.955, zr - far/2], c: 1.15 });
     W.add(stone, rbox(0.12, 0.20, b - zr + 2.4, 0.008), { p: [x + 1.46, 0.08, (b + 2.4 + zr)/2], c: 0.75 }); for (const y of [0.27, 0.98]) W.add(rail, rbox(0.040, y > 0.9 ? 0.045 : 0.026, b - zr + 2.4, 0.004), { p: [x + 1.46, y, (b + 2.4 + zr)/2], c: y > 0.9 ? 1.3 : 1 }); for (let z = zr + 0.07; z < b + 2.4; z += 0.135) W.add(rail, rbox(0.017, 0.74, 0.017, 0.003, { seg: 1 }), { p: [x + 1.46, 0.62, z], c: 0.9 });
     for (const [px, pz, t] of [[x + 0.85, a - 1.55, 0.17], [x + 0.85, a - 0.42, 0.13]]) W.add(stone, rbox(t, 2.5, t, 0.01), { p: [px, 1.23, pz], c: (q, w, z) => 0.85 + 0.75*fbm(z*9 + q*7, w*2.4, 5, 4) });
     const back = new THREE.Mesh(new THREE.PlaneGeometry(b - a + 12, 4.4), night); back.rotation.y = -Math.PI/2; back.position.set(x + 1.75, 1.3, mid - 2); group.add(back);
@@ -230,14 +231,14 @@ export function createStretch(ctx, kit) {
   const mist = kit.mist(cards, { color: 0x647882, opacity: 0.29 }); group.add(mist);
   // 복도 입구를 메우는 붉은 기운
   const redGlow = kit.glow(0xff3020, 3.0, 0.075); redGlow.position.set(2.1, 1.35, -5.2); group.add(redGlow);
-  const deepGlow = kit.glow(0xff2a20, 3.0, 0.16); deepGlow.position.set(2.1, 1.2, -9.5); group.add(deepGlow); // 문 너머까지 붉은 안개가 차 있다
+  const deepGlow = kit.glow(0xff2a20, 3.0, 0.16); deepGlow.position.set(2.1, 1.2, -9.5); deepGlow.userData.spill = ['hall', 'entry']; group.add(deepGlow); // 문 너머까지 붉은 안개가 차 있다
 
   /* 조명 */
   const add = (color, power, dist, decay, at, name, shadow = false) => { const l = new THREE.PointLight(color, power, dist, decay); l.position.set(...at); l.castShadow = shadow; l.name = name; group.add(l); lights.push(l); return l; };
   add(0xbed4e0, 36.0, 16, 1.5, [6.9, 1.98, 10.3], 'moon', true).shadow.radius = 5;
-  add(0xa2c4d6, 5.5, 8, 1.6, [3.0, 1.5, 5.6], 'window2');
+  add(0xa2c4d6, 5.5, 8, 1.6, [3.0, 1.5, 5.6], 'window2').userData.sheen = 15; // 젖은 마루에 비치는 푸른 빛. red 와 가까운 쪽이 자리를 얻는다
   add(0xbfd2dc, 3.6, 10, 1.2, [3.0, 1.55, 14.4], 'fill');
-  const red = add(0xff2a1a, RED, 9.5, 1.35, [2.35, 1.95, -2.9], 'red');
+  const red = add(0xff2a1a, RED, 9.5, 1.35, [2.35, 1.95, -2.9], 'red'); red.userData.sheen = 16; // 젖은 마루에 비치는 붉은 빛
 
   /* 충돌: 새 벽, 알코브, 통로, 남쪽 끝. 북쪽 벽은 골격의 것을 쓴다 */
   const T = 0.2;

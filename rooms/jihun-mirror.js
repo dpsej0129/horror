@@ -46,7 +46,7 @@ export function createMirror(ctx, kit, { at, group }) {
   }));
   const glass = place(new THREE.Mesh(glassGeo, mirrorMat)); glass.name = 'mirror_glass'; glass.visible = false;
 
-  const vcam = new THREE.PerspectiveCamera(), plane = new THREE.Plane(), v4 = new THREE.Vector4(), q4 = new THREE.Vector4();
+  const vcam = Object.assign(new THREE.PerspectiveCamera(), { userData: { room: 'jihun' } }), plane = new THREE.Plane(), v4 = new THREE.Vector4(), q4 = new THREE.Vector4();
   const nrm = new THREE.Vector3(), pos = new THREE.Vector3(), cpos = new THREE.Vector3(), view = new THREE.Vector3(), look = new THREE.Vector3(), tgt = new THREE.Vector3(), rotM = new THREE.Matrix4();
   let person = null, busy = false;
   glass.onBeforeRender = (renderer, scene, camera) => {
@@ -73,7 +73,7 @@ export function createMirror(ctx, kit, { at, group }) {
   };
   function posePerson() {
     const P = state.player; person.root.position.set(P.position.x, P.crouching ? -0.42 : 0, P.position.z); person.root.rotation.y = P.yaw + Math.PI; // 모형은 +z 를 본다
-    person.head.rotation.x = -util.clamp(P.pitch, -0.5, 0.5)*0.7; person.up.visible = !!P.flashlight; person.down.visible = !P.flashlight; person.glow.visible = !!P.flashlight;
+    person.head.rotation.x = -util.clamp(P.pitch, -0.5, 0.5)*0.7; person.up.visible = !!P.flashlight; person.down.visible = !P.flashlight; person.glow.visible = !!P.flashlight; person.root.updateMatrixWorld(true);
   }
 
   /* ---------------- 거울을 덮은 천 */
@@ -105,11 +105,12 @@ export function createMirror(ctx, kit, { at, group }) {
   function settle(steps) { for (let i = 0; i < steps; i++) { t += 1/60; cloth.step(1/60, 5); } geo.userData.sync(); phase = 'fallen'; open = true; mirrorMat.uniforms.uFade.value = 1; }
 
   return {
-    zone, root, get open() { return open; }, get phase() { return phase; }, release,
+    zone, root, view: { from: [X + 1.1, 1.35, Z], to: [X, 0.9, Z] }, soon: () => (loop === 5 ? [glass] : []), get open() { return open; }, get phase() { return phase; }, release,
     setLoop(n) {
       const was = loop; loop = n;
       if (n !== 5) { if (phase !== 'covered' || was === 5) reset(); return; }
       if (phase !== 'covered') return;
+      person ??= buildPerson(kit, group); // 천이 미끄러지는 순간 멈추지 않게 미리 만든다
       if (state.hasClue('mirror_uncovered') || state.flags.jihun_mirror) { release(); settle(200); } // 이미 벗겨진 뒤에 이어하기
     },
     // 그림자를 다시 그려야 하면 true

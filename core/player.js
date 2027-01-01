@@ -1,5 +1,6 @@
 // 1인칭 플레이어: 이동, 충돌, 시점, 손전등, 숨기/앉기, 키보드/마우스/터치 입력.
 import * as THREE from 'three';
+import { mergeRigid } from './merge.js';
 
 export const PLAYER = Object.freeze({
   radius: 0.23, height: 1.68, crouchHeight: 1.05, eye: 1.6, crouchEye: 0.92,
@@ -45,16 +46,13 @@ export function resolveCircle(position, radius, boxLists, segments = [], { y0 = 
 
 // 광선이 처음 만나는 상자까지의 거리. 없으면 Infinity
 export function raycastBoxes(origin, dir, maxDist, boxLists) {
-  let best = Infinity;
+  const ox = origin.x, oy = origin.y, oz = origin.z, ix = 1/(dir.x || 1e-9), iy = 1/(dir.y || 1e-9), iz = 1/(dir.z || 1e-9); let best = Infinity;
   for (const list of boxLists) for (const b of list) {
-    let t0 = 0, t1 = Math.min(maxDist, best);
-    for (const k of ['x', 'y', 'z']) {
-      const inv = 1/(dir[k] || 1e-9); let a = (b.min[k] - origin[k])*inv, c = (b.max[k] - origin[k])*inv;
-      if (a > c) [a, c] = [c, a];
-      t0 = Math.max(t0, a); t1 = Math.min(t1, c);
-      if (t0 > t1) break;
-    }
-    if (t0 <= t1 && t0 < best) best = t0;
+    let t0 = 0, t1 = best < maxDist ? best : maxDist, a = (b.min.x - ox)*ix, c = (b.max.x - ox)*ix; // 매 프레임 수백 번 부르므로 새 배열을 만들지 않는다
+    if (a > c) { const s = a; a = c; c = s; } if (a > t0) t0 = a; if (c < t1) t1 = c; if (t0 > t1) continue;
+    a = (b.min.z - oz)*iz; c = (b.max.z - oz)*iz; if (a > c) { const s = a; a = c; c = s; } if (a > t0) t0 = a; if (c < t1) t1 = c; if (t0 > t1) continue;
+    a = (b.min.y - oy)*iy; c = (b.max.y - oy)*iy; if (a > c) { const s = a; a = c; c = s; } if (a > t0) t0 = a; if (c < t1) t1 = c; if (t0 > t1) continue;
+    if (t0 < best) best = t0;
   }
   return best;
 }
@@ -132,6 +130,7 @@ function buildHand(materials) {
   add(new THREE.CylinderGeometry(0.041, 0.056, 0.26, 20, 1, true), sleeve, [0.056, -0.088, 0.275 + GRIP], [Math.PI/2 - 0.30, 0, -0.22]);
   add(new THREE.TorusGeometry(0.041, 0.0055, 8, 22), sleeve, [0.0375, -0.049, 0.153 + GRIP], [-0.30, -0.22, 0]);
   root.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = false; o.renderOrder = 8; } });
+  own.push(...mergeRigid(root).map((o) => o.material)); // 조각 40여 개를 재질별로 합친다
   return { root, glow, dispose() { root.traverse((o) => o.geometry?.dispose()); own.forEach((m) => m.dispose()); root.removeFromParent(); } };
 }
 
@@ -422,7 +421,7 @@ export function createPlayer(ctx, { scene, camera, container, world, floorOf }) 
     // 순간적인 접촉 불량
     if (Math.random() < dt*0.05) flicker = 0.35; flicker += (1 - flicker)*Math.min(1, dt*14);
     const on = P.flashlight ? flicker : 0;
-    beam.intensity = FLASH.intensity*on; beam.userData.haze = on;
+    beam.intensity = FLASH.intensity*on; beam.userData.haze = on; beam.shadow.autoUpdate = on > 0.001; // 꺼진 손전등의 그림자는 그리지 않는다
     e1.set(aimPitch.v, aimYaw.v, 0); q1.setFromEuler(e1); aim.set(0, -0.075, -1).normalize().applyQuaternion(q1); // 손에 들고 있어 살짝 아래를 비춘다
     v1.set(hx*0.75 + mx, hy*0.75 + my, -0.20).applyMatrix4(camera.matrixWorld);
     // 벽에 바짝 붙으면 광원이 벽에 닿아 빛 경계가 깨지므로 몸쪽으로 당긴다

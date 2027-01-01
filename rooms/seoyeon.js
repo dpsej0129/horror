@@ -49,7 +49,7 @@ export function createRoom(ctx) {
       const t = a < c ? v*CV : u*CU, w = util.ridge3(t*5.5, Math.floor(u*CU)*3.1 + Math.floor(v*CV)*7.7, Math.min(a, c)*1.4) - 0.5;
       return e*(0.0125*h**0.6 + 0.0105*near*w + 0.006*noise3(u*19, v*17, 5)*h + 0.010*(util.ridge3(u*9 + v*5, v*8 - u*4, 12) - 0.5)*h); };
     const seam = (u, v) => { const a = 1 - cell(u, CU), c = 1 - cell(v, CV); return detail ? 0.50 + 0.50*util.smooth(0.01, 0.05, Math.min(a, c)) : 0.40 + 0.60*util.smooth(0.04, 0.26, Math.min(a, c)); }; // 낮은 품질은 꼭짓점이 성겨서 선을 넓게 잡는다
-    const b = kit.batch(); b.add(kit.clothGeometry(cloth, { k: detail ? 5 : 4, puff, color: seam }), 'quilt', { color: 0x8e8f8c });
+    const b = kit.batch(); b.add(kit.clothGeometry(cloth, { k: detail > 1 ? 5 : 4, puff, color: seam }), 'quilt', { color: 0x8e8f8c });
     // 머리맡에서 접어 젖힌 자락
     const fold = new Cloth({ nu: kit.cells(16), nv, w: 0.42, h: W*0.93, solids: [...solids.slice(0, 4), SOLID.terrain((x, z) => (z > z0 + 0.05 && z < z1 - 0.07 && x > x0 ? top + 0.052 : -1))], friction: 0.8, bend: 0.30, gap: 0.016, place: (u, v) => [6.94 + u*0.40 + 0.05*v, top + 0.13 + 0.03*noise3(u*3, v*5, 4), z0 + 0.04 + v*W*0.91] });
     fold.run(detail ? 70 : 44, 6); b.add(kit.clothGeometry(fold, { k: 3, puff: (u, v) => 0.018*Math.min(1, 12*Math.min(u, 1 - u))**0.5 + 0.010*(util.ridge3(v*13, u*3, 6) - 0.5) }), 'quilt', { color: 0x8d8e8c });
@@ -149,7 +149,7 @@ export function createRoom(ctx) {
   {
     const b = kit.batch(), N = -13.994;
     kit.ownMaterial('blank', { roughness: 0.94, side: THREE.DoubleSide }, { stain: 0.55, scale: 2.2 });
-    kit.ownMaterial('tape', { color: 0xffffff, transparent: true, opacity: 0.86, roughness: 0.55, side: THREE.DoubleSide, depthWrite: false });
+    kit.ownMaterial('tape', { color: 0xffffff, transparent: true, opacity: 0.86, roughness: 0.55, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false });
     const sheet = (o, w, h, bend = 0.012, stainK = 0) => {
       o.add(kit.facing(kit.surface(6, 6, (u, v) => [(u - 0.5)*w, (0.5 - v)*h, 0.004 + bend*(v*v*0.8 + 0.4*Math.abs(u - 0.5)*v) + 0.002*noise3(u*3, v*3, w*50)], { color: (u, v) => 1 - stainK*util.smooth(0.55, 0.1, Math.hypot(u - 0.68, v - 0.42)) - 0.08*v }), 0, 0, 1), 'blank', { color: 0xe2e0d6 });
       for (const [x, y] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) if (rnd() < (y > 0 ? 1 : 0.7)) o.add(kit.facing(kit.surface(2, 2, (u, v) => [(u - 0.5)*0.072, (v - 0.5)*0.023, 0.0125 + (y < 0 ? bend*1.05 : 0)]), 0, 0, 1), 'tape', { at: [x*(w/2 - 0.004), y*(h/2 - 0.004), 0], rot: [0, 0, -x*y*0.75 + rnd.in(-0.2, 0.2)], color: 0xc4b27c });
@@ -208,7 +208,7 @@ for (const [x, z, r, k, w, h, c] of [[5.70, -13.72, 0.5, 4, 0.21, 0.29, 0.02], [
   const MOON = new THREE.Vector3(9.90, 3.02, -11.12), WIN = { x: 7.9, y: [0.86, 2.00], z: [-13.00, -11.50] };
   const moon = new THREE.PointLight(0xb0cbe8, 1, 14, 0.6); moon.position.copy(MOON); moon.castShadow = true; moon.name = 'seoyeon_moon';
   const sky = new THREE.PointLight(0xa6bfd8, 1, 4.8, 1.0); sky.position.set(6.6, 1.88, -12.3); sky.name = 'seoyeon_sky';
-  const win = new THREE.PointLight(0x9cc0e6, 1, 4.8, 1.1); win.position.set(7.55, 1.42, -12.25); win.name = 'seoyeon_window'; // 유리창 전체에서 들어오는 하늘빛. 마루에 비친다
+  const win = new THREE.PointLight(0x9cc0e6, 1, 4.8, 1.1); win.position.set(7.55, 1.42, -12.25); win.name = 'seoyeon_window'; win.userData.sheen = 5; // 유리창 전체에서 들어오는 하늘빛. 마루에 비친다
   const chink = new THREE.PointLight(0xa9c4e2, 0, 0.75, 1.6); chink.position.set(WR.x, 1.50, WR.z - WR.d + 0.19); chink.name = 'seoyeon_chink'; // 숨어 있을 때 살 틈으로 들어온 빛이 옷에 닿는다
   // 달빛이 그림자 자리를 못 얻을 때(복도에 다른 그림자 조명이 있을 때) 대신 켜는 집중광. 침대와 바닥에만 떨어져 벽을 넘지 않는다
   const patch = new THREE.SpotLight(0xb0cbe8, 0, 6, 0.40, 0.75, 0.6); patch.position.set(7.86, 1.95, -12.25); patch.target.position.set(5.95, 0.35, -12.95); patch.name = 'seoyeon_patch';

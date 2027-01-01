@@ -55,7 +55,7 @@ export function createRoom(ctx) {
   const foam2 = kit.aged(null, { color: 0xa3a890, roughness: 0.72, grime: 0.7, grimeColor: 0x6c5f42, spots: 0.3, side: THREE.DoubleSide });
 
   /* ------------------------------------------------------------ 벽, 바닥, 천장 */
-  const y1 = 2.396, step = sub('step'), flat = sub('mirror_wall');
+  const y1 = 2.396, step = sub('step'), flat = sub('mirror_wall'); step.userData.live = true; // 거울에 비출 때 숨기므로 합치지 않는다
   {
     const b = kit.batch(), e = 0.006, uz = (u, y) => [u - N, y + OY], ux = (u, y) => [u - W, y + OY];
     b.add(tileN, kit.wallPanel({ axis: 'z', at: N + e, n: 1, u: [W, E], y: [0, y1], uv: ux }));
@@ -164,7 +164,7 @@ export function createRoom(ctx) {
   }
 
   /* ------------------------------------------------------------ 형광등 */
-  const tubeMat = kit.keep(new THREE.MeshStandardMaterial({ color: 0xdfe5da, roughness: 0.4, emissive: 0xeaf6e6, emissiveIntensity: 2.6 }));
+  const tubeMat = kit.keep(new THREE.MeshStandardMaterial({ color: 0xdfe5da, roughness: 0.4, emissive: 0xeaf6e6, emissiveIntensity: 2.6 })); tubeMat.userData.live = true;
   {
     const b = kit.batch(), white = kit.aged(null, { color: 0xc4cac0, roughness: 0.42, grime: 0.35, grimeColor: 0x8c8670, chip: { color: 0x5c5040, amount: 0.10, edge: 0.10 } }), [x, y, z] = TUBE, L = 0.70; b.add(white, rbox(L, 0.052, 0.046, { r: 0.006, s: 2 }), { p: [x, y + 0.016, N + 0.030], c: 0.9 });
     for (const s of [-1, 1]) { b.add(white, rbox(0.034, 0.060, 0.074, { r: 0.014, s: 4 }), { p: [x + s*(L/2 - 0.012), y, N + 0.056], c: 0.72 }); b.add(rusty, cyl(0.022, 0.022, 0.012, { seg: 18 }), { p: [x + s*(L/2 - 0.036) + 0.006, y, z], r: [0, 0, HP], c: 0.7 }); } b.build(group, { name: 'tube_base', cast: false });
@@ -209,8 +209,8 @@ edge(0, 0, w*0.17, 0, 1); edge(w, 0, w*0.88, 0, 0.75); edge(0, 0, 0, h*0.15, 1);
   }, { srgb: false });
   const MASKS = [mask([[0.613, 0.552, 1.0, 0.0, 1]]), mask([[0.613, 0.552, 1.0, 0.0, 1], [0.36, 0.62, 0.94, -0.35, 0.65]]), mask([[0.613, 0.552, 1.0, 0.0, 1], [0.24, 0.64, 0.90, -0.35, 0.6], [0.13, 0.36, 0.80, 0.4, 0.5], [0.89, 0.37, 0.74, 0.2, 0.42], [0.40, 0.84, 0.95, -0.1, 0.45], [0.86, 0.76, 0.78, 0.5, 0.42]], true)];
   const uMask = { value: MASKS[0] }, uRefl = { value: null }, uFog = { value: 0 }, uShow = { value: 1 };
-  const size = kit.low ? [256, 304] : kit.high ? [640, 768] : [416, 496];
-  const target = kit.keep(new THREE.WebGLRenderTarget(size[0], size[1], { type: THREE.HalfFloatType, samples: kit.low ? 0 : 4, depthBuffer: true })); uRefl.value = target.texture;
+  const size = kit.low ? [256, 304] : kit.high ? [512, 616] : [320, 384];
+  const target = kit.keep(new THREE.WebGLRenderTarget(size[0], size[1], { type: THREE.HalfFloatType, samples: kit.low ? 0 : kit.high ? 4 : 2, depthBuffer: true })); uRefl.value = target.texture;
   const glass = kit.patch(kit.keep(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4, envMapIntensity: 0.4 })), {
     head: 'varying vec2 vMU; uniform sampler2D uMask, uRefl; uniform float uFog, uShow; float mFog, mRot, mWet; vec3 mSee;', vhead: 'varying vec2 vMU;', vbody: 'vMU = uv;', uniforms: { uMask, uRefl, uFog, uShow }, bump: false,
     color: /* glsl */`
@@ -223,7 +223,7 @@ edge(0, 0, w*0.17, 0, 1); edge(w, 0, w*0.88, 0, 0.75); edge(0, 0, 0, h*0.15, 1);
       float lampFog = 1.0 + 2.4*smoothstep(0.80, 1.0, vMU.y)*exp(-pow((vMU.x - 0.45)/0.30, 2.0)); diffuseColor.rgb = vec3(0.118, 0.134, 0.130)*mFog*(0.48 + 0.62*smoothstep(0.30, 0.70, k2.r*0.30 + k3.g*0.35 + k4.b*0.35) + 1.0*(gn - 0.40))*lampFog*(1.0 - 0.8*mRot*(1.0 - mFog)) + vec3(0.305, 0.350, 0.328)*mWet + vec3(0.012);`,
     rough: 'roughnessFactor = max(0.12, mix(0.13, 0.95, smoothstep(0.0, 0.6, mFog)) - mWet*0.2);', emissive: 'totalEmissiveRadiance += mSee*(1.0 - mFog*0.90)*(1.0 - mRot*0.93)*(1.0 - 0.4*mWet);',
   });
-  const mirror = sub('mirror'); mirror.position.set(MIRROR.x, MIRROR.y, MIRROR.z);
+  const mirror = sub('mirror'); mirror.userData.live = duct.userData.live = true; mirror.position.set(MIRROR.x, MIRROR.y, MIRROR.z);
   const plane = new THREE.Mesh(sheet(MIRROR.w, MIRROR.h, { nx: 1, ny: 1, uvRect: [0, 0, 1, 1] }), glass); plane.name = 'mirror_glass'; plane.receiveShadow = true; mirror.add(plane);
   {
     const b = kit.batch(), edge = kit.aged(null, { color: 0x4c5450, roughness: 0.35, metalness: 0.4, grime: 0.8, grimeColor: 0x5a4430 }); b.add(edge, rbox(MIRROR.w + 0.003, MIRROR.h + 0.003, 0.0055, { r: 0.001, s: 1 }), { p: [0, 0, -0.0034], c: 0.7 });
@@ -240,7 +240,7 @@ edge(0, 0, w*0.17, 0, 1); edge(w, 0, w*0.88, 0, 0.75); edge(0, 0, 0, h*0.15, 1);
 
   let loop = 1;
   { // 거울 면을 창으로 보고, 거울 너머에서 방을 되비추는 시점으로 한 번 더 그린다. 해상도를 거울에만 쓰도록 절두체를 거울 크기에 맞춘다.
-    const cam = new THREE.PerspectiveCamera(); cam.matrixAutoUpdate = false; cam.matrixWorldAutoUpdate = false;
+    const cam = new THREE.PerspectiveCamera(); cam.userData.room = 'bath'; cam.matrixAutoUpdate = false; cam.matrixWorldAutoUpdate = false;
     const eye = new THREE.Vector3(), pose = new THREE.Matrix4(), turn = new THREE.Matrix4().makeRotationY(Math.PI), at = new THREE.Vector3(), hidden = []; let busy = false, tick = 0, refs = null, fresh = false;
     plane.onBeforeRender = (renderer, scene, camera) => {
       if (busy || !camera.isPerspectiveCamera) return; tick++; if (kit.low && fresh && tick % 2) return;
@@ -250,7 +250,7 @@ edge(0, 0, w*0.17, 0, 1); edge(w, 0, w*0.88, 0, 0.75); edge(0, 0, 0, h*0.15, 1);
       cam.projectionMatrix.makePerspective((-w + eye.x)*k, (w + eye.x)*k, (h - eye.y)*k, (-h - eye.y)*k, near, near + 9); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
       pose.makeTranslation(eye.x, eye.y, -eye.z).multiply(turn); cam.matrixWorld.multiplyMatrices(plane.matrixWorld, pose); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); cam.layers.mask = camera.layers.mask;
       busy = true; hidden.length = 0; for (const o of [...refs, mirror, step, duct]) if (o.visible) { o.visible = false; hidden.push(o); } flat.visible = true;
-      if (loop === 5) { figure.visible = true; figure.position.set(at.x, at.y - 1.88, at.z); figure.rotation.y = Math.atan2(MIRROR.x - at.x, MIRROR.z - at.z); }
+      if (loop === 5) { figure.visible = true; figure.position.set(at.x, at.y - 1.88, at.z); figure.rotation.y = Math.atan2(MIRROR.x - at.x, MIRROR.z - at.z); figure.updateMatrixWorld(true); }
       const keepTarget = renderer.getRenderTarget(), auto = renderer.shadowMap.autoUpdate, need = renderer.shadowMap.needsUpdate, clear = renderer.autoClear;
       renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = false;
       try { renderer.setRenderTarget(target); renderer.autoClear = false; renderer.clear(); renderer.render(scene, cam); fresh = true; } finally {
@@ -286,6 +286,7 @@ edge(0, 0, w*0.17, 0, 1); edge(w, 0, w*0.88, 0, 0.75); edge(0, 0, 0, h*0.15, 1);
       blink = Math.max(0, blink - dt); dead = Math.max(0, dead - dt);
       const k = calm ? 1 : dead > 0 ? 0.12 : blink > 0 ? (Math.sin(time*61)*Math.sin(time*23) > -0.1 ? 1 : 0.35) : 1 - 0.03*Math.abs(Math.sin(time*31)); lamp.intensity = POWER[loop]*k; uLamp.value = k*POWER[loop]/POWER[1]; tubeMat.emissiveIntensity = 2.6*k;
     },
+    mirrorViews: [{ from: [MIRROR.x, 1.5, MIRROR.z + 0.9], to: [MIRROR.x, MIRROR.y, MIRROR.z] }], // 로딩 때 미리 그려 볼 자리(core/warm.js)
     soundPlaces: { drip_bath: { x: SINK.x, y: SINK.y, z: N + 0.2 } },
     dispose() { plane.onBeforeRender = () => {}; kit.dispose(group); },
   };

@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { V, clamp, lerp, smooth, EYE_Y, EYE, HEAD, JOINTS, FACE_BOX, buildSkeleton, buildHead, buildTeeth, buildLashes, paintFace, buildHand, buildLeg, buildGown, buildSleeve, strandTexture, buildHair, buildScalp, buildFigure } from './parts.js';
 import { createGhostAura } from './aura.js';
+import { addLods, createLod } from './lod.js';
 
 export const GHOST_LAYER = 20;   // 몸은 이 층에만 있어 본 화면에는 직접 그려지지 않는다
 export const VEIL_LAYER = 21;    // 합성 면. 주 카메라에만 보인다(거울 등 다른 카메라에는 안 나온다)
@@ -146,7 +147,8 @@ export function createGhostBody({ detail = 1, layer = GHOST_LAYER } = {}) {
   const { bones, skeleton } = buildSkeleton(); inner.add(bones.hips);
   const shared = { uHair: { value: V(0, 0, 0) }, uCloth: { value: V(0, 0, 0) }, uClock: { value: 0 }, uStir: { value: 0 }, uFeet: { value: 0.92 }, uDim: { value: 0.42 }, uGlow: { value: new THREE.Color(0, 0, 0) }, uKey: { value: V(-0.35, 0.55, 0.75) }, uPeace: { value: 0 }, uFront: { value: -1 }, uJaw: { value: 0 }, uStride: { value: 0 }, uPixel: { value: new THREE.Vector2(0.0008, 1) }, uLeg: { value: Array.from({ length: 6 }, () => V(0, -5, 0)) } };
   const { mats, textures } = createMaterialsFor(shared, detail), geos = [], meshes = [];
-  const add = (geo, mat, order = 0) => { geos.push(geo); const m = new THREE.SkinnedMesh(geo, mat); m.bind(skeleton, new THREE.Matrix4()); m.frustumCulled = false; m.castShadow = false; m.receiveShadow = true; m.renderOrder = order; m.layers.set(layer); inner.add(m); meshes.push(m); return m; };
+  const CELLS = { [mats.head.name]: [0.0045, 0.0095], [mats.scalp.name]: [0.010, 0.018], [mats.skin.name]: [0.005, 0.010], [mats.cloth.name]: [0.014, 0.026] }, lod = createLod(meshes);
+  const add = (geo, mat, order = 0) => { geos.push(geo); const m = new THREE.SkinnedMesh(geo, mat); geos.push(...addLods(m, CELLS[mat.name])); m.bind(skeleton, new THREE.Matrix4()); m.frustumCulled = false; m.castShadow = false; m.receiveShadow = true; m.renderOrder = order; m.layers.set(layer); inner.add(m); meshes.push(m); return m; };
   inner.updateMatrixWorld(true); skeleton.calculateInverses();
   let figure = null, teeth = null, form = 'gown';
   const steps = [() => add(buildHead(detail), mats.head), () => { teeth = add(buildTeeth(), mats.teeth); add(buildLashes(detail), mats.lash); }, () => add(buildScalp(detail), mats.scalp), () => add(buildHair(detail), mats.hair, 1), () => add(buildGown(detail), mats.cloth),
@@ -214,7 +216,7 @@ export function createGhostBody({ detail = 1, layer = GHOST_LAYER } = {}) {
   function locate({ mesh, v }, out) { const a = calm > 0.5 && mesh.geometry.attributes.calmPos || mesh.geometry.attributes.position; return mesh.applyBoneTransform(v, out.fromBufferAttribute(a, v)); }
 
   const body = {
-    root, inner, bones, shared, ready, pose: place, setPeaceful, surface, locate, get peaceful() { return progress; }, get calm() { return calm; }, get current() { return pose; }, get built() { return !steps.length; }, finish() { while (next()); },
+    root, inner, bones, shared, ready, lod, pose: place, setPeaceful, surface, locate, get peaceful() { return progress; }, get calm() { return calm; }, get current() { return pose; }, get built() { return !steps.length; }, finish() { while (next()); },
     headPosition(out) { return bones.head.localToWorld(out.set(0, 0.07, 0.05)); },
     get form() { return form; }, setForm(f) { if (f !== form) setForm(f); },
     setGlow(color, k = 1) { base.set(color).multiplyScalar(k); light(); },
@@ -282,19 +284,19 @@ export function createGhostVeil(engine, body) {
     half = [0, 1].map(() => new THREE.WebGLRenderTarget(w >> 1, h >> 1, { type: THREE.HalfFloatType, depthBuffer: false }));
   }
 
-  const p4 = new THREE.Vector4(), right = V(0, 0, 0), up = V(0, 0, 0), mid = V(0, 0, 0), clear = new THREE.Color(), crop = new THREE.Matrix4();
+  const p4 = new THREE.Vector4(), rect = new THREE.Vector4(), right = V(0, 0, 0), up = V(0, 0, 0), mid = V(0, 0, 0), clear = new THREE.Color(), crop = new THREE.Matrix4();
   const size = { w: 0.60, y0: -0.10, y1: 1.86 };
   // 화면에서 몸이 차지하는 네모
   function rectOf() {
     right.setFromMatrixColumn(camera.matrixWorld, 0); up.set(0, 1, 0); let x0 = 9, x1 = -9, y0 = 9, y1 = -9;
     body.root.updateMatrixWorld(); mid.setFromMatrixPosition(body.root.matrixWorld);
     const yaw = body.root.rotation.y, sn = Math.sin(yaw), cs = Math.cos(yaw), far = 0.48 + 0.42*body.current.reach;
-    for (const s of [-1, 1]) for (const y of [size.y0, size.y1]) for (const f of [-1, 1]) {
-      const a = s*size.w, b = f*far; p4.set(mid.x + a*cs + b*sn, mid.y + y, mid.z - a*sn + b*cs, 1).applyMatrix4(camera.matrixWorldInverse).applyMatrix4(camera.projectionMatrix);
+    for (let n = 0; n < 8; n++) {
+      const a = n & 1 ? size.w : -size.w, b = n & 2 ? far : -far, y = n & 4 ? size.y1 : size.y0; p4.set(mid.x + a*cs + b*sn, mid.y + y, mid.z - a*sn + b*cs, 1).applyMatrix4(camera.matrixWorldInverse).applyMatrix4(camera.projectionMatrix);
       if (p4.w < 0.03) { x0 = y0 = -1; x1 = y1 = 1; continue; }
       x0 = Math.min(x0, p4.x/p4.w); x1 = Math.max(x1, p4.x/p4.w); y0 = Math.min(y0, p4.y/p4.w); y1 = Math.max(y1, p4.y/p4.w);
     }
-    return [Math.max(-1, x0), Math.max(-1, y0), Math.min(1, x1), Math.min(1, y1)];
+    return rect.set(Math.max(-1, x0), Math.max(-1, y0), Math.min(1, x1), Math.min(1, y1));
   }
 
   // 매 프레임, 위치와 자세가 정해진 뒤에 부른다. 아무것도 보이지 않으면 비용이 없다
@@ -303,14 +305,14 @@ export function createGhostVeil(engine, body) {
     mesh.visible = solid.visible = false; aura.group.visible = on; if (!on) return false;
     aura.sync(params.opacity, params.mist);
     camera.updateMatrixWorld(); mid.setFromMatrixPosition(body.root.matrixWorld);
-    const [x0, y0, x1, y1] = rectOf(); if (x1 - x0 < 0.002 || y1 - y0 < 0.002) return false;
+    const { x: x0, y: y0, z: x1, w: y1 } = rectOf(); if (x1 - x0 < 0.002 || y1 - y0 < 0.002) return false;
     p4.set(mid.x, 1.0, mid.z, 1).applyMatrix4(camera.matrixWorldInverse); if (p4.z > 0.9) return false; const dist = Math.max(0.15, -p4.z);
     if (level !== engine.quality || !main) allocate();
     const post = engine.postfx.target, pw = (post?.width || 1280)*(x1 - x0)*0.5, ph = (post?.height || 720)*(y1 - y0)*0.5, k = Math.min(level === 'high' ? 1.8 : 1.35, W/pw, H/ph), vw = clamp(Math.round(pw*k), 8, W), vh = clamp(Math.round(ph*k), 8, H);
     cam.matrixWorld.copy(camera.matrixWorld); cam.matrixWorldInverse.copy(camera.matrixWorldInverse); cam.near = camera.near; cam.far = camera.far;
     const sx = 2/(x1 - x0), sy = 2/(y1 - y0); crop.set(sx, 0, 0, -(x1 + x0)/(x1 - x0), 0, sy, 0, -(y1 + y0)/(y1 - y0), 0, 0, 1, 0, 0, 0, 0, 1);
     cam.projectionMatrix.multiplyMatrices(crop, camera.projectionMatrix); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
-    for (const o of scene.children) if (o.isLight && !o.layers.isEnabled(GHOST_LAYER)) o.layers.enable(GHOST_LAYER);
+    body.lod.pick(dist); for (const o of scene.children) if (o.isLight && !o.layers.isEnabled(GHOST_LAYER)) o.layers.enable(GHOST_LAYER);
     body.shared.uPixel.value.set(0.62/(camera.projectionMatrix.elements[5]*0.5*(post?.height || 720)*k), dist);
 
     const keep = { target: renderer.getRenderTarget(), bg: scene.background, auto: renderer.shadowMap.autoUpdate, alpha: renderer.getClearAlpha(), world: scene.matrixWorldAutoUpdate }; renderer.getClearColor(clear);
@@ -332,5 +334,12 @@ export function createGhostVeil(engine, body) {
     mesh.visible = true; solid.visible = params.opacity > 0.85 && params.glitch < 0.05; return true;
   }
 
-  return { params, render, mesh, uniforms: u, dispose() { free(); quad.dispose(); tri.dispose(); material.dispose(); solidMat.dispose(); blurMat.dispose(); mesh.removeFromParent(); solid.removeFromParent(); body.root.removeFromParent(); } };
+  // 로딩 화면에서 눈앞에 세워 한 번 그려 본다. 처음 나타날 때 그림판을 잡고 도형을 올리느라 멈추지 않는다
+  function warm() {
+    const at = body.root.position.clone(), o = params.opacity, form = body.form; camera.updateMatrixWorld(); mid.set(0, 0, -1).transformDirection(camera.matrixWorld); mid.y = 0; mid.normalize();
+    const to = mid.clone(); params.opacity = 0.5;
+    try { for (const [f, d] of [['figure', 1.5], ['gown', 5], ['gown', 2.6], ['gown', 1.3]]) { body.setForm(f); body.root.position.set(camera.position.x + to.x*d, 0, camera.position.z + to.z*d); render(0); } } finally { body.setForm(form); body.root.position.copy(at); params.opacity = o; mesh.visible = solid.visible = aura.group.visible = false; }
+  }
+
+  return { params, render, warm, mesh, uniforms: u, dispose() { free(); quad.dispose(); tri.dispose(); material.dispose(); solidMat.dispose(); blurMat.dispose(); mesh.removeFromParent(); solid.removeFromParent(); body.root.removeFromParent(); } };
 }

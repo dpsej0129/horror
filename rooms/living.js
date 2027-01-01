@@ -38,7 +38,7 @@ export function createRoom(ctx) {
           float w = texture2D(uNoise, vec2(q.z*0.85 + q.x*0.80, q.y*1.25 + q.x*0.3) + 0.61).g, fold = 1.0 - smoothstep(0.0, 0.075, abs(w - 0.5)), lift = smoothstep(0.02, 0.05, w - 0.5)*(1.0 - smoothstep(0.05, 0.11, w - 0.5));
           diffuseColor.rgb *= clamp(0.62 + 0.80*a, 0.55, 1.25)*clamp(0.70 + 0.62*b, 0.6, 1.25)*(0.86 + 0.28*c)*(1.0 - 0.11*fold)*(1.0 + 0.07*lift); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*vec3(0.70, 0.60, 0.47), smoothstep(0.50, 0.80, a*0.6 + b*0.4)*0.62); }`);
     };
-    m.customProgramCacheKey = () => 's2-worn'; return m;
+    m.customProgramCacheKey = () => 's2-worn'; m.userData.local = true; return m;
   };
   const sofa = sub('sofa'), sofaBacks = [sub('backTwo', sofa), sub('backThree', sofa)], sofaTone = []; // 5회차에는 천의 누런 기를 뺀다
   {
@@ -255,7 +255,7 @@ export function createRoom(ctx) {
     const r = g.createLinearGradient(0, 0, 0, h); r.addColorStop(0, '#8a6232'); r.addColorStop(0.35, '#e2b271'); r.addColorStop(0.68, '#ffe3ad'); r.addColorStop(1, '#c08c4c'); g.fillStyle = r; g.fillRect(0, 0, w, h);
     for (let x = 0; x < w; x += 4) { g.fillStyle = 'rgba(70,38,10,.20)'; g.fillRect(x, 0, 1.3, h); }
   });
-  const shadeMat = phys({ color: 0x8b7a5c, roughness: 0.9, side: THREE.DoubleSide, emissive: 0xffffff, emissiveMap: shadeTex, emissiveIntensity: 1 }); shadeMat.name = 'shade';
+  const shadeMat = phys({ color: 0x8b7a5c, roughness: 0.9, side: THREE.DoubleSide, emissive: 0xffffff, emissiveMap: shadeTex, emissiveIntensity: 1 }); shadeMat.name = 'shade'; shadeMat.userData.live = true;
   const shadeGroup = sub('shade', lamp); shadeGroup.position.y = 0.365;
   {
     const p = new Parts();
@@ -319,7 +319,7 @@ export function createRoom(ctx) {
 
   /* ---------------------------------------------------------------- 텔레비전 */
   const tv = sub('tv');
-  const screen = phys({ color: 0x0b0d0c, roughness: 0.09, envMapIntensity: 2.0, emissive: 0x8fb3c4, emissiveIntensity: 0 }); screen.name = 'screen';
+  const screen = phys({ color: 0x0b0d0c, roughness: 0.09, envMapIntensity: 2.0, emissive: 0x8fb3c4, emissiveIntensity: 0 }); screen.name = 'screen'; screen.userData.live = true;
   const TV = { x: 4.98, z: -5.20 };
   {
     const p = new Parts(), wood = tinted('woodDark', 1.7, 1.55, 1.45), W = 1.24, D = 0.46, H = 0.50; // 받침장
@@ -362,7 +362,7 @@ export function createRoom(ctx) {
       head.add(wire, new THREE.TorusGeometry(0.105, 0.0014, 4, 40), { p: [s*d*0.83, 0, 0], r: [0, Math.PI/2, 0] });
     }
     head.add(body, new THREE.TorusGeometry(R, 0.0055, 8, 56), { r: [0, Math.PI/2, 0], c: 0.9 }); const cap = lathe([[0.001, 0.010], [0.030, 0.006], [0.036, 0], [0.034, -0.004]], 24); cap.rotateZ(-Math.PI/2); head.add(body, cap, { p: [0.076, 0, 0], c: 0.85 });
-    const blade = phys({ color: 0x4a5a66, roughness: 0.35, transparent: true, opacity: 0.82, side: THREE.DoubleSide }); blade.name = 'blade';
+    const blade = phys({ color: 0x4a5a66, roughness: 0.35, transparent: true, opacity: 0.82, side: THREE.DoubleSide, forceSinglePass: true }); blade.name = 'blade';
     for (let k = 0; k < 3; k++) { const s = new THREE.Shape(); s.moveTo(0.02, -0.022); s.bezierCurveTo(0.07, -0.085, 0.140, -0.080, 0.150, -0.020); s.bezierCurveTo(0.152, 0.030, 0.100, 0.055, 0.02, 0.020); const g = new THREE.ShapeGeometry(s, 12); const P = g.attributes.position; for (let i = 0; i < P.count; i++) P.setZ(i, P.getY(i)*0.42); g.computeVertexNormals(); g.rotateZ(k/3*Math.PI*2 + 0.4); g.rotateY(Math.PI/2); head.add(blade, g); }
     head.add(body, lathe([[0.001, 0.02], [0.026, 0.016], [0.028, -0.02]], 18).rotateZ(-Math.PI/2), { c: 0.6 });
     const h = sub('head', fan); head.build(h); h.position.set(0.075, hub, 0); h.rotation.z = 0.10; fan.userData.head = h;

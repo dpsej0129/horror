@@ -143,15 +143,15 @@ export function createSystem(ctx, engine) {
 
   const emitSound = (id, p = pos, extra = {}) => events.emit('sound:play', { id, position: new THREE.Vector3(p.x, extra.y ?? 1.2, p.z), ...extra });
   const playerAt = () => P.position, flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-  const tall = []; // 시선을 가리는 키 큰 가구
+  const tall = [], leaves = [], tallOnly = [tall]; // 시선을 가리는 키 큰 가구, 길을 막는 문짝
   function lineClear(a, b) {
     if (!engine.lineOfSight(a, b)) return false;
     tall.length = 0; for (const r of engine.rooms.values()) for (const c of r.colliders) if (c.max.y > 1.35 && c.min.y < 1.2) tall.push(c);
-    v.copy(b).sub(a); const d = v.length(); if (d < 0.05) return true; v.divideScalar(d); return raycastBoxes(a, v, d - 0.35, [tall]) >= d - 0.35;
+    v.copy(b).sub(a); const d = v.length(); if (d < 0.05) return true; v.divideScalar(d); return raycastBoxes(a, v, d - 0.35, tallOnly) >= d - 0.35;
   }
 
   function setState(next, info = {}) {
-    if (!STATES.includes(next)) return; const prev = now.state; now.state = next; now.t = 0; plan = null; holdFor = 0; doorWait = null; stuck = 0;
+    if (!STATES.includes(next)) return; const prev = now.state; now.state = next; now.t = 0; sightWait = 0; plan = null; holdFor = 0; doorWait = null; stuck = 0;
     if (next === 'hidden') { now.wantOpacity = 0; now.suspicion = 0; now.rest = info.rest ?? (rule.hunt ? rand(...rule.rest) : 1e9); now.omen = 0; route = null; witnessed = null; }
     if (next === 'wander') { now.wantOpacity = 1; now.fade = 2.2; if (prev === 'hidden') now.stay = rule.stay || 40; waypoint = null; route = null; }
     if (next === 'suspect') { now.wantOpacity = 1; goal = info.goal ? { x: info.goal.x, z: info.goal.z } : { x: lastSeen.x, z: lastSeen.z }; route = null; emitSound('ghost_notice'); }
@@ -183,6 +183,7 @@ export function createSystem(ctx, engine) {
   }
 
   /* 이동. 길을 따라가다 닫힌 문을 만나면 멈춰 서서 연다. 도착하면 true */
+  let aim = 0, aimWait = 0, aimed = null, direct = false; // 길에서 지금 향하는 칸
   function travel(target, speed, dt, { stop = 0.15 } = {}) {
     const left = flat(pos, target); if (left <= stop) { now.speed = 0; return true; }
     if (!route || (repath -= dt) <= 0) {
@@ -202,19 +203,24 @@ export function createSystem(ctx, engine) {
     }
     doorWait = null;
     // 곧장 갈 수 있는 가장 먼 칸을 향한다
-    let aim = routeK; for (let k = Math.min(route.length - 1, routeK + 28); k > routeK; k -= 2) if (nav.straight(pos.x, pos.z, nav.X(route[k]), nav.Z(route[k]))) { aim = k; break; }
-    const last = aim >= route.length - 1 && nav.straight(pos.x, pos.z, target.x, target.z), tx = last ? target.x : nav.X(route[aim]), tz = last ? target.z : nav.Z(route[aim]), d = Math.hypot(tx - pos.x, tz - pos.z) || 1;
+    if (aimed !== route || (aimWait -= dt) <= 0) {
+      aimed = route; aimWait = 1/8; aim = routeK; for (let k = Math.min(route.length - 1, routeK + 28); k > routeK; k -= 2) if (nav.straight(pos.x, pos.z, nav.X(route[k]), nav.Z(route[k]))) { aim = k; break; }
+      direct = aim >= route.length - 1 && nav.straight(pos.x, pos.z, target.x, target.z);
+    } else if (aim < routeK) aim = routeK;
+    const last = direct && aim >= route.length - 1, tx = last ? target.x : nav.X(route[aim]), tz = last ? target.z : nav.Z(route[aim]), d = Math.hypot(tx - pos.x, tz - pos.z) || 1;
     now.wantYaw = Math.atan2(tx - pos.x, tz - pos.z); const turn = Math.abs(wrap(now.wantYaw - now.yaw)), want = speed*clamp(1.35 - turn*0.75, 0.15, 1); now.speed += (want - now.speed)*(1 - Math.exp(-dt*6));
     const step = Math.min(d, now.speed*dt), ox = pos.x, oz = pos.z; pos.x += (tx - pos.x)/d*step; pos.z += (tz - pos.z)/d*step;
-    resolveCircle(pos, RADIUS*0.8, engine.world.boxes(), shell.doors.filter((q) => q.angle > 0.05 || q.id === 'door_front' || (q.locked && !q.open)).map((q) => q.segment));
+    leaves.length = 0; for (const q of shell.doors) if (q.angle > 0.05 || q.id === 'door_front' || (q.locked && !q.open)) leaves.push(q.segment); resolveCircle(pos, RADIUS*0.8, engine.world.boxes(), leaves);
     const real = Math.hypot(pos.x - ox, pos.z - oz); if (step > 0.002 && real < step*0.25) { stuck += dt; repath = Math.min(repath, 0.1); } else stuck = Math.max(0, stuck - dt); if (aim >= route.length - 1 && d <= step + 0.02) { now.speed *= 0.6; return left < 0.45; }
     return false;
   }
 
-  /* 감각 */
+  /* 감각. 시야와 갈 방향은 매 프레임이 아니라 1초에 여덟 번만 다시 계산하고, 그 사이에는 지난 값을 쓴다 */
+  const THINK = 1/8; let sight = 0, sightWait = 0;
   const canHunt = () => rule.hunt && enabled && !staged && !state.uiOpen && !player.frozen;
-  function sees() {
-    if (P.hidden) return 0; const d = flat(pos, playerAt()); eye.set(pos.x, 1.5, pos.z);
+  function sees() { if (P.hidden) { sightWait = 0; return 0; } if (sightWait <= 0) { sightWait = THINK; sight = look(); } return sight; }
+  function look() {
+    const d = flat(pos, playerAt()); eye.set(pos.x, 1.5, pos.z);
     const alert = now.state === 'chase' || now.state === 'suspect', range = (rule.sight ?? 6)*(P.flashlight ? 1.15 : 0.9)*(P.crouching ? 0.62 : 1)*(now.state === 'chase' ? 1.7 : 1); if (d > range) return 0;
     const a = Math.abs(wrap(Math.atan2(P.position.x - pos.x, P.position.z - pos.z) - now.yaw)); if (a > (alert ? 1.55 : 1.02) && d > 0.95) return 0;
     if (!lineClear(eye, P.eye)) return 0; return clamp(1 - d/range, 0.12, 1);
@@ -382,7 +388,7 @@ export function createSystem(ctx, engine) {
     if ((sync -= dt) <= 0) { sync = 0.25; const before = nav.built; if (nav.refresh()) { route = null; if (!waypoints.length || nav.built !== before) findWaypoints(); } }
     const paused = (state.uiOpen && !staged?.always) || (player.frozen && !staged && now.state !== 'caught');
     if (!paused) {
-      now.clock += dt; now.t += dt; now.seenAgo += dt; now.uiAgo += dt;
+      sightWait -= dt; now.clock += dt; now.t += dt; now.seenAgo += dt; now.uiAgo += dt;
       if (staged) { if (staged.walkTo && !staged.leaving) { if (travel(staged.walkTo, staged.speed ?? 0.7, dt)) staged.walkTo = null; } else if (staged.follow) faceTo(playerAt()); if (staged.leaving && now.opacity <= 0.002) { const rest = staged.rest; staged = null; body.setPeaceful(0); now.state = 'hidden'; now.rest = rest ?? (rule.hunt ? Math.max(now.rest < 1e8 ? now.rest : 0, rand(...rule.rest)*0.6) : 1e9); } } else act[now.state]?.(dt);
       const step = dt/Math.max(0.01, now.fade); now.opacity = now.opacity < now.wantOpacity ? Math.min(now.wantOpacity, now.opacity + step) : Math.max(now.wantOpacity, now.opacity - step);
       now.yaw = wrap(now.yaw + clamp(wrap(now.wantYaw - now.yaw), -1, 1)*(1 - Math.exp(-dt*(now.state === 'chase' ? 9 : 4))));
@@ -394,5 +400,5 @@ export function createSystem(ctx, engine) {
     veil.render(dt);
   }
 
-  return { id: 'ghost', update, setLoop: reset, dispose: api.dispose };
+  return { id: 'ghost', update, setLoop: reset, async warm() { await body.ready; veil.warm(); }, dispose: api.dispose };
 }

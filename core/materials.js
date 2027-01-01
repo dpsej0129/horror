@@ -722,7 +722,7 @@ void surface(vec2 uv, vec2 m, inout Surf s){
   },
   glass: {
     desc: '더러운 유리창 (투명)', size: [1.2, 2.2], res: 0.5, alpha: true,
-    params: { transparent: true, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 2.5 },
+    params: { transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, envMapIntensity: 2.5 }, // 납작한 유리는 앞뒤를 따로 그릴 것이 없다
     glsl: /* glsl */`
 void surface(vec2 uv, vec2 m, inout Surf s){
   float film = fbm1(uv, ivec2(3, 5), 6, 1);
@@ -769,7 +769,12 @@ export function createMaterials(renderer, { textureSize = 1024, anisotropy = 4 }
     uniforms: { tA: { value: null }, tB: { value: null }, uSize: { value: new THREE.Vector2() }, uStrength: { value: 1 } },
   });
 
-  const baked = new Map();     // 이름 -> { def, mrt, normal }
+  const copyPass = new THREE.RawShaderMaterial({
+    glslVersion: THREE.GLSL3, vertexShader: VERT, depthTest: false, depthWrite: false, blending: THREE.NoBlending, uniforms: { tA: { value: null } },
+    fragmentShader: 'precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D tA; void main(){ o = texture(tA, vUv); }',
+  });
+
+  const baked = new Map();     // 이름 -> { def, map, orm, normal }
   const materials = new Map(); // 이름 -> Material
   const variants = [];
 
@@ -800,12 +805,12 @@ export function createMaterials(renderer, { textureSize = 1024, anisotropy = 4 }
 
   function bake(name) {
     const entry = baked.get(name);
-    const { def, mrt, normal } = entry;
+    const { def, map, orm, normal } = entry;
     const px = sizeOf(def), py = Math.min(maxSize, px*(def.tall || 1)); // tall: 세로로 긴 텍스처
-    if (mrt.width !== px || mrt.height !== py) { mrt.setSize(px, py); normal?.setSize(px, py); }
-    for (const t of [...mrt.textures, ...(normal ? [normal.texture] : [])]) {
-      t.anisotropy = Math.min(aniso, renderer.capabilities.getMaxAnisotropy());
-    }
+    if (map.width !== px || map.height !== py) { map.setSize(px, py); normal?.setSize(px, py); orm.setSize(px >> 1, py >> 1); }
+    for (const t of [map, orm, normal]) if (t) t.texture.anisotropy = Math.min(aniso, renderer.capabilities.getMaxAnisotropy());
+    // 색과 높이를 한 번에 그려 법선을 만든 뒤 색은 그대로, 거칠기는 절반 크기로 옮겨 담고 버린다. 거칠기는 천천히 변해 절반이어도 차이가 보이지 않는다
+    const mrt = new THREE.WebGLRenderTarget(px, py, { count: 2, depthBuffer: false }); mrt.textures[0].colorSpace = THREE.SRGBColorSpace;
     const pass = new THREE.RawShaderMaterial({
       glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader: LIB + def.glsl + MAIN,
       defines: def.alpha ? { ALPHA: 1 } : {},
@@ -821,21 +826,24 @@ export function createMaterials(renderer, { textureSize = 1024, anisotropy = 4 }
       normalPass.uniforms.uStrength.value = def.normal || 1;
       draw(normal, normalPass);
     }
+    copyPass.uniforms.tA.value = mrt.textures[0]; draw(map, copyPass);
+    copyPass.uniforms.tA.value = mrt.textures[1]; draw(orm, copyPass);
+    mrt.dispose();
   }
 
   function getTextures(name) {
     let entry = baked.get(name);
     if (entry) return entry;
     const def = DEFS[name], px = sizeOf(def), py = Math.min(maxSize, px*(def.tall || 1));
-    const mrt = new THREE.WebGLRenderTarget(px, py, { count: 2, depthBuffer: false });
-    setupTexture(mrt.textures[0], def, THREE.SRGBColorSpace);
-    setupTexture(mrt.textures[1], def, THREE.NoColorSpace);
+    const map = new THREE.WebGLRenderTarget(px, py, { depthBuffer: false }), orm = new THREE.WebGLRenderTarget(px >> 1, py >> 1, { depthBuffer: false });
+    setupTexture(map.texture, def, THREE.SRGBColorSpace);
+    setupTexture(orm.texture, def, THREE.NoColorSpace);
     let normal = null;
     if (!def.alpha) {
       normal = new THREE.WebGLRenderTarget(px, py, { depthBuffer: false });
       setupTexture(normal.texture, def, THREE.NoColorSpace);
     }
-    entry = { def, mrt, normal };
+    entry = { def, map, orm, normal };
     baked.set(name, entry);
     bake(name);
     return entry;
@@ -850,8 +858,7 @@ export function createMaterials(renderer, { textureSize = 1024, anisotropy = 4 }
       Object.assign(m, rest);
       return m;
     }
-    const { def, mrt, normal } = getTextures(name);
-    const [map, orm] = mrt.textures;
+    const { def, normal, ...made } = getTextures(name), map = made.map.texture, orm = made.orm.texture;
     const metallic = /s\.m\s*=/.test(def.glsl);
     return new THREE.MeshStandardMaterial({
       map, roughnessMap: orm, roughness: 1,
@@ -898,13 +905,13 @@ export function createMaterials(renderer, { textureSize = 1024, anisotropy = 4 }
     // 품질 변경, WebGL 컨텍스트 복구 때 엔진이 부른다. 재질 객체는 그대로 유지된다.
     rebake(opts = {}) {
       base = opts.textureSize ?? base; aniso = opts.anisotropy ?? aniso;
-      normalPass.needsUpdate = true;
+      normalPass.needsUpdate = copyPass.needsUpdate = true;
       for (const name of baked.keys()) bake(name);
     },
     dispose() {
       for (const m of [...materials.values(), ...variants]) m.dispose();
-      for (const { mrt, normal } of baked.values()) { mrt.dispose(); normal?.dispose(); }
-      normalPass.dispose(); tri.dispose(); noiseTexture?.dispose(); noiseTexture = null;
+      for (const { map, orm, normal } of baked.values()) { map.dispose(); orm.dispose(); normal?.dispose(); }
+      normalPass.dispose(); copyPass.dispose(); tri.dispose(); noiseTexture?.dispose(); noiseTexture = null;
       materials.clear(); baked.clear();
     },
   };

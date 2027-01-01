@@ -326,6 +326,10 @@ export function buildGown(detail) {
     if (i < nu && j < nv) { const q = j*(nu + 1) + i; idx.push(q, q + nu + 1, q + 1, q + 1, q + nu + 1, q + nu + 2); }
   }
   const g = geometry({ pos, nor, uv, idx }); g.setAttribute('edge', new THREE.BufferAttribute(new Float32Array(edge), 1));
+  g.userData.coarse = [[2, 2], [3, 4]].map(([cu, cv]) => { // 떨어져서 볼 때: 칸을 건너뛰되 목둘레와 밑단의 줄은 남긴다
+    const rowsAt = [0, 1, 2, 4, 6]; while (rowsAt[rowsAt.length - 1] < nv - 3) rowsAt.push(Math.min(nv - 2, rowsAt[rowsAt.length - 1] + cv)); rowsAt.push(nv); const out = [];
+    for (let r = 1; r < rowsAt.length; r++) for (let i = 0; i < nu; i += cu) { const a = rowsAt[r - 1]*(nu + 1) + i, b = rowsAt[r]*(nu + 1) + i; out.push(a, b, a + cu, a + cu, b, b + cu); } return out;
+  });
   return skinned(g, pos.length/3, (x, y) => {
     const w = [['neck', smooth(1.340, 1.370, y)*0.4], ['chest', smooth(1.12, 1.19, y)], ['spine', smooth(0.98, 1.06, y)*(1 - smooth(1.12, 1.19, y))]], arm = smooth(0.112, 0.152, Math.abs(x))*smooth(1.215, 1.28, y)*0.45; if (arm > 0) w.push([x > 0 ? 'armL' : 'armR', arm]);
     const low = 1 - smooth(0.98, 1.06, y); if (low <= 0) return w; // 치마는 두 다리를 부드럽게 따라간다
@@ -373,7 +377,7 @@ const SKULL = { c: [0, 0.036*HEAD + EYE_Y, -0.014*HEAD], r: [0.0700*HEAD, 0.0780
 function torso(x, y, z) { const ax = Math.abs(x); let d = ell(x, y, z, 0, 1.165, -0.006, 0.150, 0.205, 0.116); d = smin(d, cap(ax, y, z, 0.040, 1.318, -0.024, 0.140, 1.292, -0.020, 0.046, 0.050), 0.05); return smin(d, cap(x, y, z, 0, 1.30, -0.030, 0, 1.43, -0.020, 0.045, 0.040), 0.03); }
 
 export function buildHair(detail) {
-  const R = random(1010), SEG = [11, 16, 26][detail], A = { pos: [], nor: [], calm: [], calmN: [], uv: [], idx: [], far: [], off: [], offC: [] };
+  const R = random(1010), SEG = [11, 16, 26][detail], A = { pos: [], nor: [], calm: [], calmN: [], uv: [], idx: [], far: [], off: [], offC: [] }, coarse = [[], []]; // coarse: 떨어져서 볼 때의 삼각형 목록
   const [CX, CY, CZ] = SKULL.c, [RX, RY, RZ] = SKULL.r, tmp = V(0, 0, 0), R2 = random(77); let loose = 1; // loose: 가닥마다 이마를 덮는 정도가 달라 머리선이 가지런하지 않다
   // 두개골, 어깨, 얼굴 밖으로 밀어낸다
   const push = (p, gap, face = 1) => {
@@ -405,6 +409,7 @@ export function buildHair(detail) {
   function strand(wet, calm, o, dist0 = 0) {
     const base = A.pos.length/3, u0 = Math.floor(R()*4)*0.25; ribbon(wet, o, A.pos, A.nor, A.off); ribbon(calm, { ...o, taper: Math.max(o.taper, 0.20), roll: (o.roll || 0)*0.45 }, A.calm, A.calmN, A.offC); let len = dist0;
     for (let k = 0; k <= SEG; k++) { if (k) len += wet[k].distanceTo(wet[k - 1]); for (let c = 0; c <= o.cols; c++) { A.uv.push(o.fine ? u0 + 0.12 + 0.01*c : u0 + (c/o.cols)*0.25, o.fine ? (k/SEG)*0.3 : k/SEG); A.far.push(len); } if (k < SEG) for (let c = 0; c < o.cols; c++) { const a = base + k*(o.cols + 1) + c, n = o.cols + 1; A.idx.push(a, a + n, a + 1, a + 1, a + n, a + n + 1); } }
+    coarse.forEach((out, l) => { const n = o.cols + 1, step = l + 2, w = l ? o.cols : 1; for (let k = 0; k < SEG; k += step) { const d = (Math.min(SEG, k + step) - k)*n; for (let c = 0; c < o.cols; c += w) { const a = base + k*n + c; out.push(a, a + d, a + w, a + w, a + d, a + d + w); } } });
   }
   const on = (a, x) => { const c = Math.sqrt(Math.max(0, 1 - x*x)); return V(x, Math.sin(a)*c, Math.cos(a)*c); }; // a: 이마(0.6)에서 정수리(1.6)를 지나 목덜미(3.6)까지
 
@@ -443,7 +448,7 @@ export function buildHair(detail) {
     }
     strand(wet, calm, { width: j < NF*0.25 ? 0.0013 : 0.0005 + R()*0.0004, cols: 1, taper: 0.35, fine: true }, 0.02);
   }
-  const g = geometry({ pos: A.pos, nor: A.nor, uv: A.uv, idx: A.idx }); g.setAttribute('calmPos', new THREE.BufferAttribute(new Float32Array(A.calm), 3)); g.setAttribute('calmNor', new THREE.BufferAttribute(new Float32Array(A.calmN), 3)); g.setAttribute('off', new THREE.BufferAttribute(new Float32Array(A.off), 3)); g.setAttribute('calmOff', new THREE.BufferAttribute(new Float32Array(A.offC), 3));
+  const g = geometry({ pos: A.pos, nor: A.nor, uv: A.uv, idx: A.idx }); g.userData.coarse = coarse; g.setAttribute('calmPos', new THREE.BufferAttribute(new Float32Array(A.calm), 3)); g.setAttribute('calmNor', new THREE.BufferAttribute(new Float32Array(A.calmN), 3)); g.setAttribute('off', new THREE.BufferAttribute(new Float32Array(A.off), 3)); g.setAttribute('calmOff', new THREE.BufferAttribute(new Float32Array(A.offC), 3));
   return skinned(g, A.pos.length/3, (x, y) => { const h = smooth(1.325, 1.435, y), n = (1 - h)*smooth(1.27, 1.38, y)*0.5; return [['head', h + (1 - h - n)*0.10], ['neck', n], ['chest', (1 - h - n)*0.90]]; }, (x, y, z, v) => Math.pow(clamp((A.far[v] - 0.09)/0.42), 1.4));
 }
 

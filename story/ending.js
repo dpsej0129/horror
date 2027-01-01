@@ -77,6 +77,7 @@ export function createSystem(ctx, engine) {
   async function begin() {
     const n = ++run; walking = false; K.parts.hud?.clear(); if (flag() === 'done' || !['testimony', 'apology', 'exit'].includes(flag())) state.flags.story_ending = 'testimony';
     await K.fade(1, K.dark ? 0.01 : 1.1); if (!alive(n)) return;
+    dawn(true); await engine?.warm?.(); if (!alive(n)) return; // 새벽빛과 열린 현관을 화면이 검은 동안 준비한다
     engine?.shell?.doors?.forEach((d) => engine.shell.setDoor(d.id, false)); engine?.player?.leavePose?.(); engine?.player?.teleport?.(STAND.x, STAND.z, STAND.yaw); dawn(false); K.parts.hud?.refresh(true);
     await K.wait(0.6); if (!alive(n)) return;
     if (flag() === 'exit') { openDoor(); await K.fade(0, 1.8); walking = true; K.resumeLook(); K.parts.hud?.say(ENDING.exitHint); return; }
@@ -104,7 +105,7 @@ export function createSystem(ctx, engine) {
 
   /* 1. 거짓 증언 세 항목 바로잡기. 순서는 자유롭고, 틀리면 이유를 알려 준 뒤 그대로 다시 고른다. */
   function testimony() {
-    form ??= K.layer('s5-state', { id: 'testimony', label: '진술서 바로잡기', esc: () => K.parts.menu?.pause() });
+    form ??= K.layer('s5-state', { id: 'testimony', live: true, label: '진술서 바로잡기', esc: () => K.parts.menu?.pause() });
     return new Promise((done) => {
       const sheet = el('div', 'form'), lines = el('div', 'lines'), ask = el('div', 'ask', null, { 'aria-live': 'polite' }), fixed = new Set(), rows = {}; sheet.append(el('h2', '', '진술서'), el('p', 'by', `진술인: ${WITNESS}`), lines, ask); form.node.replaceChildren(sheet);
       TESTIMONY.forEach((t) => { const b = K.button('', () => choose(t), 'part'); b.append(el('i', '', t.label), el('span', '', t.original), el('small', '', '고친다')); rows[t.id] = b; lines.append(b); });
@@ -130,7 +131,7 @@ export function createSystem(ctx, engine) {
     try { ghost()?.showSeoyeon?.({ position: GHOST, lookAt: [STAND.x, 1.5, STAND.z] }); } catch (err) { console.warn('[ending]', err); }
     engine?.player?.teleport?.(STAND.x, STAND.z, STAND.yaw, -0.20); K.sound('seoyeon_appear'); // 대사가 얼굴을 가리지 않게 시선을 조금 내린다
     await K.parts.hud?.say(ENDING.appear, { delay: 0.8 }); if (!alive(n)) return;
-    talk ??= K.layer('s5-talk', { id: 'apology', label: '서연과의 대화', esc: () => K.parts.menu?.pause() }); let quiet = 0;
+    talk ??= K.layer('s5-talk', { id: 'apology', live: true, label: '서연과의 대화', esc: () => K.parts.menu?.pause() }); let quiet = 0;
     const box = el('div', 'box'), line = el('p', 'line', '', { 'aria-live': 'polite' }), nudge = el('p', 'nudge', '', { 'aria-live': 'polite' }), opts = el('div', 'opts off'), who = el('p', 'who', SEOYEON); box.append(who, line, nudge, opts); talk.node.replaceChildren(box); talk.open();
     const speak = async (text, name = SEOYEON) => { line.style.opacity = 0; await K.wait(0.35); who.textContent = name; line.textContent = text; line.style.opacity = 1; if (name === SEOYEON) K.sound('voice_seoyeon'); };
     // 메뉴를 열어 둔 동안에는 대사를 넘기지 않는다
@@ -153,7 +154,7 @@ export function createSystem(ctx, engine) {
   async function finish() {
     const n = ++run; walking = false; state.flags.story_ending = 'done'; K.sound('ending_music'); K.parts.hud?.clear(); if (engine?.player) engine.player.frozen = true;
     await K.fade(1, 2.2, '#f0d6a4'); if (!alive(n)) return;
-    end ??= K.layer('s5-end', { id: 'credits', label: '엔딩', esc: () => skip() }); const ep = el('p', 'ep', '', { 'aria-live': 'polite' }), btn = K.button('건너뛰기', () => skip(), 'btn'); clock = clockFace(610); end.node.replaceChildren(clock, ep, btn); end.open(btn); K.fade(0, 0.05);
+    end ??= K.layer('s5-end', { id: 'credits', live: true, label: '엔딩', esc: () => skip() }); const ep = el('p', 'ep', '', { 'aria-live': 'polite' }), btn = K.button('건너뛰기', () => skip(), 'btn'); clock = clockFace(610); end.node.replaceChildren(clock, ep, btn); end.open(btn); K.fade(0, 0.05);
     for (const [k, t] of ENDING.epilogue.entries()) { ep.textContent = t; ep.classList.add('on'); if (k === ENDING.epilogue.length - 1) tick(n); await K.wait(readTime(t) + 1.2); if (!alive(n)) return; ep.classList.remove('on'); await K.wait(1.0); if (!alive(n)) return; }
     roll(n, btn);
   }

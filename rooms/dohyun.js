@@ -35,7 +35,7 @@ export function createRoom(ctx) {
     b.add(rbox(0.016, 0.095, W, 0.003), 'wood', { at: [WALL + 0.008, 0.0475, (z0 + z1)/2] }); b.add(rbox(0.024, 0.012, W, 0.003), 'wood', { at: [WALL + 0.012, 0.098, (z0 + z1)/2] });
     for (const [t, h, y] of [[0.050, 0.022, 2.389], [0.036, 0.022, 2.368], [0.020, 0.026, 2.345]]) b.add(rbox(t, h, W, 0.004), 'woodDeep', { at: [WALL + t/2, y, (z0 + z1)/2] });
     // 들떠서 늘어진 벽지 조각과 오래된 테이프 자국
-    kit.ownMaterial('flap', { roughness: 0.95, side: THREE.DoubleSide }, { stain: 0.5 }); kit.ownMaterial('old', { color: 0xffffff, transparent: true, opacity: 0.70, roughness: 0.6, side: THREE.DoubleSide, depthWrite: false });
+    kit.ownMaterial('flap', { roughness: 0.95, side: THREE.DoubleSide }, { stain: 0.5 }); kit.ownMaterial('old', { color: 0xffffff, transparent: true, opacity: 0.70, roughness: 0.6, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false });
     // 천장 가까이에서 세모꼴로 벗겨진 벽지. 양쪽 가장자리가 희게 말려 있다
     const peel = (flip) => kit.canvasTexture(256, 256, (g, W, H) => {
       g.clearRect(0, 0, W, H); if (flip) { g.translate(W, 0); g.scale(-1, 1); }
@@ -115,7 +115,7 @@ export function createRoom(ctx) {
     const s1 = lay({ w: 0.98, h: 1.20, c: [0.06, -10.80], yaw: 0.16, sd: 3, mound: 0.085, sq: 0.80, f: 2.6 }), h1 = heightOf(s1);
     const s2 = lay({ w: 0.92, h: 0.80, c: [-0.20, -10.62], yaw: 0.55, sd: 21, mound: 0.15, sq: 0.62, f: 2.4, under: h1, lift: 0.06, gap: 0.016 }), h2 = heightOf(s2, h1);
     const s3 = lay({ w: 1.12, h: 1.40, c: [0.34, -10.76], yaw: -0.10, sd: 11, mound: 0.080, sq: 0.84, f: 2.2, under: h2, lift: 0.10, out: 0.020, gap: 0.022 });
-    const K = detail ? 5 : 3, cr = kit.crumple(11, { amp: 0.040, yaw: 0.95, f: 1.15, shade: 0.45 }); b.add(kit.clothGeometry(s1, { k: K, ...cr }), 'sheet', { color: 0xc0b9a8 }); b.add(kit.clothGeometry(s2, { k: K, ...cr }), 'sheet', { color: 0xb2ab9d }); b.add(kit.clothGeometry(s3, { k: K, ...cr }), 'cloth', { color: 0x9b8d82 });
+    const K = detail > 1 ? 5 : detail ? 4 : 3, cr = kit.crumple(11, { amp: 0.040, yaw: 0.95, f: 1.15, shade: 0.45 }); b.add(kit.clothGeometry(s1, { k: K, ...cr }), 'sheet', { color: 0xc0b9a8 }); b.add(kit.clothGeometry(s2, { k: K, ...cr }), 'sheet', { color: 0xb2ab9d }); b.add(kit.clothGeometry(s3, { k: K, ...cr }), 'cloth', { color: 0x9b8d82 });
     put(b, 'bed'); colliders.push(box([x0, 0, z0], [x1, 0.70, z1]));
   }
 
@@ -172,7 +172,7 @@ page(-0.38, -13.16, 1.2, 1); page(-0.20, -13.24, 1.9, 5); page(-0.06, -13.12, 1.
     const strip = (x, z, w, d, seedNo, side) => o.add(kit.facing(kit.surface(w > d ? 18 : 4, d > w ? 18 : 4, (u, v) => { const t = w > d ? u : v, e = 0.012*util.ridge3(t*7, seedNo, 2), k = side[0] ? (side[0] > 0 ? u : 1 - u) : (side[1] > 0 ? v : 1 - v); return [x + (u - 0.5)*w + side[0]*e*k, 0.0062 + 0.0014*noise3(u*4, v*4, seedNo), z + (v - 0.5)*d + side[1]*e*k]; }), 0, 1, 0), 'paper', { color: 0xaaa392 });
     const IW = W/2 - F, ID = D/2 - F; strip(-IW + 0.022, 0, 0.044, ID*2, 3, [1, 0]); strip(0, ID - 0.020, IW*2, 0.040, 5, [0, -1]); strip(IW - 0.022, ID*0.55, 0.044, ID*0.86, 7, [-1, 0]); strip(IW*0.50, -ID + 0.021, IW*0.80, 0.042, 9, [0, 1]); strip(IW - 0.022, -ID*0.66, 0.044, ID*0.55, 11, [-1, 0]); strip(-IW*0.62, -ID + 0.020, IW*0.55, 0.040, 13, [0, 1]);
     // 유리 조각
-    kit.ownMaterial('shard', { color: 0x9fb0b2, roughness: 0.08, metalness: 0.0, transparent: true, opacity: 0.15, side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 3.0 }); kit.ownMaterial('edge', { color: 0xb4c4c4, roughness: 0.25, side: THREE.DoubleSide });
+    kit.ownMaterial('shard', { color: 0x9fb0b2, roughness: 0.08, metalness: 0.0, transparent: true, opacity: 0.15, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false, envMapIntensity: 3.0 }); kit.ownMaterial('edge', { color: 0xb4c4c4, roughness: 0.25, side: THREE.DoubleSide });
     const shard = (bb, x, y, z, r, tilt) => { const n = 3 + Math.floor(rnd()*3), a0 = rnd()*6.28, P = []; for (let k = 0; k < n; k++) { const a = a0 + (k + rnd.in(-0.3, 0.3))/n*6.283, q = r*rnd.in(0.45, 1.15); P.push([Math.cos(a)*q, Math.sin(a)*q]); }
       const pos = [], idx = []; for (const h of [0, 0.0019]) for (const [px, pz] of P) pos.push(px, h, pz); for (let k = 1; k < n - 1; k++) { idx.push(0, k + 1, k); idx.push(n, n + k, n + k + 1); } const top = kit.geometry(pos, null, null, idx); top.computeVertexNormals(); const e = []; const ei = []; for (let k = 0; k < n; k++) { const A = P[k], B = P[(k + 1) % n], q = e.length/3; e.push(A[0], 0, A[1], B[0], 0, B[1], B[0], 0.0019, B[1], A[0], 0.0019, A[1]); ei.push(q, q + 1, q + 2, q, q + 2, q + 3); } const edge = kit.geometry(e, null, null, ei); edge.computeVertexNormals();
       const pl = { at: [x, y, z], rot: [tilt*rnd.in(-1, 1), rnd()*6, tilt*rnd.in(-1, 1)] }; bb.add(top, 'shard', pl); bb.add(edge, 'edge', pl); };
@@ -197,11 +197,12 @@ page(-0.38, -13.16, 1.2, 1); page(-0.20, -13.24, 1.9, 5); page(-0.06, -13.12, 1.
     const X = 2.622, zA = -12.130, zB = -13.070, b = kit.batch(), YELLOW = 0x7d7403;
     const strip = (bb, y0, y1, x, w, sag, tw, a = zA, c = zB) => bb.add(kit.facing(kit.surface(detail ? 48 : 20, 4, (u, v) => { const t = u, q = (v - 0.5)*w, k = tw*Math.sin(t*3.0 + y0*5) + 0.05*noise3(t*7, y0*3, 2), wr = 0.0035*util.ridge3(t*9 + v*2.0, v*1.5, y0*7); return [x + Math.sin(k)*q + wr + 0.004*Math.sin(t*6.28 + y0), y0 + (y1 - y0)*t - sag*4*t*(1 - t) - Math.cos(k)*q, a + (c - a)*t]; }), 1, 0, 0), 'tapeY', { color: YELLOW });
     strip(b, 1.510, 1.575, X, 0.050, 0.010, 0.22); strip(b, 1.365, 1.175, X + 0.006, 0.048, 0.006, 0.30); strip(b, 0.950, 1.075, X + 0.002, 0.048, 0.008, 0.25);
-    tape.add(b.build({ name: 'tape' })); only.push([tape, [1]]);
+    { const o = b.build({ name: 'tape' }); o.userData.spill = ['hall']; tape.add(o); } // 문 바깥쪽에 붙어 있어 복도에서도 보인다
+    only.push([tape, [1]]);
     // 2회차부터: 뜯겨서 문틀에 매달린 조각
     const t2 = kit.batch(), hang = (z, y, l, s, sd) => t2.add(kit.facing(kit.surface(4, detail ? 26 : 12, (u, v) => { const q = (u - 0.5)*0.048, k = 0.9*noise3(v*2.4, sd, 1) + v*0.9*s; return [X + 0.004 + Math.sin(k)*q + 0.020*v*Math.sin(v*5 + sd), y - v*l + (u - 0.5)*0.03*v, z + s*0.045*(1 - v)**2 + Math.cos(k)*q + 0.02*noise3(v*3, sd, 5)]; }), 1, 0, 0), 'tapeY', { color: YELLOW });
     hang(zA, 1.535, 0.62, -1, 2); hang(zB, 1.60, 0.40, 1, 6); hang(zB, 1.10, 0.52, 1, 11); t2.add(kit.heap({ w: 0.05, h: 0.85, at: [2.86, 0.012, -13.02], yaw: 0.9, squeeze: 0.7, mound: 0.02, n: 10, seedNo: 8 }), 'tapeY', { color: YELLOW });
-    put(t2, 'tape_torn', [2, 3, 4, 5]);
+    put(t2, 'tape_torn', [2, 3, 4, 5]).userData.spill = ['hall'];
   }
   const block = box([2.50, 0, -13.05], [2.66, 0.45, -12.15]); // 무릎 높이까지만: 더 높으면 엔진이 눈앞의 벽으로 보고 손전등을 줄인다
 
