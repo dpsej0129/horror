@@ -209,9 +209,18 @@ export function createKit(ctx, { seed = 1, beyond = '' } = {}) {
   const BUMP = /* glsl */`{ vec3 kx = dFdx(-vViewPosition), ky = dFdy(-vViewPosition), r1 = cross(ky, normal), r2 = cross(normal, kx); float dt = dot(kx, r1);
     vec3 gr = sign(dt)*(clamp(dFdx(kH), -0.004, 0.004)*r1 + clamp(dFdy(kH), -0.004, 0.004)*r2); normal = normalize(abs(dt)*normal - gr); }`;
 
+  // 셰이더에 박힌 숫자를 uniform 으로 옮겨, 숫자만 다른 재질이 같은 셰이더를 함께 쓰게 한다. 컴파일할 셰이더가 줄어 로딩과 첫 진입이 빨라진다
+  const LIFT = 96; // vec4 24개까지. 더 길면 어차피 하나뿐인 무늬이므로 그대로 둔다
+  function lift(parts) {
+    const values = [], out = parts.map((code) => code.replace(/(?<![\w.])\d+\.\d+(?![\w.])/g, (t) => { const i = values.push(Number(t)) - 1; return `kN[${i >> 2}].${'xyzw'[i & 3]}`; }));
+    if (!values.length || values.length > LIFT || parts.some((c) => /\bconst\b/.test(c))) return { parts, count: 0 };
+    while (values.length & 3) values.push(0); return { parts: out, count: values.length/4, uniform: { value: Array.from({ length: values.length/4 }, (_, i) => new THREE.Vector4(...values.slice(i*4, i*4 + 4))) } };
+  }
+
   // 셰이더에 색(color), 거칠기(rough), 금속(metal), 법선(normal), 발광(emissive) 조각을 끼운다.
   // 색 조각에서 쓸 수 있는 값: kp(위치), kn(법선), ku(면 좌표 m), k1~k4(노이즈), uAge, uClock, kH(높이, m)
   function patch(material, { head = '', color = '', rough = '', metal = '', normal = '', emissive = '', bump = true, uniforms = {}, vhead = '', vbody = '' }) {
+    const plain = lift([color, rough, metal, normal, emissive]); [color, rough, metal, normal, emissive] = plain.parts; if (plain.count) { head = `uniform vec4 kN[${plain.count}];\n${head}`; uniforms = { ...uniforms, kN: plain.uniform }; }
     const body = /* glsl */`
       vec3 kp = vKP, kn = normalize(vKN), ka = abs(kn); float kH = 0.0;
       vec2 ku = ka.y > 0.62 ? kp.xz : (ka.x > ka.z ? kp.zy : kp.xy);
