@@ -69,6 +69,11 @@ class LightPool {
     this.dirty = true;
   }
 
+  /** 작은 빛이 화면에 닿는지 볼 카메라 */
+  look(camera) { (this.sight ??= new THREE.Frustum()).setFromProjectionMatrix(VIEW.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); }
+  sees(s) { return !this.sight || this.sight.intersectsSphere(BALL.set(s.pos, s.light.distance || 12)); }
+  near(s, eye) { return s.pos.distanceTo(eye) < (s.light.distance || 12) + 1; }
+
   add(light, room) {
     if (!light.isPointLight && !light.isSpotLight) { console.warn(`[engine] ${room}: PointLight/SpotLight 만 지원합니다 (${light.type} 은 꺼짐)`); light.visible = false; return; }
     if (this.sources.some((s) => s.light === light)) return;
@@ -136,12 +141,16 @@ class LightPool {
       if (!s.light.visible || !(s.light.intensity > 0.001) || HOUSE.rooms[s.room] && !visible.has(s.room)) continue;
       let on = true; for (let p = s.light.parent; on && p; p = p.parent) on = p.visible;
       if (!on) continue;
-      s.on = true; s.kind = B.kind(s); s.light.userData.baked = !!s.kind; if ((s.kind === 'baked' || s.kind && !casting) && s.room !== room) continue; // 번들거림은 그림자가 없어 벽을 넘으므로 지금 있는 방의 것만
+      s.on = true; s.kind = B.kind(s); s.light.userData.baked = !!s.kind; if ((s.kind === 'baked' || s.kind && !casting) && s.room !== room && !(s.light.userData.sheen && this.near(s, eye) && this.sees(s))) continue; // 번들거림은 지금 있는 방의 것만. 문 너머로 보이는 마루의 비침(sheen)은 예외이고, 셰이더가 그 방의 면에만 그린다
       s.score = s.pos.distanceTo(eye) - (s.light.distance || 12)*0.6 - (s.room === room ? 3 : 0) - (s.slot ? 0.8 : 0) - Math.min(3, s.light.intensity*0.3);
       if (s.light.isSpotLight) continue; // 구운 조명과 함께 쓰는 집중광 자리는 없다
       // 그림자 자리가 없으면(모바일) 주광원도 번들거림만 맡는다. 확산광과 벽의 그림자는 구운 가림 값이 모두 낸다
       if (casting && (s.kind === 'main' || !s.kind && s.light.castShadow)) { if (s.kind) s.score -= s.room === room ? 3 : openLinked(s.room, room) ? 0 : 4.5; big.push(s); } // 열린 문 너머의 빛은 구운 자료에 없으므로 먼저, 그다음은 지금 있는 방의 주광원
-      else { s.score -= !s.kind ? 100 + 8*Math.min(3, s.light.intensity) : s.light.userData.sheen ?? 0; small.push(s); } // sheen: 마루에 비치는 번들거림이 중요한 조명
+      else {
+        // 굽지 않은 작은 빛은 가까이 있을 때만 자리를 먼저 얻는다. 멀면 확산광만 셰이더에서 더하고(R.extra), 자리는 지금 있는 방의 번들거림에 남긴다. 화면에 닿지 않으면 뺀다
+        if (!s.kind) { if (this.near(s, eye)) s.score -= 100 + 8*Math.min(3, s.light.intensity); else if (!this.sees(s)) continue; }
+        s.score -= s.light.userData.sheen ?? 0; small.push(s); // sheen: 번들거림이 중요한 조명
+      }
     }
     this.seat(big, true, snap, dt); this.seat(small, false, snap, dt);
     for (const slot of this.slots) {
@@ -161,7 +170,7 @@ class LightPool {
       if (slot.kind !== 'point') continue; const s = slot.source, told = s && Object.assign(R.told[n] ??= {}, { key: s.key, room: s.room, baked: !!s.kind }); n++;
       if (slot.shadow) R.shadow.push(told); else R.point ??= told;
     }
-    for (const s of small) if (!s.kind && !s.slot && s.light.intensity > 0.1) { R.extra = s; break; }
+    for (const s of small) { const part = s.slot ? s.slot.fade : 0; if (!s.kind && part < 1 && s.light.intensity > 0.1) { R.extra = s; R.left = 1 - part; break; } } // 자리를 넘기는 동안에는 모자란 만큼만 더한다
     B.update(this.byKey, R, openLinked);
   }
 
@@ -177,7 +186,7 @@ class LightPool {
     }
   }
 }
-const byScore = (a, b) => a.score - b.score;
+const byScore = (a, b) => a.score - b.score, BALL = new THREE.Sphere(), VIEW = new THREE.Matrix4();
 
 // 문짝 없이 이어진 방들. 구울 때 서로의 빛이 함께 들어간다
 const OPEN_ROOMS = new Set(HOUSE.openings.filter((o) => o.kind !== 'door').flatMap((o) => o.rooms));
@@ -600,7 +609,7 @@ export async function createEngine({
     settle();
     // 집 안의 행렬은 여기서 한 번만 계산한다. 거울과 귀신을 그릴 때 다시 하지 않는다
     scene.updateMatrixWorld(); watchMerged();
-    pool.update(camera.position, state.player.room, visible, dt); for (const slot of pool.slots) slot.light.updateMatrixWorld();
+    pool.look(camera); pool.update(camera.position, state.player.room, visible, dt); for (const slot of pool.slots) slot.light.updateMatrixWorld();
     dust.update(time, camera, height*0.5*governor.scale);
     if (lowShadow && (odd = !odd)) player.beam.shadow.needsUpdate = true; // 그림자를 낮춘 단계에서는 손전등 그림자를 두 프레임에 한 번 그린다
     postfx.params.brightness = state.settings.brightness;

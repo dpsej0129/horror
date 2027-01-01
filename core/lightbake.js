@@ -122,8 +122,9 @@ function install(at0) {
   // 그림자 없는 첫 자리는 손전등이 되튄 빛(core/player.js 의 bounce)이라 늘 온전하다
   const call = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );', cull = '\n#if defined( HOME_BAKED ) && ! defined( PHYSICAL )\ndirectLight.visible = directLight.visible && dot( geometryNormal, directLight.direction ) > 0.0;\n#endif\n';
   const lit = (code) => `\n#ifdef HOME_BAKED\nif ( directLight.visible ) { ${code} }\n#else\n${call}\n#endif\n`, share = 'UNROLLED_LOOP_INDEX < NUM_POINT_LIGHT_SHADOWS ? ( UNROLLED_LOOP_INDEX == 0 ? hbShare.x : hbShare.y ) : UNROLLED_LOOP_INDEX == NUM_POINT_LIGHT_SHADOWS ? 1.0 : hbShare.z';
-  const body = (from, to, info, code) => { const c = C.lights_fragment_begin, i = c.indexOf(from), j = to ? c.indexOf(to, i) : c.length, part = c.slice(i, j); if (i < 0 || j < 0 || !part.includes(info) || !part.includes(call)) throw new Error('lightbake: lights_fragment_begin 에서 고칠 자리를 찾지 못했습니다'); C.lights_fragment_begin = c.slice(0, i) + part.replace(info, info + cull).replace(call, lit(code)) + c.slice(j); };
-  body('#if ( NUM_POINT_LIGHTS > 0 )', '#if ( NUM_SPOT_LIGHTS > 0 )', 'getPointLightInfo( pointLight, geometryPosition, directLight );', `vec3 hbBefore = reflectedLight.directDiffuse; ${call} reflectedLight.directDiffuse = mix( hbBefore, reflectedLight.directDiffuse, ${share} );`);
+  const near = '\n#ifdef HOME_BAKED\ndirectLight.visible = directLight.visible && ( UNROLLED_LOOP_INDEX <= NUM_POINT_LIGHT_SHADOWS || hbHi.w > 0.5 );\n#endif\n'; // 마지막 자리는 정해진 방에서만
+  const body = (from, to, info, code, more = '') => { const c = C.lights_fragment_begin, i = c.indexOf(from), j = to ? c.indexOf(to, i) : c.length, part = c.slice(i, j); if (i < 0 || j < 0 || !part.includes(info) || !part.includes(call)) throw new Error('lightbake: lights_fragment_begin 에서 고칠 자리를 찾지 못했습니다'); C.lights_fragment_begin = c.slice(0, i) + part.replace(info, info + more + cull).replace(call, lit(code)) + c.slice(j); };
+  body('#if ( NUM_POINT_LIGHTS > 0 )', '#if ( NUM_SPOT_LIGHTS > 0 )', 'getPointLightInfo( pointLight, geometryPosition, directLight );', `vec3 hbBefore = reflectedLight.directDiffuse; ${call} reflectedLight.directDiffuse = mix( hbBefore, reflectedLight.directDiffuse, ${share} );`, near);
   body('#if ( NUM_SPOT_LIGHTS > 0 )', '#if ( NUM_SUN_LIGHTS > 0 )', 'getSpotLightInfo( spotLight, geometryPosition, directLight );', call);
   // 면을 모서리 끝에서 비스듬히 보면 요철 계산이 0 벡터를 정규화해 법선이 깨질 수 있다. 그대로 두면 구운 빛이 무한대가 되어 하얀 점이 반짝인다
   if (!C.normal_fragment_begin.includes('vec3 nonPerturbedNormal')) throw new Error('lightbake: 법선 조각에서 원래 법선을 찾지 못했습니다');
@@ -206,11 +207,12 @@ export async function createBakedLight(renderer, data) {
         if (l) { const v = (l.visible ? l.intensity : 0)*real; A[o + 4] = l.color.r*v; A[o + 5] = l.color.g*v; A[o + 6] = l.color.b*v; A[o + 7] = l.decay; A[o + 8] = m.pos.x; A[o + 9] = m.pos.y; A[o + 10] = m.pos.z; A[o + 11] = l.distance; } else A[o + 4] = A[o + 5] = A[o + 6] = 0;
         // 실시간 그림자 조명의 확산광 몫: 자기 방은 REAL, 문 없이 이어진 방은 이미 구웠으니 0, 문 너머는 온전히
         for (let j = 0; j < 2; j++) { const s = slots.shadow[j]; A[o + (j ? 15 : 3)] = !s || !s.baked ? 1 : s.key === r.main ? part : linked(s.room, r.home) ? 0 : 1; }
+        A[o + 19] = !slots.point?.baked || linked(slots.point.room, r.home) ? 1 : 0; // 그림자 없는 자리의 번들거림은 그 조명이 있는 방의 면에만 그린다. 벽을 넘지 않는다
       });
       if (values.some((v, i) => v !== last[i])) U.uHbRoom.value.needsUpdate = true;
       U.uHbGrid.value[3] = slots.point?.baked ? 0 : 1;
       // 실시간 자리는 하나뿐인데 동적 조명이 더 있을 때(옷장 속, 엔딩의 새벽빛) 확산광만 셰이더에서 더한다. 없으면 계산도 하지 않는다
-      const M = U.uHbMore.value, x = slots.extra; if (x) { const { color: c, intensity: v, decay, distance } = x.light; M[0] = c.r*v; M[1] = c.g*v; M[2] = c.b*v; M[3] = Math.max(decay, 1e-3); M[4] = x.pos.x; M[5] = x.pos.y; M[6] = x.pos.z; M[7] = distance; } else M[3] = 0;
+      const M = U.uHbMore.value, x = slots.extra; if (x) { const { color: c, intensity: v, decay, distance } = x.light; const k = v*slots.left; M[0] = c.r*k; M[1] = c.g*k; M[2] = c.b*k; M[3] = Math.max(decay, 1e-3); M[4] = x.pos.x; M[5] = x.pos.y; M[6] = x.pos.z; M[7] = distance; } else M[3] = 0;
     },
     dispose() { T.dispose(); made.forEach((t) => [t.wB, t.wV, t.vB, t.vV, t.vD].forEach((b) => b.close())); U.uHbRoom.value.dispose(); U.uHbMap.value?.dispose(); },
   };

@@ -201,7 +201,8 @@ export function createRoom(ctx) {
   /* ---------------------------------------------------------------- 엔딩: 열린 문, 복도식 아파트의 바깥 복도, 새벽 */
   let built = false, leaf = null; const parts = {};
   const sun = new THREE.PointLight(0xffd6a0, 0, 20, 0); sun.position.set(...SUN_AT); sun.castShadow = true; sun.shadow.radius = 3; sun.name = 'dawnSun'; group.add(sun); lights.push(sun);
-  const skyFill = new THREE.PointLight(0xffdcb0, 0, 10, 1.1); skyFill.position.set(3.55, 1.45, -15.9); skyFill.name = 'dawnDoorway'; group.add(skyFill); lights.push(skyFill);
+  const skyFill = new THREE.PointLight(0xffdcb0, 0, 10, 1.1); skyFill.position.set(3.55, 1.45, -15.9); skyFill.name = 'dawnDoorway'; skyFill.userData.sheen = 10; // 문 쪽에서 비스듬히 들어와 벽에 번들거린다
+  group.add(skyFill); lights.push(skyFill);
   const roomFill = new THREE.PointLight(0xffe4cc, 0, 9, 0.9); roomFill.position.set(3.45, 1.75, -12.9); roomFill.name = 'dawnRoom'; group.add(roomFill); lights.push(roomFill);
   function buildDawn() {
     if (built) return; built = true;
