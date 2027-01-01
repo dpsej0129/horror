@@ -62,7 +62,7 @@ export function createSystem(ctx, engine) {
     K.sound('power_out'); await K.fade(1, state.settings.reduceFlashing ? 1.4 : 0.16); await K.wait(1.5);
   }
   async function start(n) { // 거실로 되돌린 뒤 회차를 연다. 화면은 이미 어둡다.
-    events.emit('loop:start', { n }); toLiving(); await Promise.all([K.wait(0.9), engine?.warming]); await K.fade(0, 1.6); // 새 회차의 준비가 끝난 뒤에 밝힌다
+    events.emit('loop:start', { n }); toLiving(); await K.hold(0.9); K.fade(0, 1.6); // 새 회차의 준비가 끝난 뒤에 밝힌다
   }
   function toLiving() {
     engine?.shell?.doors?.forEach((d) => { if (d.id !== 'door_front') engine.shell.setDoor(d.id, false); });

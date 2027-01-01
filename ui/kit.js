@@ -76,6 +76,11 @@ export function kit(ctx, engine) {
     wait: (sec) => new Promise((done) => { const t = setTimeout(() => { timers.delete(t); if (!disposed) done(); }, sec*1000/K.speed); timers.add(t); }),
 
     // 화면 전체를 한 색으로 덮거나(1) 걷는다(0)
+    // 화면이 검은 동안 기다린다: 적어도 sec 초, 그리고 엔진이 새 회차를 다 준비할 때까지. 그동안 플레이어와 귀신은 멈춰 있다
+    async hold(sec) {
+      const player = K.engine?.player, was = player?.frozen; if (player) player.frozen = true;
+      try { await Promise.all([K.wait(sec), K.engine?.warming]); } finally { if (player && !was) player.frozen = false; }
+    },
     async fade(to, sec = 0.8, color = '#000') {
       sec /= K.speed;
       if (to > 0) fadeEl.style.background = color;

@@ -66,7 +66,7 @@ export function createSystem(ctx, engine) {
     if (state.persistent === false) c.append(el('p', 'note', '이 브라우저에서는 저장할 수 없어, 창을 닫으면 진행이 사라집니다.'));
     title.open(c.querySelector('.item'));
   }
-  async function leaveTitle(run) { K.sound('ui_start'); await K.fade(1, 0.7); K.parts.story?.reset(); K.parts.ending?.reset(); ask.close({ look: false }); title.close({ look: false }); run(); K.resumeLook(); await Promise.all([K.wait(0.5), engine?.warming]); if (!state.flags.story_ending) await K.fade(0, 1.6); }
+  async function leaveTitle(run) { K.sound('ui_start'); await K.fade(1, 0.7); K.parts.story?.reset(); K.parts.ending?.reset(); ask.close({ look: false }); title.close({ look: false }); run(); K.resumeLook(); if (!state.flags.story_ending) { await K.hold(0.5); await K.fade(0, 1.6); } }
   const begin = (loop) => leaveTitle(() => engine.newGame({ loop })), resume = () => leaveTitle(() => { if (!engine.loadGame()) engine.newGame({ loop: 1 }); });
   function confirm(text, yes, fn) { ask.col.replaceChildren(el('h2', '', text), item(yes, fn), item('돌아간다', () => ask.close({ look: false }))); ask.open(ask.col.querySelectorAll('.item')[1]); }
 
