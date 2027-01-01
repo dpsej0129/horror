@@ -12,7 +12,7 @@ import { createPlayer, raycastBoxes, raycastSegments } from './player.js';
 import { createPostFX } from './postfx.js';
 import { createBakedLight } from './lightbake.js';
 import { BAKE } from './bake-data.js';
-import { createRoomView, hasRoom, maskOf, ROOM_IDS } from './view.js';
+import { createRoomView, hasRoom, bitOf, maskOf, ROOM_IDS } from './view.js';
 import { createMerger } from './merge.js';
 import { createMemoryMeter } from './perf.js';
 import { createWarmer } from './warm.js';
@@ -362,7 +362,7 @@ export async function createEngine({
     if (!HOUSE.rooms[room.id] && !room.virtual) console.warn(`[engine] '${room.id}' 는 공통 좌표에 없는 방 이름이라 항상 표시됩니다`);
     room.colliders.forEach((c, i) => { if (!c?.isBox3) console.warn(`[engine] ${room.id}: colliders[${i}] 가 THREE.Box3 가 아닙니다`); });
     room.interactables.forEach((t) => { if (!t.id || !t.object) console.warn(`[engine] ${room.id}: interactable 에 id 와 object 가 필요합니다`, t); });
-    scene.add(room.group); if (HOUSE.rooms[room.id]) homes.push({ id: room.id, group: room.group, bit: maskOf([room.id]) });
+    scene.add(room.group); if (HOUSE.rooms[room.id]) { homes.push({ id: room.id, group: room.group, bit: bitOf(room.id) }); codes.set(room.group, bitOf(room.id)); }
     rooms.set(room.id, room); boxLists.push(room.colliders); guard(room, 'attach', engine); if (HOUSE.rooms[room.id]) { merger.add(room.id, room.group, room.interactables); unmerged = true; }
     guard(room, 'setLoop', state.loop); adoptLights(room);
     refreshVisibility(true);
@@ -417,13 +417,21 @@ export async function createEngine({
   function inUse(e) { for (let p = e.parent; p && p !== e.root; p = p.parent) if (!p.visible) return false; return true; }
   function collectSpills(room) {
     const found = []; room.group.traverse((o) => { if (o.userData.spill) found.push(o); });
-    for (const o of found) { const holder = new THREE.Group(); holder.name = `spill_${room.id}`; o.parent.updateWorldMatrix(true, false); holder.matrixAutoUpdate = false; holder.matrix.copy(o.parent.matrixWorld); spills.push({ object: o, parent: o.parent, root: room.group, room: room.id, seen: maskOf([room.id, ...o.userData.spill]), holder }); holder.add(o); scene.add(holder); }
+    for (const o of found) { const holder = new THREE.Group(); holder.name = `spill_${room.id}`; codes.set(holder, bitOf(room.id)); o.parent.updateWorldMatrix(true, false); holder.matrixAutoUpdate = false; holder.matrix.copy(o.parent.matrixWorld); spills.push({ object: o, parent: o.parent, root: room.group, room: room.id, seen: maskOf([room.id, ...o.userData.spill]), holder }); holder.add(o); scene.add(holder); }
   }
   function returnSpills(id) { for (let i = spills.length - 1; i >= 0; i--) if (spills[i].room === id) { const [e] = spills.splice(i, 1); e.parent.add(e.object); e.holder.removeFromParent(); } }
   // 장면을 그릴 때마다(본 화면, 거울, 귀신) 그 카메라에 보이는 방만 켜고, 그리고 나면 되돌린다
+  // 불투명한 물체를 그리는 순서: 문짝과 지금 있는 방의 낱개 물건 → 합친 가구 → 벽과 바닥 → 옆방. 같은 묶음에서는 가까운 것부터.
+  // three.js 는 재질 순서로 그려서, 가구에 가릴 벽과 벽에 가릴 옆방까지 빛을 다 계산한 뒤 덮어쓴다
+  const WALL = 1 << 20, JOINED = 1 << 21, codes = new WeakMap(), places = new WeakMap(), HOME = maskOf(ROOM_IDS); let here = 0;
+  const placeOf = (o) => { let c = places.get(o); if (c === undefined) { c = 0; for (let p = o; p && !c; p = p.parent) c = codes.get(p) || 0; if (o.name.startsWith('merged_')) c |= JOINED; places.set(o, c); } return c; };
+  const turn = (x) => { const c = placeOf(x.object); return ((c & HOME) && !(c & here) ? 1000 : 0) + (c & WALL ? 100 : 0) + (c & JOINED ? 10 : 0) + x.z; };
+  for (const id of ROOM_IDS) { codes.set(shell.roomGroups[id], bitOf(id) | WALL); }
+  renderer.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || turn(a) - turn(b) || a.id - b.id);
+
   const stack = [];
   scene.onBeforeRender = (_r, _s, cam) => {
-    stack.push(shown); const from = cam === camera ? state.player.room : cam.userData.room;
+    stack.push(shown); const from = cam === camera ? state.player.room : cam.userData.room; here = bitOf(from);
     show(cam.layers.isEnabled(0) ? from ? linked & view.look(cam, from) : linked : 0);
   };
   scene.onAfterRender = () => show(stack.pop() ?? linked);

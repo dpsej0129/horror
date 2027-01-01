@@ -7,6 +7,7 @@ import { HOUSE } from './shell.js';
 
 export const ROOM_IDS = Object.freeze(Object.keys(HOUSE.rooms));
 const BIT = Object.fromEntries(ROOM_IDS.map((id, i) => [id, 1 << i])), AJAR = 0.002, SLACK = 0.02, NEAR = 0.12, BESIDE = 0.35;
+export const bitOf = (id) => BIT[id] || 0;
 export const maskOf = (ids) => { let m = 0; for (const id of ids) m |= BIT[id] || 0; return m; };
 export const hasRoom = (mask, id) => (mask & (BIT[id] || 0)) !== 0;
 

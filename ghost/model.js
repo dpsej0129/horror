@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { V, clamp, lerp, smooth, EYE_Y, EYE, HEAD, JOINTS, FACE_BOX, buildSkeleton, buildHead, buildTeeth, buildLashes, paintFace, buildHand, buildLeg, buildGown, buildSleeve, strandTexture, buildHair, buildScalp, buildFigure } from './parts.js';
 import { createGhostAura } from './aura.js';
+import { addLods, createLod } from './lod.js';
 
 export const GHOST_LAYER = 20;   // 몸은 이 층에만 있어 본 화면에는 직접 그려지지 않는다
 export const VEIL_LAYER = 21;    // 합성 면. 주 카메라에만 보인다(거울 등 다른 카메라에는 안 나온다)
@@ -146,7 +147,8 @@ export function createGhostBody({ detail = 1, layer = GHOST_LAYER } = {}) {
   const { bones, skeleton } = buildSkeleton(); inner.add(bones.hips);
   const shared = { uHair: { value: V(0, 0, 0) }, uCloth: { value: V(0, 0, 0) }, uClock: { value: 0 }, uStir: { value: 0 }, uFeet: { value: 0.92 }, uDim: { value: 0.42 }, uGlow: { value: new THREE.Color(0, 0, 0) }, uKey: { value: V(-0.35, 0.55, 0.75) }, uPeace: { value: 0 }, uFront: { value: -1 }, uJaw: { value: 0 }, uStride: { value: 0 }, uPixel: { value: new THREE.Vector2(0.0008, 1) }, uLeg: { value: Array.from({ length: 6 }, () => V(0, -5, 0)) } };
   const { mats, textures } = createMaterialsFor(shared, detail), geos = [], meshes = [];
-  const add = (geo, mat, order = 0) => { geos.push(geo); const m = new THREE.SkinnedMesh(geo, mat); m.bind(skeleton, new THREE.Matrix4()); m.frustumCulled = false; m.castShadow = false; m.receiveShadow = true; m.renderOrder = order; m.layers.set(layer); inner.add(m); meshes.push(m); return m; };
+  const CELLS = { [mats.head.name]: [0.0045, 0.0095], [mats.scalp.name]: [0.010, 0.018], [mats.skin.name]: [0.005, 0.010], [mats.cloth.name]: [0.014, 0.026] }, lod = createLod(meshes);
+  const add = (geo, mat, order = 0) => { geos.push(geo); const m = new THREE.SkinnedMesh(geo, mat); geos.push(...addLods(m, CELLS[mat.name])); m.bind(skeleton, new THREE.Matrix4()); m.frustumCulled = false; m.castShadow = false; m.receiveShadow = true; m.renderOrder = order; m.layers.set(layer); inner.add(m); meshes.push(m); return m; };
   inner.updateMatrixWorld(true); skeleton.calculateInverses();
   let figure = null, teeth = null, form = 'gown';
   const steps = [() => add(buildHead(detail), mats.head), () => { teeth = add(buildTeeth(), mats.teeth); add(buildLashes(detail), mats.lash); }, () => add(buildScalp(detail), mats.scalp), () => add(buildHair(detail), mats.hair, 1), () => add(buildGown(detail), mats.cloth),
@@ -214,7 +216,7 @@ export function createGhostBody({ detail = 1, layer = GHOST_LAYER } = {}) {
   function locate({ mesh, v }, out) { const a = calm > 0.5 && mesh.geometry.attributes.calmPos || mesh.geometry.attributes.position; return mesh.applyBoneTransform(v, out.fromBufferAttribute(a, v)); }
 
   const body = {
-    root, inner, bones, shared, ready, pose: place, setPeaceful, surface, locate, get peaceful() { return progress; }, get calm() { return calm; }, get current() { return pose; }, get built() { return !steps.length; }, finish() { while (next()); },
+    root, inner, bones, shared, ready, lod, pose: place, setPeaceful, surface, locate, get peaceful() { return progress; }, get calm() { return calm; }, get current() { return pose; }, get built() { return !steps.length; }, finish() { while (next()); },
     headPosition(out) { return bones.head.localToWorld(out.set(0, 0.07, 0.05)); },
     get form() { return form; }, setForm(f) { if (f !== form) setForm(f); },
     setGlow(color, k = 1) { base.set(color).multiplyScalar(k); light(); },
@@ -310,7 +312,7 @@ export function createGhostVeil(engine, body) {
     cam.matrixWorld.copy(camera.matrixWorld); cam.matrixWorldInverse.copy(camera.matrixWorldInverse); cam.near = camera.near; cam.far = camera.far;
     const sx = 2/(x1 - x0), sy = 2/(y1 - y0); crop.set(sx, 0, 0, -(x1 + x0)/(x1 - x0), 0, sy, 0, -(y1 + y0)/(y1 - y0), 0, 0, 1, 0, 0, 0, 0, 1);
     cam.projectionMatrix.multiplyMatrices(crop, camera.projectionMatrix); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
-    for (const o of scene.children) if (o.isLight && !o.layers.isEnabled(GHOST_LAYER)) o.layers.enable(GHOST_LAYER);
+    body.lod.pick(dist); for (const o of scene.children) if (o.isLight && !o.layers.isEnabled(GHOST_LAYER)) o.layers.enable(GHOST_LAYER);
     body.shared.uPixel.value.set(0.62/(camera.projectionMatrix.elements[5]*0.5*(post?.height || 720)*k), dist);
 
     const keep = { target: renderer.getRenderTarget(), bg: scene.background, auto: renderer.shadowMap.autoUpdate, alpha: renderer.getClearAlpha(), world: scene.matrixWorldAutoUpdate }; renderer.getClearColor(clear);
@@ -334,9 +336,9 @@ export function createGhostVeil(engine, body) {
 
   // 로딩 화면에서 눈앞에 세워 한 번 그려 본다. 처음 나타날 때 그림판을 잡고 도형을 올리느라 멈추지 않는다
   function warm() {
-    const at = body.root.position.clone(), o = params.opacity, form = body.form; camera.updateMatrixWorld(); mid.set(0, 0, -1).transformDirection(camera.matrixWorld); mid.y = 0; mid.normalize().multiplyScalar(1.6);
-    body.root.position.set(camera.position.x + mid.x, 0, camera.position.z + mid.z); params.opacity = 0.5;
-    try { for (const f of ['figure', 'gown']) { body.setForm(f); render(0); } } finally { body.setForm(form); body.root.position.copy(at); params.opacity = o; mesh.visible = solid.visible = aura.group.visible = false; }
+    const at = body.root.position.clone(), o = params.opacity, form = body.form; camera.updateMatrixWorld(); mid.set(0, 0, -1).transformDirection(camera.matrixWorld); mid.y = 0; mid.normalize();
+    const to = mid.clone(); params.opacity = 0.5;
+    try { for (const [f, d] of [['figure', 1.5], ['gown', 5], ['gown', 2.6], ['gown', 1.3]]) { body.setForm(f); body.root.position.set(camera.position.x + to.x*d, 0, camera.position.z + to.z*d); render(0); } } finally { body.setForm(form); body.root.position.copy(at); params.opacity = o; mesh.visible = solid.visible = aura.group.visible = false; }
   }
 
   return { params, render, warm, mesh, uniforms: u, dispose() { free(); quad.dispose(); tri.dispose(); material.dispose(); solidMat.dispose(); blurMat.dispose(); mesh.removeFromParent(); solid.removeFromParent(); body.root.removeFromParent(); } };
