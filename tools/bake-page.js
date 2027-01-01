@@ -67,7 +67,8 @@ function snapshot(engine) {
   const out = new Map(), inst = new THREE.Matrix4(), tops = [engine.shell.group, ...engine.shell.group.children, ...[...engine.rooms.values()].map((r) => r.group)];
   const skip = new Set(); for (const r of engine.rooms.values()) for (const t of r.interactables) if (['clue', 'tape'].includes(t.type)) skip.add(t.object); // 집어 드는 물건
   const walk = (o, own, extra) => {
-    if (!o.visible && !tops.includes(o) || skip.has(o)) return; const deep = extra || o.name === 'stretch';
+    if (!o.visible && !tops.includes(o) || skip.has(o) || o.name.startsWith('merged_')) return; // 합친 사본(core/merge.js)은 빼고 원본만 읽는다
+    const deep = extra || o.name === 'stretch';
     if (o.isMesh && o.geometry?.attributes.position && !Array.isArray(o.material)) {
       const m = o.material, cast = o.castShadow && !(m.transparent && m.colorWrite), solid = !m.transparent && m.colorWrite && m.visible !== false;
       if (cast || solid) { const list = o.isInstancedMesh ? Array.from({ length: o.count }, (_, k) => k) : [-1]; for (const k of list) { const w = o.matrixWorld.clone(); if (k >= 0) { o.getMatrixAt(k, inst); w.multiply(inst); } out.set(`${o.uuid}/${k}`, { mesh: o, matrix: w, geo: o.geometry, version: o.geometry.attributes.position.version, cast, solid, extra: deep }); } }
@@ -165,6 +166,7 @@ async function bakeSet(key, engine, crew, shots, nominal, average) {
     lights.forEach((l, k) => { s.unit[k] += M[i*K + k]; if (k === mainOf[roomAt(i)] || l.roomId !== id && !(id === 'hallEnd' && l.roomId === 'hall') || !lamp(l)) return; const dx = l.pos[0] - at[i*3], dy = l.pos[1] - at[i*3 + 1], dz = l.pos[2] - at[i*3 + 2], d = Math.hypot(dx, dy, dz), c = (dx*n[0] + dy*n[1] + dz*n[2])/d; if (c <= 0 || d >= l.distance) return; let f = 1/Math.max(d**l.decay, 0.01); f *= (1 - (d/l.distance)**4)**2; const q = lamp(l); s.old += f*c*q.intensity*lum(q.color); });
   }
   const scale = stat.map((s, i) => { const k = BOUNCE[ids[i]] ?? Math.min(1, Math.max(0.35, (s.old - lum(s.env) - lum(s.fill))/Math.max(lum(s.bounce), 1e-9))); say2(`  ${ids[i]}: 예전 평균 ${(s.old/s.n).toFixed(3)} → 주변광 ${(lum(s.env)/s.n).toFixed(3)} + 보조 ${(lum(s.fill)/s.n).toFixed(3)} + 되튄 빛 ${(lum(s.bounce)/s.n).toFixed(3)} × ${k.toFixed(2)}`); return k; });
+  { const bad = stat.map((s, i) => [ids[i], lum(s.bounce)/s.n]).filter(([, v]) => !(v < 3)); if (bad.length) throw new Error(`되튄 빛이 너무 셉니다(${bad.map(([id, v]) => `${id} ${v.toFixed(1)}`).join(', ')}). 겹친 도형이 섞였는지 확인하세요. 저장하지 않았습니다`); } // 정상은 1 보다 작다
   for (const i of wi) for (let q = 0; q < 3; q++) bounce[i*3 + q] *= scale[roomAt(i)]; for (const i of wj) { const r = vp[i*4 + 3], k = scale[r]*(SOFT[ids[r]] ?? 1); for (let q = 0; q < 3; q++) { vBounce[i*3 + q] *= k; vBounceD[i*3 + q] *= k; } }
   stat.forEach((s, r) => { for (let q = 0; q < 3; q++) s.bounce[q] *= scale[r]; });
 
