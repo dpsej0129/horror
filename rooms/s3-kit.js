@@ -218,7 +218,7 @@ export function createKit(ctx, { seed = 1, beyond = '' } = {}) {
       // 네 가지 크기의 노이즈. 방향을 틀어 같은 무늬가 격자로 되풀이돼 보이지 않게 한다
       vec4 k1 = texture2D(uKNoise, ku*0.53 + 0.17), k2 = texture2D(uKNoise, mat2(0.921, 0.391, -0.391, 0.921)*ku*1.93 + 0.41), k3 = texture2D(uKNoise, mat2(0.799, -0.602, 0.602, 0.799)*ku*5.31), k4 = texture2D(uKNoise, mat2(0.454, 0.891, -0.891, 0.454)*ku*14.7);
       ${color}`;
-    material.vertexColors = true;
+    material.vertexColors = true; material.userData.local = true; // 무늬가 물체 좌표(kp)를 따른다. 합칠 때 원래 좌표도 넘기라는 표시(core/merge.js)
     material.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, { uKNoise: noise, uAge: age, uClock: clock }, uniforms);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', VERT.head + vhead).replace('#include <begin_vertex>', VERT.body + vbody);

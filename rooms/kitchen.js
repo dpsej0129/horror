@@ -403,7 +403,7 @@ export function createRoom(ctx) {
   }
 
   /* ------------------------------------------------------------ 천장등, 빛 */
-  const shadeMat = kit.keep(new THREE.MeshStandardMaterial({ color: 0xb9ac8c, roughness: 0.5, emissive: 0xffe6c0, emissiveIntensity: 0.8 }));
+  const shadeMat = kit.keep(new THREE.MeshStandardMaterial({ color: 0xb9ac8c, roughness: 0.5, emissive: 0xffe6c0, emissiveIntensity: 0.8 })); shadeMat.userData.live = true;
   { // 위가 막힌 법랑 갓. 천장으로 가는 빛을 가려 목표 이미지처럼 천장이 어둡다
     const b = kit.batch(), [lx, ly, lz] = LIGHT; b.add(enamel, lathe([[0.010, 0.115], [0.030, 0.112], [0.060, 0.098], [0.150, 0.062], [0.186, 0.052], [0.190, 0.046], [0.184, 0.046], [0.150, 0.056], [0.010, 0.080]], { seg: 32 }), { p: [lx, ly, lz], c: 0.16 }); b.add(dark, cyl(0.045, 0.052, 0.030, { seg: 20 }), { p: [lx, H - 0.030, lz] }); b.add(dark, cyl(0.012, 0.012, 0.08, { seg: 10 }), { p: [lx, ly + 0.105, lz] }); b.build(group, { name: 'lamp_shade', cast: false });
     const m = new THREE.Mesh(ball(0.052, { seg: 20 }), shadeMat); m.position.set(lx, ly + 0.010, lz); group.add(m);

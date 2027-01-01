@@ -732,7 +732,7 @@ export function createShell(ctx, { surfaces = {}, hallFixtures = true, detail = 
     return peelMats.get(key);
   };
   for (const id of Object.keys(rooms)) {
-    for (const m of batches[id].meshes(pick)) { if (m.name.endsWith('|peel')) m.castShadow = true; roomGroups[id].add(m); }
+    for (const m of batches[id].meshes(pick)) { if (m.name.endsWith('|peel')) { m.castShadow = true; m.userData.live = id === 'entry'; } /* 결말에서 현관의 뜯긴 벽지를 치운다 */ roomGroups[id].add(m); }
     for (const m of outB[id].meshes(pick, { receive: false })) roomGroups[id].add(m);
     for (const m of glassB[id].meshes(pick, { receive: false })) { m.renderOrder = 5; roomGroups[id].add(m); }
   }

@@ -13,6 +13,7 @@ import { createPostFX } from './postfx.js';
 import { createBakedLight } from './lightbake.js';
 import { BAKE } from './bake-data.js';
 import { createRoomView, hasRoom, maskOf, ROOM_IDS } from './view.js';
+import { createMerger } from './merge.js';
 import { createMemoryMeter } from './perf.js';
 
 const HALL_AMBIENT = 0.32; // 창이 없는 복도와 현관이 받는 주변광의 비율
@@ -277,7 +278,8 @@ export async function createEngine({
   const dust = createDust(player); scene.add(dust.points);
   const postfx = createPostFX(renderer);
   const scaler = createResolutionScaler();
-  let unmerged = true; // 방을 넘는 물체를 아직 나누지 않았는지
+  const merger = createMerger({ onRebuild: () => { pool.dirty = true; } }); let unmerged = true; // 합칠 것이 남았는지
+  for (const id of ROOM_IDS) merger.add(`shell_${id}`, shell.roomGroups[id], []);
   onProgress(++done/(used.size + 2)); await pause();
 
   let running = false, raf = 0, last = 0, time = 0, target = null, visible = new Set(), uiDepth = 0, started = false, width = 0, height = 0, contextLost = false;
@@ -328,7 +330,7 @@ export async function createEngine({
     room.colliders.forEach((c, i) => { if (!c?.isBox3) console.warn(`[engine] ${room.id}: colliders[${i}] 가 THREE.Box3 가 아닙니다`); });
     room.interactables.forEach((t) => { if (!t.id || !t.object) console.warn(`[engine] ${room.id}: interactable 에 id 와 object 가 필요합니다`, t); });
     scene.add(room.group);
-    rooms.set(room.id, room); boxLists.push(room.colliders); guard(room, 'attach', engine); unmerged = true;
+    rooms.set(room.id, room); boxLists.push(room.colliders); guard(room, 'attach', engine); if (HOUSE.rooms[room.id]) { merger.add(room.id, room.group, room.interactables); unmerged = true; }
     guard(room, 'setLoop', state.loop); adoptLights(room);
     refreshVisibility(true);
     return room;
@@ -339,7 +341,7 @@ export async function createEngine({
     const lights = new Set(room.lights); room.group.traverse((o) => { if (o.isLight) lights.add(o); });
     lights.forEach((l) => pool.remove(l));
     boxLists.splice(boxLists.indexOf(room.colliders), 1);
-    returnSpills(id); scene.remove(room.group); guard(room, 'dispose'); rooms.delete(id); refreshVisibility(true);
+    returnSpills(id); merger.remove(id); scene.remove(room.group); guard(room, 'dispose'); rooms.delete(id); refreshVisibility(true);
   }
 
   // 방이 아닌 기능(귀신, 소리, UI, 이야기). factory(ctx, engine) => { update(dt)?, setLoop(n)?, dispose()? }
@@ -392,11 +394,11 @@ export async function createEngine({
     show(cam.layers.isEnabled(0) ? from ? linked & view.look(cam, from) : linked : 0);
   };
   scene.onAfterRender = () => show(stack.pop() ?? linked);
-  // 그림자는 화면 밖의 물체도 드리우므로 이어진 방을 모두 켜고 그린다
+  // 그림자는 화면 밖의 물체도 드리우므로 이어진 방을 모두 켜고, 그림자용 덩어리로 그린다
   const castShadows = renderer.shadowMap.render;
   renderer.shadowMap.render = (lights, s, cam) => {
     if (!lights.length || renderer.shadowMap.autoUpdate === false && renderer.shadowMap.needsUpdate === false) return;
-    const was = shown; show(linked); castShadows.call(renderer.shadowMap, lights, s, cam); show(was);
+    const was = shown; show(linked); merger.casting(true); castShadows.call(renderer.shadowMap, lights, s, cam); merger.casting(false); show(was);
   };
 
   /* 조사 */
@@ -526,11 +528,18 @@ export async function createEngine({
     if (saveTimer > 0 && (saveTimer -= dt) <= 0) saveNow();
   }
 
+  // 합친 물체가 움직이지 않았는지 한 프레임에 방 하나씩 돌아가며 살핀다
+  let watching = 0;
+  function watchMerged() {
+    const list = merger.ids, id = list[watching = (watching + 1)%list.length], moved = merger.check(id);
+    if (moved) console.warn(`[engine] ${id}: 합친 물체가 움직여 따로 그립니다 (userData.live 를 붙이세요): ${moved.slice(0, 6).join(', ')}`);
+  }
+
   function render(dt = 0) {
     if (contextLost) return;
-    if (unmerged) { unmerged = false; for (const [id, room] of rooms) if (HOUSE.rooms[id]) collectSpills(room); show(linked); }
+    if (unmerged) { unmerged = false; for (const [id, room] of rooms) if (HOUSE.rooms[id]) collectSpills(room); merger.rebuild(); show(linked); }
     // 집 안의 행렬은 여기서 한 번만 계산한다. 거울과 귀신을 그릴 때 다시 하지 않는다
-    scene.updateMatrixWorld();
+    scene.updateMatrixWorld(); watchMerged();
     pool.update(camera.position, state.player.room, visible, dt); for (const slot of pool.slots) slot.light.updateMatrixWorld();
     dust.update(time, camera, height*0.5*scaler.scale);
     postfx.params.brightness = state.settings.brightness;
@@ -582,7 +591,7 @@ export async function createEngine({
     // 움직이는 물체가 방 조명에 그림자를 드리워야 할 때 그 프레임마다 부른다
     invalidateShadows() { pool.dirty = true; },
     get resolution() { return { width: Math.round(width*scaler.scale), height: Math.round(height*scaler.scale), scale: scaler.scale, tier: scaler.tier ?? 0 }; },
-    memory, setTest, usePerf(panel) { perf = panel; }, view,
+    memory, setTest, usePerf(panel) { perf = panel; }, merger, view,
     behaviors, setDebug, step, render, setWiden, resize: () => applySize(true),
     start() { if (running) return; running = true; last = 0; raf = requestAnimationFrame(frame); },
     stop() { running = false; cancelAnimationFrame(raf); player.releaseInput(); },
@@ -591,7 +600,7 @@ export async function createEngine({
       for (const id of [...rooms.keys()]) unregisterRoom(id);
       systems.forEach((s) => guard(s, 'dispose')); systems.clear();
       pool.configure({ pointShadow: 0, point: 0, spotShadow: 0, spot: 0 }, 1);
-      baked?.dispose(); player.dispose(); dust.dispose(); shell.dispose(); postfx.dispose(); env.dispose(); materials.dispose(); state.dispose(); events.clear(); renderer.dispose(); canvas.remove();
+      baked?.dispose(); merger.dispose(); player.dispose(); dust.dispose(); shell.dispose(); postfx.dispose(); env.dispose(); materials.dispose(); state.dispose(); events.clear(); renderer.dispose(); canvas.remove();
     },
   };
 

@@ -164,7 +164,7 @@ export function createRoom(ctx) {
   }
 
   /* ------------------------------------------------------------ 형광등 */
-  const tubeMat = kit.keep(new THREE.MeshStandardMaterial({ color: 0xdfe5da, roughness: 0.4, emissive: 0xeaf6e6, emissiveIntensity: 2.6 }));
+  const tubeMat = kit.keep(new THREE.MeshStandardMaterial({ color: 0xdfe5da, roughness: 0.4, emissive: 0xeaf6e6, emissiveIntensity: 2.6 })); tubeMat.userData.live = true;
   {
     const b = kit.batch(), white = kit.aged(null, { color: 0xc4cac0, roughness: 0.42, grime: 0.35, grimeColor: 0x8c8670, chip: { color: 0x5c5040, amount: 0.10, edge: 0.10 } }), [x, y, z] = TUBE, L = 0.70; b.add(white, rbox(L, 0.052, 0.046, { r: 0.006, s: 2 }), { p: [x, y + 0.016, N + 0.030], c: 0.9 });
     for (const s of [-1, 1]) { b.add(white, rbox(0.034, 0.060, 0.074, { r: 0.014, s: 4 }), { p: [x + s*(L/2 - 0.012), y, N + 0.056], c: 0.72 }); b.add(rusty, cyl(0.022, 0.022, 0.012, { seg: 18 }), { p: [x + s*(L/2 - 0.036) + 0.006, y, z], r: [0, 0, HP], c: 0.7 }); } b.build(group, { name: 'tube_base', cast: false });

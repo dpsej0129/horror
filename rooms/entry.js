@@ -73,7 +73,7 @@ export function createRoom(ctx) {
     const r = random(6), gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#fff3d2'); gr.addColorStop(0.5, '#ffe2a6'); gr.addColorStop(1, '#a87a3c'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
     kit.blots(g, w, h, r, 46, 'rgba(74,48,18,.34)', 16); for (let k = 0; k < 90; k++) { g.fillStyle = `rgba(48,30,12,${0.2 + r()*0.5})`; g.beginPath(); g.ellipse(r()*w, h*(1 - r()**2*0.7), 0.6 + r()*2.6, 0.5 + r()*1.6, r()*3, 0, 7); g.fill(); }
   });
-  const domeMat = phys({ color: 0x8d8674, roughness: 0.35, emissive: 0xffffff, emissiveMap: domeTex, emissiveIntensity: 0 }); domeMat.name = 'dome';
+  const domeMat = phys({ color: 0x8d8674, roughness: 0.35, emissive: 0xffffff, emissiveMap: domeTex, emissiveIntensity: 0 }); domeMat.name = 'dome'; domeMat.userData.live = true;
   const lampAt = V(3.36, 2.27, -15.02);
   {
     const p = new Parts(); p.add('metal#c8c0b0', new THREE.LatheGeometry([[0.138, 0.088], [0.150, 0.090], [0.162, 0.100], [0.162, 0.130]].map((q) => new THREE.Vector2(...q)), 44), { c: 0.85 });

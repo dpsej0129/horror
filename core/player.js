@@ -1,5 +1,6 @@
 // 1인칭 플레이어: 이동, 충돌, 시점, 손전등, 숨기/앉기, 키보드/마우스/터치 입력.
 import * as THREE from 'three';
+import { mergeRigid } from './merge.js';
 
 export const PLAYER = Object.freeze({
   radius: 0.23, height: 1.68, crouchHeight: 1.05, eye: 1.6, crouchEye: 0.92,
@@ -132,6 +133,7 @@ function buildHand(materials) {
   add(new THREE.CylinderGeometry(0.041, 0.056, 0.26, 20, 1, true), sleeve, [0.056, -0.088, 0.275 + GRIP], [Math.PI/2 - 0.30, 0, -0.22]);
   add(new THREE.TorusGeometry(0.041, 0.0055, 8, 22), sleeve, [0.0375, -0.049, 0.153 + GRIP], [-0.30, -0.22, 0]);
   root.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = false; o.renderOrder = 8; } });
+  own.push(...mergeRigid(root).map((o) => o.material)); // 조각 40여 개를 재질별로 합친다
   return { root, glow, dispose() { root.traverse((o) => o.geometry?.dispose()); own.forEach((m) => m.dispose()); root.removeFromParent(); } };
 }
 
