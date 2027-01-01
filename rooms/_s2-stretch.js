@@ -171,7 +171,8 @@ export function createStretch(ctx, kit) {
     }
     // 베란다: 젖은 콘크리트 바닥, 낮은 벽과 난간, 밝은 기둥
     const X = x + 0.16, zr = a - 1.7; W.add(slab, new THREE.PlaneGeometry(1.4, b - a + 7).rotateX(-Math.PI/2), { p: [X + 0.70, -0.02, mid - 2.2], c: 1 });
-    W.add(stone, rbox(0.12, 0.95, 5.0, 0.008), { p: [x + 1.46, 0.455, zr - 2.5], c: (q, w, z) => 0.62 + 0.55*fbm(z*2.1, w*3, 2, 4) }); W.add(stone, rbox(0.17, 0.05, 5.0, 0.008), { p: [x + 1.46, 0.955, zr - 2.5], c: 1.15 });
+    const far = Math.min(5.0, zr + 7.85); // 난간벽이 보드방(z -7.9 부터) 안까지 들어가지 않게 한다
+    W.add(stone, rbox(0.12, 0.95, far, 0.008), { p: [x + 1.46, 0.455, zr - far/2], c: (q, w, z) => 0.62 + 0.55*fbm(z*2.1, w*3, 2, 4) }); W.add(stone, rbox(0.17, 0.05, far, 0.008), { p: [x + 1.46, 0.955, zr - far/2], c: 1.15 });
     W.add(stone, rbox(0.12, 0.20, b - zr + 2.4, 0.008), { p: [x + 1.46, 0.08, (b + 2.4 + zr)/2], c: 0.75 }); for (const y of [0.27, 0.98]) W.add(rail, rbox(0.040, y > 0.9 ? 0.045 : 0.026, b - zr + 2.4, 0.004), { p: [x + 1.46, y, (b + 2.4 + zr)/2], c: y > 0.9 ? 1.3 : 1 }); for (let z = zr + 0.07; z < b + 2.4; z += 0.135) W.add(rail, rbox(0.017, 0.74, 0.017, 0.003, { seg: 1 }), { p: [x + 1.46, 0.62, z], c: 0.9 });
     for (const [px, pz, t] of [[x + 0.85, a - 1.55, 0.17], [x + 0.85, a - 0.42, 0.13]]) W.add(stone, rbox(t, 2.5, t, 0.01), { p: [px, 1.23, pz], c: (q, w, z) => 0.85 + 0.75*fbm(z*9 + q*7, w*2.4, 5, 4) });
     const back = new THREE.Mesh(new THREE.PlaneGeometry(b - a + 12, 4.4), night); back.rotation.y = -Math.PI/2; back.position.set(x + 1.75, 1.3, mid - 2); group.add(back);

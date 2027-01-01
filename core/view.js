@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { HOUSE } from './shell.js';
 
 export const ROOM_IDS = Object.freeze(Object.keys(HOUSE.rooms));
-const BIT = Object.fromEntries(ROOM_IDS.map((id, i) => [id, 1 << i])), AJAR = 0.002, SLACK = 0.02, NEAR = 0.12;
+const BIT = Object.fromEntries(ROOM_IDS.map((id, i) => [id, 1 << i])), AJAR = 0.002, SLACK = 0.02, NEAR = 0.12, BESIDE = 0.35;
 export const maskOf = (ids) => { let m = 0; for (const id of ids) m |= BIT[id] || 0; return m; };
 export const hasRoom = (mask, id) => (mask & (BIT[id] || 0)) !== 0;
 
@@ -15,19 +15,21 @@ export function createRoomView(shell) {
   const gates = HOUSE.openings.filter((o) => BIT[o.rooms[0]] && BIT[o.rooms[1]]).map((o) => {
     const u = [o.center - o.width/2, o.center + o.width/2], d = [Math.min(...o.at), Math.max(...o.at)], p = [];
     for (const a of u) for (const y of [0, o.height]) for (const b of d) p.push(...(o.axis === 'x' ? [b, y, a] : [a, y, b]));
-    return { a: BIT[o.rooms[0]], b: BIT[o.rooms[1]], door: o.kind === 'door' ? shell.doorById[o.id] : null, points: new Float64Array(p), rect: new Float64Array(4), seen: false };
+    return { a: BIT[o.rooms[0]], b: BIT[o.rooms[1]], door: o.kind === 'door' ? shell.doorById[o.id] : null, points: new Float64Array(p), box: o.axis === 'x' ? [...d, ...u, o.height] : [...u, ...d, o.height], rect: new Float64Array(4), seen: false };
   });
   const open = (g) => !g.door || g.door.angle >= AJAR || g.door.rattle > 0;
   const m = new THREE.Matrix4(); let found = 0;
 
-  function project(e, g) {
-    const r = g.rect; r[0] = r[1] = 9; r[2] = r[3] = -9; let front = 0;
+  function project(e, g, ex, ey, ez) {
+    const r = g.rect, q = g.box; // 문틀 안이나 바로 앞에 서 있으면 너머가 모두 보이는 것으로 친다
+    if (ex > q[0] - BESIDE && ex < q[1] + BESIDE && ez > q[2] - BESIDE && ez < q[3] + BESIDE && ey < q[4] + BESIDE) { r[0] = r[1] = -1; r[2] = r[3] = 1; g.seen = true; return; }
+    r[0] = r[1] = 9; r[2] = r[3] = -9; let front = 0;
     for (let i = 0, p = g.points; i < p.length; i += 3) {
       const x = p[i], y = p[i + 1], z = p[i + 2], w = e[3]*x + e[7]*y + e[11]*z + e[15]; if (w < NEAR) continue; front++;
       const X = (e[0]*x + e[4]*y + e[8]*z + e[12])/w, Y = (e[1]*x + e[5]*y + e[9]*z + e[13])/w;
       if (X < r[0]) r[0] = X; if (Y < r[1]) r[1] = Y; if (X > r[2]) r[2] = X; if (Y > r[3]) r[3] = Y;
     }
-    if (front && front < 8) { r[0] = r[1] = -1; r[2] = r[3] = 1; } // 문틀에 걸쳐 서 있으면 너머가 모두 보이는 것으로 친다
+    if (front && front < 8) { r[0] = r[1] = -1; r[2] = r[3] = 1; } // 꼭짓점이 카메라 뒤에 걸치면 사각형을 믿을 수 없다
     g.seen = front > 0;
   }
   function walk(at, path, x0, y0, x1, y1) {
@@ -42,7 +44,7 @@ export function createRoomView(shell) {
     // camera 의 행렬은 이미 계산되어 있어야 한다. from: 카메라가 있는(거울이면 거울이 걸린) 방
     look(camera, from) {
       const at = BIT[from]; if (!at) return -1; m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); found = 0;
-      for (const g of gates) project(m.elements, g);
+      const w = camera.matrixWorld.elements; for (const g of gates) project(m.elements, g, w[12], w[13], w[14]);
       walk(at, at, -1, -1, 1, 1); return found;
     },
     connected(from) {
