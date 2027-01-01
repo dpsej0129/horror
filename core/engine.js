@@ -15,6 +15,7 @@ import { BAKE } from './bake-data.js';
 import { createRoomView, hasRoom, maskOf, ROOM_IDS } from './view.js';
 import { createMerger } from './merge.js';
 import { createMemoryMeter } from './perf.js';
+import { createWarmer } from './warm.js';
 
 const HALL_AMBIENT = 0.32; // 창이 없는 복도와 현관이 받는 주변광의 비율
 const SOURCE_LAYER = 31; // 방 모듈의 조명은 직접 그리지 않고 아래 LightPool 이 대신 켠다
@@ -317,7 +318,7 @@ export async function createEngine({
     state.setSetting('quality', q);
     const next = resolveQuality(q, renderer);
     if (next === level) return level;
-    level = next; applyQuality(false);
+    level = next; applyQuality(false); if (warmed) warm();
     return level;
   }
 
@@ -496,7 +497,7 @@ export async function createEngine({
   function afterMove() { state.player.room = roomAt(state.player.position.x, state.player.position.z, 0.12) || state.player.room; refreshVisibility(true); }
 
   stops.push(
-    events.on('loop:start', ({ n }) => { baked?.use(n ?? state.loop); for (const m of [...rooms.values(), ...systems]) guard(m, 'setLoop', n ?? state.loop); rooms.forEach(adoptLights); pool.dirty = unmerged = true; pool.eye = null; queueSave(); }),
+    events.on('loop:start', ({ n }) => { baked?.use(n ?? state.loop); for (const m of [...rooms.values(), ...systems]) guard(m, 'setLoop', n ?? state.loop); rooms.forEach(adoptLights); pool.dirty = unmerged = true; pool.eye = null; queueSave(); if (warmed) warm(); }),
     events.on('clue:found', queueSave), events.on('door:toggle', queueSave),
     events.on('ui:open', () => { uiDepth++; state.uiOpen = true; player.releaseInput(); player.ui.root.hidden = true; }),
     events.on('ui:close', () => { uiDepth = Math.max(0, uiDepth - 1); state.uiOpen = uiDepth > 0; player.ui.root.hidden = state.uiOpen; }),
@@ -536,9 +537,26 @@ export async function createEngine({
     if (moved) console.warn(`[engine] ${id}: 합친 물체가 움직여 따로 그립니다 (userData.live 를 붙이세요): ${moved.slice(0, 6).join(', ')}`);
   }
 
+  function settle() { if (!unmerged) return; unmerged = false; for (const [id, room] of rooms) if (HOUSE.rooms[id]) collectSpills(room); merger.rebuild(); show(linked); }
+
+  // 모든 방과 귀신의 셰이더, 텍스처, 도형을 미리 올려 둔다. 로딩이 끝날 때와 회차·품질이 바뀔 때 부르고, 화면을 밝히기 전에 engine.warming 을 기다린다
+  const everywhere = maskOf(ROOM_IDS), warmAll = createWarmer(renderer, scene, {
+    target: () => postfx.target, isRoom: (o) => { for (const [id, r] of rooms) if (r.group === o) return !!HOUSE.rooms[id]; return false; }, mirrors: () => [...rooms.values()].flatMap((r) => r.mirrorViews ?? []), soon: () => [...rooms.values()].flatMap((r) => r.soon?.() ?? []),
+    whole(draw) { const was = linked; linked = everywhere; show(linked); merger.casting(true); for (const l of [...pool.slots.map((s) => s.light), player.beam]) if (l.castShadow) l.shadow.needsUpdate = true; try { draw(); } finally { merger.casting(false); linked = was; show(linked); pool.dirty = true; } },
+  });
+  let warming = null, warmed = false;
+  function warm(onProgress) {
+    const job = (async () => {
+      settle(); scene.updateMatrixWorld(); pool.update(camera.position, state.player.room, visible);
+      for (const s of systems) if (s.warm) await Promise.resolve(s.warm()).catch((err) => console.error(`[engine] ${s.id || 'system'}.warm()`, err));
+      await warmAll(camera, onProgress); warmed = true;
+    })().catch((err) => console.warn('[engine] 미리 준비하지 못했습니다', err)).finally(() => { if (warming === job) warming = null; });
+    return (warming = job);
+  }
+
   function render(dt = 0) {
     if (contextLost) return;
-    if (unmerged) { unmerged = false; for (const [id, room] of rooms) if (HOUSE.rooms[id]) collectSpills(room); merger.rebuild(); show(linked); }
+    settle();
     // 집 안의 행렬은 여기서 한 번만 계산한다. 거울과 귀신을 그릴 때 다시 하지 않는다
     scene.updateMatrixWorld(); watchMerged();
     pool.update(camera.position, state.player.room, visible, dt); for (const slot of pool.slots) slot.light.updateMatrixWorld();
@@ -592,7 +610,7 @@ export async function createEngine({
     // 움직이는 물체가 방 조명에 그림자를 드리워야 할 때 그 프레임마다 부른다
     invalidateShadows() { pool.dirty = true; },
     get resolution() { return { width: Math.round(width*scaler.scale), height: Math.round(height*scaler.scale), scale: scaler.scale, tier: scaler.tier ?? 0 }; },
-    memory, setTest, usePerf(panel) { perf = panel; }, merger, view,
+    memory, setTest, usePerf(panel) { perf = panel; }, merger, view, warm, get warming() { return warming; },
     behaviors, setDebug, step, render, setWiden, resize: () => applySize(true),
     start() { if (running) return; running = true; last = 0; raf = requestAnimationFrame(frame); },
     stop() { running = false; cancelAnimationFrame(raf); player.releaseInput(); },
@@ -607,8 +625,6 @@ export async function createEngine({
 
   applyQuality(true);
   player.teleport(HOUSE.spawn.x, HOUSE.spawn.z, HOUSE.spawn.yaw); afterMove();
-  // 첫 화면과 문을 열 때 끊기지 않도록 셰이더를 미리 컴파일한다
-  try { renderer.setRenderTarget(postfx.target); pool.update(camera.position, 'living', visible); await renderer.compileAsync(scene, camera); } finally { renderer.setRenderTarget(null); }
   onProgress(1);
   return engine;
 }

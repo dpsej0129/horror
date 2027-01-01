@@ -313,7 +313,7 @@ export function createRoom(ctx) {
   const LAMP = 0.88, FILL = 1.25, POOL = 0.60;
 
   return {
-    id: 'jihun', title: TITLE, group, colliders, interactables, lights, hideSpots, setLoop, update, mirror,
+    id: 'jihun', title: TITLE, group, colliders, interactables, lights, hideSpots, setLoop, update, mirror, soon: mirror.soon, get mirrorViews() { return mirror.soon().length ? [mirror.view] : []; }, // 로딩 때 미리 그려 볼 것(core/warm.js)
     dispose() { stops.forEach((s) => s()); mirror.dispose(); kit.dispose(group); },
   };
 }

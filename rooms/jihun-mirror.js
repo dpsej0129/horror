@@ -105,11 +105,12 @@ export function createMirror(ctx, kit, { at, group }) {
   function settle(steps) { for (let i = 0; i < steps; i++) { t += 1/60; cloth.step(1/60, 5); } geo.userData.sync(); phase = 'fallen'; open = true; mirrorMat.uniforms.uFade.value = 1; }
 
   return {
-    zone, root, get open() { return open; }, get phase() { return phase; }, release,
+    zone, root, view: { from: [X + 1.1, 1.35, Z], to: [X, 0.9, Z] }, soon: () => (loop === 5 ? [glass] : []), get open() { return open; }, get phase() { return phase; }, release,
     setLoop(n) {
       const was = loop; loop = n;
       if (n !== 5) { if (phase !== 'covered' || was === 5) reset(); return; }
       if (phase !== 'covered') return;
+      person ??= buildPerson(kit, group); // 천이 미끄러지는 순간 멈추지 않게 미리 만든다
       if (state.hasClue('mirror_uncovered') || state.flags.jihun_mirror) { release(); settle(200); } // 이미 벗겨진 뒤에 이어하기
     },
     // 그림자를 다시 그려야 하면 true

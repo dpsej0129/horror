@@ -394,5 +394,5 @@ export function createSystem(ctx, engine) {
     veil.render(dt);
   }
 
-  return { id: 'ghost', update, setLoop: reset, dispose: api.dispose };
+  return { id: 'ghost', update, setLoop: reset, async warm() { await body.ready; veil.warm(); }, dispose: api.dispose };
 }

@@ -332,5 +332,12 @@ export function createGhostVeil(engine, body) {
     mesh.visible = true; solid.visible = params.opacity > 0.85 && params.glitch < 0.05; return true;
   }
 
-  return { params, render, mesh, uniforms: u, dispose() { free(); quad.dispose(); tri.dispose(); material.dispose(); solidMat.dispose(); blurMat.dispose(); mesh.removeFromParent(); solid.removeFromParent(); body.root.removeFromParent(); } };
+  // 로딩 화면에서 눈앞에 세워 한 번 그려 본다. 처음 나타날 때 그림판을 잡고 도형을 올리느라 멈추지 않는다
+  function warm() {
+    const at = body.root.position.clone(), o = params.opacity, form = body.form; camera.updateMatrixWorld(); mid.set(0, 0, -1).transformDirection(camera.matrixWorld); mid.y = 0; mid.normalize().multiplyScalar(1.6);
+    body.root.position.set(camera.position.x + mid.x, 0, camera.position.z + mid.z); params.opacity = 0.5;
+    try { for (const f of ['figure', 'gown']) { body.setForm(f); render(0); } } finally { body.setForm(form); body.root.position.copy(at); params.opacity = o; mesh.visible = solid.visible = aura.group.visible = false; }
+  }
+
+  return { params, render, warm, mesh, uniforms: u, dispose() { free(); quad.dispose(); tri.dispose(); material.dispose(); solidMat.dispose(); blurMat.dispose(); mesh.removeFromParent(); solid.removeFromParent(); body.root.removeFromParent(); } };
 }

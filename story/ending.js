@@ -77,6 +77,7 @@ export function createSystem(ctx, engine) {
   async function begin() {
     const n = ++run; walking = false; K.parts.hud?.clear(); if (flag() === 'done' || !['testimony', 'apology', 'exit'].includes(flag())) state.flags.story_ending = 'testimony';
     await K.fade(1, K.dark ? 0.01 : 1.1); if (!alive(n)) return;
+    dawn(true); await engine?.warm?.(); if (!alive(n)) return; // 새벽빛과 열린 현관을 화면이 검은 동안 준비한다
     engine?.shell?.doors?.forEach((d) => engine.shell.setDoor(d.id, false)); engine?.player?.leavePose?.(); engine?.player?.teleport?.(STAND.x, STAND.z, STAND.yaw); dawn(false); K.parts.hud?.refresh(true);
     await K.wait(0.6); if (!alive(n)) return;
     if (flag() === 'exit') { openDoor(); await K.fade(0, 1.8); walking = true; K.resumeLook(); K.parts.hud?.say(ENDING.exitHint); return; }

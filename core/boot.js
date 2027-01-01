@@ -15,10 +15,12 @@ async function load(path, modules) {
 }
 
 // 결과: { rooms: [등록된 파일], systems: [...], missing: [...] }
-export async function loadModules(engine, { rooms = ROOM_FILES, systems = SYSTEM_FILES, modules = null } = {}) {
+export async function loadModules(engine, { rooms = ROOM_FILES, systems = SYSTEM_FILES, modules = null, onProgress = () => {} } = {}) {
   const found = await Promise.all([...rooms, ...systems].map(async (path) => [path, await load(path, modules)]));
   const result = { rooms: [], systems: [], missing: [] };
+  let done = 0;
   for (const [path, mod] of found) {
+    onProgress(done++/found.length); await new Promise((r) => setTimeout(r)); // 방 하나를 만들 때마다 화면을 고칠 틈을 준다
     try {
       if (!mod) result.missing.push(path);
       else if (rooms.includes(path)) { engine.registerRoom(mod.createRoom); result.rooms.push(path); }
