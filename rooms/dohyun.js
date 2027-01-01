@@ -35,7 +35,7 @@ export function createRoom(ctx) {
     b.add(rbox(0.016, 0.095, W, 0.003), 'wood', { at: [WALL + 0.008, 0.0475, (z0 + z1)/2] }); b.add(rbox(0.024, 0.012, W, 0.003), 'wood', { at: [WALL + 0.012, 0.098, (z0 + z1)/2] });
     for (const [t, h, y] of [[0.050, 0.022, 2.389], [0.036, 0.022, 2.368], [0.020, 0.026, 2.345]]) b.add(rbox(t, h, W, 0.004), 'woodDeep', { at: [WALL + t/2, y, (z0 + z1)/2] });
     // 들떠서 늘어진 벽지 조각과 오래된 테이프 자국
-    kit.ownMaterial('flap', { roughness: 0.95, side: THREE.DoubleSide }, { stain: 0.5 }); kit.ownMaterial('old', { color: 0xffffff, transparent: true, opacity: 0.70, roughness: 0.6, side: THREE.DoubleSide, depthWrite: false });
+    kit.ownMaterial('flap', { roughness: 0.95, side: THREE.DoubleSide }, { stain: 0.5 }); kit.ownMaterial('old', { color: 0xffffff, transparent: true, opacity: 0.70, roughness: 0.6, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false });
     // 천장 가까이에서 세모꼴로 벗겨진 벽지. 양쪽 가장자리가 희게 말려 있다
     const peel = (flip) => kit.canvasTexture(256, 256, (g, W, H) => {
       g.clearRect(0, 0, W, H); if (flip) { g.translate(W, 0); g.scale(-1, 1); }
@@ -172,7 +172,7 @@ page(-0.38, -13.16, 1.2, 1); page(-0.20, -13.24, 1.9, 5); page(-0.06, -13.12, 1.
     const strip = (x, z, w, d, seedNo, side) => o.add(kit.facing(kit.surface(w > d ? 18 : 4, d > w ? 18 : 4, (u, v) => { const t = w > d ? u : v, e = 0.012*util.ridge3(t*7, seedNo, 2), k = side[0] ? (side[0] > 0 ? u : 1 - u) : (side[1] > 0 ? v : 1 - v); return [x + (u - 0.5)*w + side[0]*e*k, 0.0062 + 0.0014*noise3(u*4, v*4, seedNo), z + (v - 0.5)*d + side[1]*e*k]; }), 0, 1, 0), 'paper', { color: 0xaaa392 });
     const IW = W/2 - F, ID = D/2 - F; strip(-IW + 0.022, 0, 0.044, ID*2, 3, [1, 0]); strip(0, ID - 0.020, IW*2, 0.040, 5, [0, -1]); strip(IW - 0.022, ID*0.55, 0.044, ID*0.86, 7, [-1, 0]); strip(IW*0.50, -ID + 0.021, IW*0.80, 0.042, 9, [0, 1]); strip(IW - 0.022, -ID*0.66, 0.044, ID*0.55, 11, [-1, 0]); strip(-IW*0.62, -ID + 0.020, IW*0.55, 0.040, 13, [0, 1]);
     // 유리 조각
-    kit.ownMaterial('shard', { color: 0x9fb0b2, roughness: 0.08, metalness: 0.0, transparent: true, opacity: 0.15, side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 3.0 }); kit.ownMaterial('edge', { color: 0xb4c4c4, roughness: 0.25, side: THREE.DoubleSide });
+    kit.ownMaterial('shard', { color: 0x9fb0b2, roughness: 0.08, metalness: 0.0, transparent: true, opacity: 0.15, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false, envMapIntensity: 3.0 }); kit.ownMaterial('edge', { color: 0xb4c4c4, roughness: 0.25, side: THREE.DoubleSide });
     const shard = (bb, x, y, z, r, tilt) => { const n = 3 + Math.floor(rnd()*3), a0 = rnd()*6.28, P = []; for (let k = 0; k < n; k++) { const a = a0 + (k + rnd.in(-0.3, 0.3))/n*6.283, q = r*rnd.in(0.45, 1.15); P.push([Math.cos(a)*q, Math.sin(a)*q]); }
       const pos = [], idx = []; for (const h of [0, 0.0019]) for (const [px, pz] of P) pos.push(px, h, pz); for (let k = 1; k < n - 1; k++) { idx.push(0, k + 1, k); idx.push(n, n + k, n + k + 1); } const top = kit.geometry(pos, null, null, idx); top.computeVertexNormals(); const e = []; const ei = []; for (let k = 0; k < n; k++) { const A = P[k], B = P[(k + 1) % n], q = e.length/3; e.push(A[0], 0, A[1], B[0], 0, B[1], B[0], 0.0019, B[1], A[0], 0.0019, A[1]); ei.push(q, q + 1, q + 2, q, q + 2, q + 3); } const edge = kit.geometry(e, null, null, ei); edge.computeVertexNormals();
       const pl = { at: [x, y, z], rot: [tilt*rnd.in(-1, 1), rnd()*6, tilt*rnd.in(-1, 1)] }; bb.add(top, 'shard', pl); bb.add(edge, 'edge', pl); };

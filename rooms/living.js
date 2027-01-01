@@ -362,7 +362,7 @@ export function createRoom(ctx) {
       head.add(wire, new THREE.TorusGeometry(0.105, 0.0014, 4, 40), { p: [s*d*0.83, 0, 0], r: [0, Math.PI/2, 0] });
     }
     head.add(body, new THREE.TorusGeometry(R, 0.0055, 8, 56), { r: [0, Math.PI/2, 0], c: 0.9 }); const cap = lathe([[0.001, 0.010], [0.030, 0.006], [0.036, 0], [0.034, -0.004]], 24); cap.rotateZ(-Math.PI/2); head.add(body, cap, { p: [0.076, 0, 0], c: 0.85 });
-    const blade = phys({ color: 0x4a5a66, roughness: 0.35, transparent: true, opacity: 0.82, side: THREE.DoubleSide }); blade.name = 'blade';
+    const blade = phys({ color: 0x4a5a66, roughness: 0.35, transparent: true, opacity: 0.82, side: THREE.DoubleSide, forceSinglePass: true }); blade.name = 'blade';
     for (let k = 0; k < 3; k++) { const s = new THREE.Shape(); s.moveTo(0.02, -0.022); s.bezierCurveTo(0.07, -0.085, 0.140, -0.080, 0.150, -0.020); s.bezierCurveTo(0.152, 0.030, 0.100, 0.055, 0.02, 0.020); const g = new THREE.ShapeGeometry(s, 12); const P = g.attributes.position; for (let i = 0; i < P.count; i++) P.setZ(i, P.getY(i)*0.42); g.computeVertexNormals(); g.rotateZ(k/3*Math.PI*2 + 0.4); g.rotateY(Math.PI/2); head.add(blade, g); }
     head.add(body, lathe([[0.001, 0.02], [0.026, 0.016], [0.028, -0.02]], 18).rotateZ(-Math.PI/2), { c: 0.6 });
     const h = sub('head', fan); head.build(h); h.position.set(0.075, hub, 0); h.rotation.z = 0.10; fan.userData.head = h;

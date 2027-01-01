@@ -31,7 +31,7 @@ export function screenFx(engine) {
 /* ------------------------------------------------------------------ 불빛 */
 
 function createFlicker(ctx, engine) {
-  const { state } = ctx, flash = engine.player.flash, flashBase = { intensity: flash.intensity, bounce: flash.bounce }, book = new Map();
+  const { state } = ctx, flash = engine.player.flash, flashBase = { intensity: flash.intensity, bounce: flash.bounce }, book = new Map(), sets = new WeakMap();
   let dimTo = 1, dimmed = 1, level = 0, dark = 0, value = 1, target = 1, wait = 0, soft = 0, clock = 0;
   return {
     get value() { return value; },
@@ -49,7 +49,7 @@ function createFlicker(ctx, engine) {
         const goal = dark > 0 ? 0.02 : target*(1 - level*0.12); value += (goal - value)*(1 - Math.exp(-dt*(goal < value ? 45 : 18))); dark = Math.max(0, dark - dt);
       }
       level = 0; if (value > 0.995) value = 1;
-      for (const r of engine.rooms.values()) { if (r.id.endsWith('_fx')) continue; const set = new Set(r.lights); for (const l of set) { const b = book.get(l); if (!b) { if (value < 1) book.set(l, { base: l.intensity, wrote: l.intensity }); else continue; } const q = book.get(l); if (l.intensity !== q.wrote) q.base = l.intensity; l.intensity = q.wrote = q.base*value; if (value === 1) book.delete(l); } }
+      for (const r of engine.rooms.values()) { if (r.id.endsWith('_fx')) continue; let set = sets.get(r); if (set?.count !== r.lights.length) { set = Object.assign(new Set(r.lights), { count: r.lights.length }); sets.set(r, set); } for (const l of set) { const b = book.get(l); if (!b) { if (value < 1) book.set(l, { base: l.intensity, wrote: l.intensity }); else continue; } const q = book.get(l); if (l.intensity !== q.wrote) q.base = l.intensity; l.intensity = q.wrote = q.base*value; if (value === 1) book.delete(l); } }
       dimmed += (dimTo - dimmed)*(1 - Math.exp(-dt*(dimTo < dimmed ? 26 : 3))); dimTo = 1; const f = (dark > 0 || soft > 0 ? value : 0.35 + 0.65*value)*dimmed; flash.intensity = flashBase.intensity*f; flash.bounce = flashBase.bounce*f;
     },
     dispose() { Object.assign(flash, flashBase); for (const [l, q] of book) if (l.intensity === q.wrote) l.intensity = q.base; },

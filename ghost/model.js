@@ -282,19 +282,19 @@ export function createGhostVeil(engine, body) {
     half = [0, 1].map(() => new THREE.WebGLRenderTarget(w >> 1, h >> 1, { type: THREE.HalfFloatType, depthBuffer: false }));
   }
 
-  const p4 = new THREE.Vector4(), right = V(0, 0, 0), up = V(0, 0, 0), mid = V(0, 0, 0), clear = new THREE.Color(), crop = new THREE.Matrix4();
+  const p4 = new THREE.Vector4(), rect = new THREE.Vector4(), right = V(0, 0, 0), up = V(0, 0, 0), mid = V(0, 0, 0), clear = new THREE.Color(), crop = new THREE.Matrix4();
   const size = { w: 0.60, y0: -0.10, y1: 1.86 };
   // 화면에서 몸이 차지하는 네모
   function rectOf() {
     right.setFromMatrixColumn(camera.matrixWorld, 0); up.set(0, 1, 0); let x0 = 9, x1 = -9, y0 = 9, y1 = -9;
     body.root.updateMatrixWorld(); mid.setFromMatrixPosition(body.root.matrixWorld);
     const yaw = body.root.rotation.y, sn = Math.sin(yaw), cs = Math.cos(yaw), far = 0.48 + 0.42*body.current.reach;
-    for (const s of [-1, 1]) for (const y of [size.y0, size.y1]) for (const f of [-1, 1]) {
-      const a = s*size.w, b = f*far; p4.set(mid.x + a*cs + b*sn, mid.y + y, mid.z - a*sn + b*cs, 1).applyMatrix4(camera.matrixWorldInverse).applyMatrix4(camera.projectionMatrix);
+    for (let n = 0; n < 8; n++) {
+      const a = n & 1 ? size.w : -size.w, b = n & 2 ? far : -far, y = n & 4 ? size.y1 : size.y0; p4.set(mid.x + a*cs + b*sn, mid.y + y, mid.z - a*sn + b*cs, 1).applyMatrix4(camera.matrixWorldInverse).applyMatrix4(camera.projectionMatrix);
       if (p4.w < 0.03) { x0 = y0 = -1; x1 = y1 = 1; continue; }
       x0 = Math.min(x0, p4.x/p4.w); x1 = Math.max(x1, p4.x/p4.w); y0 = Math.min(y0, p4.y/p4.w); y1 = Math.max(y1, p4.y/p4.w);
     }
-    return [Math.max(-1, x0), Math.max(-1, y0), Math.min(1, x1), Math.min(1, y1)];
+    return rect.set(Math.max(-1, x0), Math.max(-1, y0), Math.min(1, x1), Math.min(1, y1));
   }
 
   // 매 프레임, 위치와 자세가 정해진 뒤에 부른다. 아무것도 보이지 않으면 비용이 없다
@@ -303,7 +303,7 @@ export function createGhostVeil(engine, body) {
     mesh.visible = solid.visible = false; aura.group.visible = on; if (!on) return false;
     aura.sync(params.opacity, params.mist);
     camera.updateMatrixWorld(); mid.setFromMatrixPosition(body.root.matrixWorld);
-    const [x0, y0, x1, y1] = rectOf(); if (x1 - x0 < 0.002 || y1 - y0 < 0.002) return false;
+    const { x: x0, y: y0, z: x1, w: y1 } = rectOf(); if (x1 - x0 < 0.002 || y1 - y0 < 0.002) return false;
     p4.set(mid.x, 1.0, mid.z, 1).applyMatrix4(camera.matrixWorldInverse); if (p4.z > 0.9) return false; const dist = Math.max(0.15, -p4.z);
     if (level !== engine.quality || !main) allocate();
     const post = engine.postfx.target, pw = (post?.width || 1280)*(x1 - x0)*0.5, ph = (post?.height || 720)*(y1 - y0)*0.5, k = Math.min(level === 'high' ? 1.8 : 1.35, W/pw, H/ph), vw = clamp(Math.round(pw*k), 8, W), vh = clamp(Math.round(ph*k), 8, H);

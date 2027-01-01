@@ -48,7 +48,7 @@ const FLOOR_SOUND = { woodFloor: 'wood', tileEntry: 'tile', tileGreenFloor: 'til
 
 class LightPool {
   // baked: 구운 조명(core/lightbake.js). 있으면 방마다 주광원 하나만 약하게 실시간으로 켠다
-  constructor(scene, baked = null) { this.scene = scene; this.baked = baked; this.slots = []; this.sources = []; this.byKey = new Map(); this.unnamed = new Map(); this.dirty = true; this.every = 1; }
+  constructor(scene, baked = null) { this.scene = scene; this.baked = baked; this.slots = []; this.sources = []; this.byKey = new Map(); this.unnamed = new Map(); this.dirty = true; this.every = 1; this.big = []; this.small = []; this.report = { shadow: [], told: [] }; }
 
   configure(pool, shadowSize) {
     for (const s of this.slots) { if (s.source) { this.baked?.serve(s.source, 0); s.source.slot = null; } this.scene.remove(s.light, ...(s.light.target ? [s.light.target] : [])); s.light.dispose(); }
@@ -130,7 +130,7 @@ class LightPool {
   // 구운 조명을 쓸 때. 그림자 자리에는 주광원(과 새벽빛처럼 굽지 않은 그림자 조명)을, 그림자 없는 자리에는 굽지 않은 작은 빛을 놓는다.
   // 굽지 않은 빛이 없으면 가장 가까운 보조 조명이 그 자리를 쓰되, 바탕색은 이미 구웠으므로 번들거림만 남는다
   updateBaked(eye, room, visible, dt) {
-    const B = this.baked, big = [], small = [], snap = !dt || !(this.eye?.distanceToSquared(eye) < 1); (this.eye ??= new THREE.Vector3()).copy(eye); // 순간이동했으면 서서히 넘기지 않는다
+    const B = this.baked, big = this.big, small = this.small, snap = !dt || !(this.eye?.distanceToSquared(eye) < 1); (this.eye ??= new THREE.Vector3()).copy(eye); big.length = small.length = 0; // 순간이동했으면 서서히 넘기지 않는다
     for (const s of this.sources) {
       s.light.updateWorldMatrix(true, false); s.pos.setFromMatrixPosition(s.light.matrixWorld); s.on = false;
       if (!s.light.visible || !(s.light.intensity > 0.001) || HOUSE.rooms[s.room] && !visible.has(s.room)) continue;
@@ -142,14 +142,7 @@ class LightPool {
       if (s.kind === 'main' || !s.kind && s.light.castShadow) { if (s.kind) s.score -= s.room === room ? 3 : openLinked(s.room, room) ? 0 : 4.5; big.push(s); } // 열린 문 너머의 빛은 구운 자료에 없으므로 먼저, 그다음은 지금 있는 방의 주광원
       else { s.score -= !s.kind ? 100 + 8*Math.min(3, s.light.intensity) : s.light.userData.sheen ?? 0; small.push(s); } // sheen: 마루에 비치는 번들거림이 중요한 조명
     }
-    for (const [list, shadow] of [[big, true], [small, false]]) {
-      list.sort((a, b) => a.score - b.score); const slots = this.slots.filter((s) => s.shadow === shadow), chosen = list.slice(0, slots.length);
-      for (const s of slots) if (s.source && !chosen.includes(s.source)) { s.fade = snap ? 0 : s.fade - dt/B.FADE; if (s.fade <= 0 || !s.source.on) { B.serve(s.source, 0); s.source.slot = null; s.source = null; s.fade = 0; } }
-      for (const c of chosen) {
-        if (!c.slot) { const free = slots.find((s) => !s.source); if (!free) continue; free.source = c; c.slot = free; free.fade = 0; free.last.set(NaN, 0, 0, 0); }
-        c.slot.fade = snap ? 1 : Math.min(1, c.slot.fade + dt/B.FADE);
-      }
-    }
+    this.seat(big, true, snap, dt); this.seat(small, false, snap, dt);
     for (const slot of this.slots) {
       const L = slot.light, s = slot.source; slot.age++;
       if (!s) { L.intensity = 0; continue; }
@@ -161,10 +154,29 @@ class LightPool {
       if (this.dirty || o.shadow.needsUpdate || Number.isNaN(l.x) || moved && slot.age >= this.every) { L.shadow.needsUpdate = true; o.shadow.needsUpdate = false; slot.age = 0; l.set(s.pos.x, s.pos.y, s.pos.z, L.distance); }
     }
     this.dirty = false;
-    const tell = (s) => s.source && { key: s.source.key, room: s.source.room, baked: !!s.source.kind }, point = this.slots.find((s) => !s.shadow && s.kind === 'point'), extra = small.find((s) => !s.kind && !s.slot && s.light.intensity > 0.1);
-    B.update(this.byKey, { shadow: this.slots.filter((s) => s.shadow && s.kind === 'point').map(tell), point: point && tell(point), extra }, openLinked);
+    // 구운 조명에 지금 자리를 차지한 조명을 알린다. 매 프레임 부르므로 같은 객체를 고쳐 쓴다
+    const R = this.report; let n = 0; R.shadow.length = 0; R.point = R.extra = undefined;
+    for (const slot of this.slots) {
+      if (slot.kind !== 'point') continue; const s = slot.source, told = s && Object.assign(R.told[n] ??= {}, { key: s.key, room: s.room, baked: !!s.kind }); n++;
+      if (slot.shadow) R.shadow.push(told); else R.point ??= told;
+    }
+    for (const s of small) if (!s.kind && !s.slot && s.light.intensity > 0.1) { R.extra = s; break; }
+    B.update(this.byKey, R, openLinked);
+  }
+
+  // 점수가 좋은 조명부터 자리에 앉힌다. 자리를 내주는 조명은 서서히 꺼진다
+  seat(list, shadow, snap, dt) {
+    const B = this.baked; list.sort(byScore); let room = 0; for (const s of this.slots) if (s.shadow === shadow) room++;
+    const chosen = (s) => { const k = list.indexOf(s); return k >= 0 && k < room; };
+    for (const s of this.slots) if (s.shadow === shadow && s.source && !chosen(s.source)) { s.fade = snap ? 0 : s.fade - dt/B.FADE; if (s.fade <= 0 || !s.source.on) { B.serve(s.source, 0); s.source.slot = null; s.source = null; s.fade = 0; } }
+    for (let k = 0; k < list.length && k < room; k++) {
+      const c = list[k];
+      if (!c.slot) { let free = null; for (const s of this.slots) if (s.shadow === shadow && !s.source) { free = s; break; } if (!free) continue; free.source = c; c.slot = free; free.fade = 0; free.last.set(NaN, 0, 0, 0); }
+      c.slot.fade = snap ? 1 : Math.min(1, c.slot.fade + dt/B.FADE);
+    }
   }
 }
+const byScore = (a, b) => a.score - b.score;
 
 // 문짝 없이 이어진 방들. 구울 때 서로의 빛이 함께 들어간다
 const OPEN_ROOMS = new Set(HOUSE.openings.filter((o) => o.kind !== 'door').flatMap((o) => o.rooms));
@@ -331,7 +343,7 @@ export async function createEngine({
     if (!HOUSE.rooms[room.id] && !room.virtual) console.warn(`[engine] '${room.id}' 는 공통 좌표에 없는 방 이름이라 항상 표시됩니다`);
     room.colliders.forEach((c, i) => { if (!c?.isBox3) console.warn(`[engine] ${room.id}: colliders[${i}] 가 THREE.Box3 가 아닙니다`); });
     room.interactables.forEach((t) => { if (!t.id || !t.object) console.warn(`[engine] ${room.id}: interactable 에 id 와 object 가 필요합니다`, t); });
-    scene.add(room.group);
+    scene.add(room.group); if (HOUSE.rooms[room.id]) homes.push({ id: room.id, group: room.group, bit: maskOf([room.id]) });
     rooms.set(room.id, room); boxLists.push(room.colliders); guard(room, 'attach', engine); if (HOUSE.rooms[room.id]) { merger.add(room.id, room.group, room.interactables); unmerged = true; }
     guard(room, 'setLoop', state.loop); adoptLights(room);
     refreshVisibility(true);
@@ -343,7 +355,7 @@ export async function createEngine({
     const lights = new Set(room.lights); room.group.traverse((o) => { if (o.isLight) lights.add(o); });
     lights.forEach((l) => pool.remove(l));
     boxLists.splice(boxLists.indexOf(room.colliders), 1);
-    returnSpills(id); merger.remove(id); scene.remove(room.group); guard(room, 'dispose'); rooms.delete(id); refreshVisibility(true);
+    const h = homes.findIndex((x) => x.id === id); if (h >= 0) homes.splice(h, 1); returnSpills(id); merger.remove(id); scene.remove(room.group); guard(room, 'dispose'); rooms.delete(id); refreshVisibility(true);
   }
 
   // 방이 아닌 기능(귀신, 소리, UI, 이야기). factory(ctx, engine) => { update(dt)?, setLoop(n)?, dispose()? }
@@ -377,8 +389,8 @@ export async function createEngine({
     const next = view.connected(state.player.room); if (!force && lastRoom === state.player.room && next === linked) return;
     lastRoom = state.player.room; linked = next; visible = new Set(ROOM_IDS.filter((id) => hasRoom(next, id))); show(linked); pool.dirty = true;
   }
-  const drawn = (id) => hasRoom(shown, id);
-  function show(mask) { shown = mask; shell.showRooms(drawn); for (const [id, room] of rooms) if (HOUSE.rooms[id]) room.group.visible = test.props && hasRoom(mask, id);
+  const drawn = (id) => hasRoom(shown, id), homes = []; // 집 안의 방(가상의 방은 뺀다)과 그 비트
+  function show(mask) { shown = mask; shell.showRooms(drawn); for (const h of homes) h.group.visible = test.props && (mask & h.bit) !== 0;
     for (const e of spills) e.holder.visible = test.props && (mask & e.seen) !== 0 && inUse(e);
   }
   // 옆방까지 걸쳐 있는 물체(문밖으로 늘어진 테이프, 복도에 찬 붉은 안개)는 userData.spill = ['hall'] 로 표시한다.
@@ -407,10 +419,11 @@ export async function createEngine({
   const box = new THREE.Box3(), center = new THREE.Vector3(), near = new THREE.Vector3(), ray = new THREE.Ray(), dir = new THREE.Vector3();
   function inLoop(t) { return !t.loops || (Array.isArray(t.loops) ? t.loops.length === 0 || t.loops.includes(state.loop) : t.loops === state.loop); }
 
+  const walls = [shell.solids], segs = [], nearDoor = (t) => shell.doorById[t.id].rooms.some((r) => visible.has(r)), always = () => true;
   function lineOfSight(from, to, ignoreDoor = null) {
     dir.copy(to).sub(from); const d = dir.length(); if (d < 1e-4) return true; dir.divideScalar(d);
-    if (raycastBoxes(from, dir, d - 0.14, [shell.solids]) < d - 0.14) return false;
-    const segs = shell.doors.filter((x) => x.id !== ignoreDoor).map((x) => x.segment);
+    if (raycastBoxes(from, dir, d - 0.14, walls) < d - 0.14) return false;
+    segs.length = 0; for (const x of shell.doors) if (x.id !== ignoreDoor) segs.push(x.segment);
     return raycastSegments(from, dir, d - 0.08, segs) === Infinity;
   }
 
@@ -418,9 +431,9 @@ export async function createEngine({
     if (player.pose || player.busy || state.uiOpen || player.frozen) return null;
     const eye = camera.position; ray.set(eye, state.player.forward);
     let best = null, bestScore = Infinity; const tolerance = player.touch ? 11 : 6;
-    const scan = (list) => {
+    const scan = (list, want) => {
       for (const t of list) {
-        if (!t.object || !inLoop(t) || t.enabled === false) continue;
+        if (!want(t) || !t.object || !inLoop(t) || t.enabled === false) continue;
         let shown = true; for (let p = t.object; shown && p; p = p.parent) shown = p.visible;
         if (!shown) continue;
         t.object.updateWorldMatrix(true, false); box.setFromObject(t.object); if (box.isEmpty()) continue;
@@ -436,8 +449,8 @@ export async function createEngine({
         if (score < bestScore && (lineOfSight(eye, near, t.id) || lineOfSight(eye, center, t.id))) { best = t; bestScore = score; }
       }
     };
-    scan(shell.interactables.filter((t) => shell.doorById[t.id].rooms.some((r) => visible.has(r))));
-    for (const [id, room] of rooms) if (!HOUSE.rooms[id] || visible.has(id)) scan(room.interactables);
+    scan(shell.interactables, nearDoor);
+    for (const [id, room] of rooms) if (!HOUSE.rooms[id] || visible.has(id)) scan(room.interactables, always);
     return best;
   }
 

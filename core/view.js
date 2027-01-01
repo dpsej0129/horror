@@ -14,20 +14,20 @@ export function createRoomView(shell) {
   // 통로마다 여덟 꼭짓점(벽 두께의 양쪽 면)
   const gates = HOUSE.openings.filter((o) => BIT[o.rooms[0]] && BIT[o.rooms[1]]).map((o) => {
     const u = [o.center - o.width/2, o.center + o.width/2], d = [Math.min(...o.at), Math.max(...o.at)], p = [];
-    for (const a of u) for (const y of [0, o.height]) for (const b of d) p.push(o.axis === 'x' ? [b, y, a] : [a, y, b]);
-    return { a: BIT[o.rooms[0]], b: BIT[o.rooms[1]], door: o.kind === 'door' ? shell.doorById[o.id] : null, points: p, rect: new Float64Array(4), seen: false };
+    for (const a of u) for (const y of [0, o.height]) for (const b of d) p.push(...(o.axis === 'x' ? [b, y, a] : [a, y, b]));
+    return { a: BIT[o.rooms[0]], b: BIT[o.rooms[1]], door: o.kind === 'door' ? shell.doorById[o.id] : null, points: new Float64Array(p), rect: new Float64Array(4), seen: false };
   });
   const open = (g) => !g.door || g.door.angle >= AJAR || g.door.rattle > 0;
   const m = new THREE.Matrix4(); let found = 0;
 
   function project(e, g) {
     const r = g.rect; r[0] = r[1] = 9; r[2] = r[3] = -9; let front = 0;
-    for (const [x, y, z] of g.points) {
-      const w = e[3]*x + e[7]*y + e[11]*z + e[15]; if (w < NEAR) continue; front++;
+    for (let i = 0, p = g.points; i < p.length; i += 3) {
+      const x = p[i], y = p[i + 1], z = p[i + 2], w = e[3]*x + e[7]*y + e[11]*z + e[15]; if (w < NEAR) continue; front++;
       const X = (e[0]*x + e[4]*y + e[8]*z + e[12])/w, Y = (e[1]*x + e[5]*y + e[9]*z + e[13])/w;
       if (X < r[0]) r[0] = X; if (Y < r[1]) r[1] = Y; if (X > r[2]) r[2] = X; if (Y > r[3]) r[3] = Y;
     }
-    if (front && front < g.points.length) { r[0] = r[1] = -1; r[2] = r[3] = 1; } // 문틀에 걸쳐 서 있으면 너머가 모두 보이는 것으로 친다
+    if (front && front < 8) { r[0] = r[1] = -1; r[2] = r[3] = 1; } // 문틀에 걸쳐 서 있으면 너머가 모두 보이는 것으로 친다
     g.seen = front > 0;
   }
   function walk(at, path, x0, y0, x1, y1) {

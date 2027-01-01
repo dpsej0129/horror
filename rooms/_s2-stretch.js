@@ -155,7 +155,7 @@ export function createStretch(ctx, kit) {
       if (heavy === 1) for (let i = 0; i < 5; i++) { const a = x0 + (r() - 0.5)*90, b2 = a + (r() - 0.5)*160; g.strokeStyle = 'rgba(170,186,196,.20)'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(a, 0); g.quadraticCurveTo((a + b2)/2, reach*(0.5 + r()*0.7), b2, 0); g.stroke(); }
     }
   });
-  const dripMat = kit.track(new THREE.MeshBasicMaterial({ map: drip, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, color: 0xb4c8d2 }));
+  const dripMat = kit.track(new THREE.MeshBasicMaterial({ map: drip, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, fog: false, color: 0xb4c8d2 }));
   const glass = materials.variant('glass', { opacity: 0.35 }), rail = phys({ color: 0x2f3940, roughness: 0.8, emissive: 0x0b1013 }), slabMap = kit.canvas(512, 1024, (g, w, h) => { // 젖은 콘크리트: 널빤지처럼 길게 고인 물과 부스러기
     const r = random(31); g.fillStyle = '#5b666d'; g.fillRect(0, 0, w, h); kit.blots(g, w, h, r, 80, 'rgba(20,26,30,.40)', 70); kit.blots(g, w, h, r, 60, 'rgba(178,196,206,.26)', 46);
     for (let k = 0; k < 240; k++) { const x = r()*w, y = r()*h, l = 12 + r()*90, t = 1 + r()*5; g.fillStyle = r() < 0.55 ? `rgba(16,20,24,${0.2 + r()*0.4})` : `rgba(196,212,220,${0.12 + r()*0.3})`; g.beginPath(); g.ellipse(x, y, l, t, (r() - 0.5)*0.25, 0, 7); g.fill(); }

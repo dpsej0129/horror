@@ -722,7 +722,7 @@ void surface(vec2 uv, vec2 m, inout Surf s){
   },
   glass: {
     desc: '더러운 유리창 (투명)', size: [1.2, 2.2], res: 0.5, alpha: true,
-    params: { transparent: true, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 2.5 },
+    params: { transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, envMapIntensity: 2.5 }, // 납작한 유리는 앞뒤를 따로 그릴 것이 없다
     glsl: /* glsl */`
 void surface(vec2 uv, vec2 m, inout Surf s){
   float film = fbm1(uv, ivec2(3, 5), 6, 1);

@@ -46,16 +46,13 @@ export function resolveCircle(position, radius, boxLists, segments = [], { y0 = 
 
 // 광선이 처음 만나는 상자까지의 거리. 없으면 Infinity
 export function raycastBoxes(origin, dir, maxDist, boxLists) {
-  let best = Infinity;
+  const ox = origin.x, oy = origin.y, oz = origin.z, ix = 1/(dir.x || 1e-9), iy = 1/(dir.y || 1e-9), iz = 1/(dir.z || 1e-9); let best = Infinity;
   for (const list of boxLists) for (const b of list) {
-    let t0 = 0, t1 = Math.min(maxDist, best);
-    for (const k of ['x', 'y', 'z']) {
-      const inv = 1/(dir[k] || 1e-9); let a = (b.min[k] - origin[k])*inv, c = (b.max[k] - origin[k])*inv;
-      if (a > c) [a, c] = [c, a];
-      t0 = Math.max(t0, a); t1 = Math.min(t1, c);
-      if (t0 > t1) break;
-    }
-    if (t0 <= t1 && t0 < best) best = t0;
+    let t0 = 0, t1 = best < maxDist ? best : maxDist, a = (b.min.x - ox)*ix, c = (b.max.x - ox)*ix; // 매 프레임 수백 번 부르므로 새 배열을 만들지 않는다
+    if (a > c) { const s = a; a = c; c = s; } if (a > t0) t0 = a; if (c < t1) t1 = c; if (t0 > t1) continue;
+    a = (b.min.z - oz)*iz; c = (b.max.z - oz)*iz; if (a > c) { const s = a; a = c; c = s; } if (a > t0) t0 = a; if (c < t1) t1 = c; if (t0 > t1) continue;
+    a = (b.min.y - oy)*iy; c = (b.max.y - oy)*iy; if (a > c) { const s = a; a = c; c = s; } if (a > t0) t0 = a; if (c < t1) t1 = c; if (t0 > t1) continue;
+    if (t0 < best) best = t0;
   }
   return best;
 }

@@ -208,7 +208,7 @@ export async function createBakedLight(renderer, data) {
       if (values.some((v, i) => v !== last[i])) U.uHbRoom.value.needsUpdate = true;
       U.uHbGrid.value[3] = slots.point?.baked ? 0 : 1;
       // 실시간 자리는 하나뿐인데 동적 조명이 더 있을 때(옷장 속, 엔딩의 새벽빛) 확산광만 셰이더에서 더한다. 없으면 계산도 하지 않는다
-      const M = U.uHbMore.value, x = slots.extra; if (x) { const { color: c, intensity: v, decay, distance } = x.light; M.set([c.r*v, c.g*v, c.b*v, Math.max(decay, 1e-3), x.pos.x, x.pos.y, x.pos.z, distance]); } else M[3] = 0;
+      const M = U.uHbMore.value, x = slots.extra; if (x) { const { color: c, intensity: v, decay, distance } = x.light; M[0] = c.r*v; M[1] = c.g*v; M[2] = c.b*v; M[3] = Math.max(decay, 1e-3); M[4] = x.pos.x; M[5] = x.pos.y; M[6] = x.pos.z; M[7] = distance; } else M[3] = 0;
     },
     dispose() { T.dispose(); made.forEach((t) => [t.wB, t.wV, t.vB, t.vV, t.vD].forEach((b) => b.close())); U.uHbRoom.value.dispose(); U.uHbMap.value?.dispose(); },
   };

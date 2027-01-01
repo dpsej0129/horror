@@ -149,7 +149,7 @@ export function createRoom(ctx) {
   {
     const b = kit.batch(), N = -13.994;
     kit.ownMaterial('blank', { roughness: 0.94, side: THREE.DoubleSide }, { stain: 0.55, scale: 2.2 });
-    kit.ownMaterial('tape', { color: 0xffffff, transparent: true, opacity: 0.86, roughness: 0.55, side: THREE.DoubleSide, depthWrite: false });
+    kit.ownMaterial('tape', { color: 0xffffff, transparent: true, opacity: 0.86, roughness: 0.55, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false });
     const sheet = (o, w, h, bend = 0.012, stainK = 0) => {
       o.add(kit.facing(kit.surface(6, 6, (u, v) => [(u - 0.5)*w, (0.5 - v)*h, 0.004 + bend*(v*v*0.8 + 0.4*Math.abs(u - 0.5)*v) + 0.002*noise3(u*3, v*3, w*50)], { color: (u, v) => 1 - stainK*util.smooth(0.55, 0.1, Math.hypot(u - 0.68, v - 0.42)) - 0.08*v }), 0, 0, 1), 'blank', { color: 0xe2e0d6 });
       for (const [x, y] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) if (rnd() < (y > 0 ? 1 : 0.7)) o.add(kit.facing(kit.surface(2, 2, (u, v) => [(u - 0.5)*0.072, (v - 0.5)*0.023, 0.0125 + (y < 0 ? bend*1.05 : 0)]), 0, 0, 1), 'tape', { at: [x*(w/2 - 0.004), y*(h/2 - 0.004), 0], rot: [0, 0, -x*y*0.75 + rnd.in(-0.2, 0.2)], color: 0xc4b27c });
