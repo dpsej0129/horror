@@ -1,5 +1,6 @@
 // 처음 보는 순간 멈추지 않게 하는 준비. 로딩 화면과 회차가 바뀌는 검은 화면에서 부른다.
-// 1) 모든 방의 셰이더를 만들고 2) 텍스처를 올리고 3) 집 전체를 위에서 아주 작게 한 번 그려 도형까지 올린다.
+// 1) 모든 방의 셰이더를 만들고 2) 텍스처를 올리고 3) 집 전체를 위에서 아주 작게 한 번 그려 도형까지 올린 뒤
+// 4) 지난 회차에만 쓰던 것을 내린다.
 import * as THREE from 'three';
 
 const pause = () => new Promise((r) => setTimeout(r));
@@ -19,6 +20,13 @@ export function createWarmer(renderer, scene, { target, whole, isRoom = () => fa
 
   // 지금은 숨어 있지만 이번 회차에 나타날 것(soon)을 잠깐 켜 놓고 한다
   function shown(fn) { const list = soon().filter((o) => !o.visible); list.forEach((o) => { o.visible = true; }); try { return fn(); } finally { list.forEach((o) => { o.visible = false; }); } }
+
+  // 지난 회차에는 썼지만 이번 회차에는 쓰지 않는 도형, 그림, 재질을 GPU 에서 내린다. 원본은 남아 있어 다시 쓰이면 저절로 올라간다
+  let used = new Set();
+  function release(objects) {
+    const now = new Set(texturesOf(objects)); for (const o of objects) { now.add(o.geometry); for (const m of listOf(o)) now.add(m); }
+    let freed = 0; for (const x of used) if (x && !now.has(x)) { x.dispose?.(); freed++; } used = now; return freed;
+  }
 
   // 그리라고 시킨 것이 GPU 에서 정말 끝날 때까지 기다린다. 기다리지 않으면 밀린 일이 첫 화면을 멈춘다
   async function finished() {
@@ -41,6 +49,6 @@ export function createWarmer(renderer, scene, { target, whole, isRoom = () => fa
       renderer.setRenderTarget(T); renderer.clear(); renderer.render(scene, above);
       for (const { from, to } of mirrors()) { front.position.set(...from); front.lookAt(...to); front.updateMatrixWorld(); renderer.clear(); renderer.render(scene, front); }
     })); } finally { culled.forEach((o) => { o.frustumCulled = true; }); T.viewport.copy(keep); T.scissor.copy(cut); T.scissorTest = test; renderer.setRenderTarget(now); }
-    await finished(); onProgress(1);
+    release(objects); await finished(); onProgress(1);
   };
 }
